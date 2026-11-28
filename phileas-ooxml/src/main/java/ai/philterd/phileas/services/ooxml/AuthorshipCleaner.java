@@ -22,10 +22,15 @@ import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.MissingResourceException;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Clears who wrote and edited a document, whatever the policy: an author name is wholly identifying, so it is
@@ -47,6 +52,44 @@ final class AuthorshipCleaner {
     private static final String CUSTOM = "http://schemas.openxmlformats.org/officeDocument/2006/custom-properties";
     private static final String REL_CUSTOM = OoxmlPackage.REL + "custom-properties";
     private static final String XML_NS = "http://www.w3.org/XML/1998/namespace";
+    private static final String VT = "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes";
+
+    // docProps/core.xml: the properties listed first in the text output, in this order.
+    private static final List<String> CORE_CONTENT = List.of("title", "subject", "keywords", "category", "description");
+
+    // docProps/core.xml: authorship, always cleared by clearDocumentProperties.
+    private static final Set<String> CORE_AUTHORSHIP = Set.of("creator", "lastModifiedBy");
+
+    // docProps/core.xml: dates of writing, editing, and printing. A date cannot be empty, so each is removed; the
+    // elements are optional, and Word and Excel write new ones when the document is saved.
+    private static final Set<String> CORE_DATES = Set.of("created", "modified", "lastPrinted");
+
+    // dc:language is kept when it is a language tag such as en-US, which describes the text the output holds anyway:
+    // an ISO 639 language, then optionally a script and a region, as Word and Excel write it. Any other text, such as
+    // a name that has the shape of a tag, is cleared.
+    private static final Pattern LANGUAGE_TAG = Pattern.compile("([A-Za-z]{2,3})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|\\d{3}))?");
+    private static final Set<String> ISO_LANGUAGES = isoLanguages();
+
+    // cp:revision and cp:version are kept when they are a short number, as Word writes its save count in revision and
+    // SharePoint a version such as 1.0; either can hold any text, which is cleared, and a long run of digits can be
+    // an identifier, such as a record number, so each part of the number has at most five digits.
+    private static final Set<String> CORE_NUMBERS = Set.of("revision", "version");
+    private static final Pattern VERSION_NUMBER = Pattern.compile("\\d{1,5}(?:\\.\\d{1,5}){0,3}");
+
+    // docProps/app.xml: authorship, always cleared by clearDocumentProperties.
+    private static final Set<String> APP_AUTHORSHIP = Set.of("Company", "Manager");
+
+    // docProps/app.xml: the program that wrote the document, kept as it is.
+    private static final Set<String> APP_PROGRAM = Set.of("Application", "AppVersion");
+
+    // docProps/app.xml: counts and flags the program writes, kept when they are a number or a boolean.
+    private static final Set<String> APP_COUNTS_AND_FLAGS = Set.of("Pages", "Words", "Characters",
+            "CharactersWithSpaces", "Lines", "Paragraphs", "Slides", "Notes", "HiddenSlides", "MMClips", "TotalTime",
+            "DocSecurity", "ScaleCrop", "LinksUpToDate", "SharedDoc", "HyperlinksChanged");
+    private static final Pattern NUMBER_OR_BOOLEAN = Pattern.compile("-?\\d+|true|false");
+
+    // docProps/app.xml: the string values of a vector, as in TitlesOfParts, HeadingPairs, and HLinks.
+    private static final Set<String> VT_STRINGS = Set.of("lpstr", "lpwstr", "bstr");
 
     private AuthorshipCleaner() {
     }
@@ -258,13 +301,18 @@ final class AuthorshipCleaner {
     }
 
     /**
-     * Clears the document properties beyond authorship, for {@code removeDocumentProperties}: title, subject,
-     * keywords, category, and description (the comments field) in docProps/core.xml, and every custom property
-     * in docProps/custom.xml.
+     * Clears the document properties beyond authorship, for {@code removeDocumentProperties}. In docProps/core.xml
+     * the dates created, modified, and lastPrinted are removed, language is kept when it is a language tag, revision
+     * and version are kept when they are a number, and every other property (title, subject, keywords, category,
+     * description, identifier, contentStatus) is emptied. In docProps/app.xml the program's name and version and its
+     * counts and flags are kept, the vectors (TitlesOfParts with HeadingPairs, HLinks) and DigSig are removed, and
+     * every other property, such as Template and HyperlinkBase, is emptied. Every custom property in
+     * docProps/custom.xml is removed. Elements are emptied where the schemas let them be empty, and only optional
+     * ones are removed. See issue #560.
      */
     static void clearContentProperties(final OoxmlPackage pkg) {
-        clearText(pkg, pkg.packagePartByRelationshipType(REL_CORE), List.of(DC, "title", DC, "subject",
-                CORE, "keywords", CORE, "category", DC, "description"));
+        clearCoreProperties(pkg);
+        clearExtendedProperties(pkg);
         final PackagePart custom = pkg.packagePartByRelationshipType(REL_CUSTOM);
         final Document d = custom == null ? null : pkg.dom(custom);
         if (d != null) {
@@ -278,21 +326,134 @@ final class AuthorshipCleaner {
         }
     }
 
+    private static void clearCoreProperties(final OoxmlPackage pkg) {
+        final PackagePart part = pkg.packagePartByRelationshipType(REL_CORE);
+        final Document d = part == null ? null : pkg.dom(part);
+        if (d == null) {
+            return;
+        }
+        boolean changed = false;
+        for (final Element e : OoxmlPackage.childElements(d.getDocumentElement())) {
+            final String name = e.getLocalName();
+            if (CORE_AUTHORSHIP.contains(name) || isKeptCore(e)) {
+                continue;
+            }
+            if (CORE_DATES.contains(name)) {
+                e.getParentNode().removeChild(e);
+                changed = true;
+            } else {
+                changed |= setText(e, "");
+            }
+        }
+        if (changed) {
+            pkg.markDirty(part);
+        }
+    }
+
+    private static void clearExtendedProperties(final OoxmlPackage pkg) {
+        final PackagePart part = pkg.packagePartByRelationshipType(REL_EXTENDED);
+        final Document d = part == null ? null : pkg.dom(part);
+        if (d == null) {
+            return;
+        }
+        boolean changed = false;
+        for (final Element e : OoxmlPackage.childElements(d.getDocumentElement())) {
+            if (APP_AUTHORSHIP.contains(e.getLocalName()) || isKeptExtended(e)) {
+                continue;
+            }
+            if (!OoxmlPackage.childElements(e).isEmpty()) {
+                // A vector or a blob. TitlesOfParts and HeadingPairs count each other's entries, so both go.
+                e.getParentNode().removeChild(e);
+                changed = true;
+            } else {
+                changed |= setText(e, "");
+            }
+        }
+        if (changed) {
+            pkg.markDirty(part);
+        }
+    }
+
+    private static boolean isKeptCore(final Element e) {
+        final String value = e.getTextContent().strip();
+        return ("language".equals(e.getLocalName()) && isLanguageTag(value))
+                || (CORE_NUMBERS.contains(e.getLocalName()) && VERSION_NUMBER.matcher(value).matches());
+    }
+
+    private static boolean isLanguageTag(final String value) {
+        final Matcher matcher = LANGUAGE_TAG.matcher(value);
+        return matcher.matches() && ISO_LANGUAGES.contains(matcher.group(1).toLowerCase(Locale.ROOT));
+    }
+
+    // The two-letter ISO 639-1 codes and their three-letter ISO 639-2 forms.
+    private static Set<String> isoLanguages() {
+        final Set<String> out = new HashSet<>();
+        for (final String code : Locale.getISOLanguages()) {
+            out.add(code);
+            try {
+                out.add(Locale.forLanguageTag(code).getISO3Language());
+            } catch (final MissingResourceException e) {
+                // No three-letter form.
+            }
+        }
+        return Set.copyOf(out);
+    }
+
+    private static boolean isKeptExtended(final Element e) {
+        final String name = e.getLocalName();
+        return APP_PROGRAM.contains(name)
+                || (APP_COUNTS_AND_FLAGS.contains(name) && NUMBER_OR_BOOLEAN.matcher(e.getTextContent().strip()).matches());
+    }
+
     /**
-     * The properties {@link #clearContentProperties} would clear, with text: title, subject, keywords, category,
-     * and description from docProps/core.xml, then each custom property by name. Authorship is not included.
+     * The properties {@link #clearContentProperties} would clear, with text, as {@code name: value}: title,
+     * subject, keywords, category, and description from docProps/core.xml, then its other cleared properties
+     * (dates included) in document order, then those of docProps/app.xml, a vector's strings joined by "; ", then
+     * each custom property by name. Authorship, and what clearing keeps, are not included, and neither is DigSig,
+     * which is binary.
      */
     static Map<String, String> contentProperties(final OoxmlPackage pkg) {
         final Map<String, String> out = new LinkedHashMap<>();
         final PackagePart core = pkg.packagePartByRelationshipType(REL_CORE);
         final Document coreDom = core == null ? null : pkg.dom(core);
         if (coreDom != null) {
-            final List<String> names = List.of(DC, "title", DC, "subject", CORE, "keywords", CORE, "category", DC, "description");
-            for (int i = 0; i < names.size(); i += 2) {
-                for (final Element e : elements(coreDom, names.get(i), names.get(i + 1))) {
-                    if (!e.getTextContent().isBlank()) {
-                        out.put(names.get(i + 1), e.getTextContent());
+            final List<Element> children = OoxmlPackage.childElements(coreDom.getDocumentElement());
+            for (final String name : CORE_CONTENT) {
+                for (final Element e : children) {
+                    if (name.equals(e.getLocalName()) && !e.getTextContent().isBlank()) {
+                        out.put(name, e.getTextContent());
                     }
+                }
+            }
+            for (final Element e : children) {
+                final String name = e.getLocalName();
+                if (!CORE_CONTENT.contains(name) && !CORE_AUTHORSHIP.contains(name) && !isKeptCore(e)
+                        && !e.getTextContent().isBlank()) {
+                    out.put(name, e.getTextContent().strip());
+                }
+            }
+        }
+        final PackagePart app = pkg.packagePartByRelationshipType(REL_EXTENDED);
+        final Document appDom = app == null ? null : pkg.dom(app);
+        if (appDom != null) {
+            for (final Element e : OoxmlPackage.childElements(appDom.getDocumentElement())) {
+                if (APP_AUTHORSHIP.contains(e.getLocalName()) || isKeptExtended(e)) {
+                    continue;
+                }
+                final String value;
+                if (OoxmlPackage.childElements(e).isEmpty()) {
+                    value = e.getTextContent().strip();
+                } else {
+                    final List<String> strings = new ArrayList<>();
+                    for (final Element string : vectorStrings(e)) {
+                        if (!string.getTextContent().isBlank()) {
+                            strings.add(string.getTextContent().strip());
+                        }
+                    }
+                    value = String.join("; ", strings);
+                }
+                if (!value.isBlank()) {
+                    out.put(e.getLocalName(), value);
                 }
             }
         }
@@ -324,6 +485,18 @@ final class AuthorshipCleaner {
         if (changed) {
             pkg.markDirty(part);
         }
+    }
+
+    private static List<Element> vectorStrings(final Element vector) {
+        final List<Element> out = new ArrayList<>();
+        final NodeList nodes = vector.getElementsByTagNameNS(VT, "*");
+        for (int i = 0; i < nodes.getLength(); i++) {
+            final Element e = (Element) nodes.item(i);
+            if (VT_STRINGS.contains(e.getLocalName())) {
+                out.add(e);
+            }
+        }
+        return out;
     }
 
     private static List<Element> elements(final Document d, final String namespace, final String name) {
