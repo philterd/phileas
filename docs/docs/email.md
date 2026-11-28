@@ -43,7 +43,7 @@ As with the other services, `EmailFilterService` can be created without context 
 
 The policy's identifiers always redact:
 
-* the `Subject`, `From`, `To`, and `Cc` headers, and
+* the `Subject`, `From`, `To`, `Cc`, `Thread-Topic` (Outlook's copy of the subject), `Keywords`, and `Comments` headers, and
 * every text body part. Plain text is redacted as text. HTML is redacted as markup, so values in attributes such as `mailto:` links are covered, and also by its visible text, so a value split by tags or written with character references (`pat&#64;example.com`) is found. A value inside a `cid:` reference is left alone, since it names a part of the message.
 
 Delivery status notifications (`message/delivery-status` and similar parts) are redacted as text. A message nested in another (`message/rfc822`), such as a forwarded message, is processed the same way, recursively, with the same settings.
@@ -62,7 +62,7 @@ An encrypted message (`application/pkcs7-mime`, `multipart/encrypted`, or a body
 
 ### Spans
 
-A span's `characterStart` and `characterEnd` are offsets within its field, and `paragraphNumber` is the field's number. Fields are numbered in this order: each message's `Subject`, `From`, `To`, and `Cc` headers (each only if present), then its text body parts in document order, with a nested message's fields where the message is. Offsets in an HTML body are into its markup.
+A span's `characterStart` and `characterEnd` are offsets within its field, and `paragraphNumber` is the field's number. Fields are numbered in this order: each message's `Subject`, `From`, `To`, `Cc`, `Thread-Topic`, `Keywords`, and `Comments` headers (each only if present), then its text body parts and the filenames of the parts it removes or redacts, in document order, with a nested message's fields where the message is. Offsets in an HTML body are into its markup.
 
 Spans in redacted attachments are not part of the message's explanation.
 
@@ -94,9 +94,9 @@ The policy's `config.email` decides what happens beyond the text. These are the 
 | Setting | Default | Effect |
 |---|---|---|
 | `headers.removeTechnical` | `true` | Removes `Received`, `Return-Path`, `Message-ID`, `User-Agent`, `X-Mailer`, `X-MimeOLE`, `DKIM-Signature`, `Authentication-Results`, `Received-SPF`, `Autocrypt`, and every header beginning `X-` or `ARC-`. |
-| `headers.removeIdentity` | `true` | Removes `Bcc`, `Reply-To`, `Sender`, and every header beginning `Resent-`. |
+| `headers.removeIdentity` | `true` | Removes `Bcc`, `Reply-To`, `Sender`, `Delivered-To`, `Disposition-Notification-To`, `Return-Receipt-To`, and every header beginning `Resent-`. |
 | `headers.removeDate` | `false` | Removes the `Date` header, whatever its format, without relying on a date identifier. |
-| `headers.removeSubject` | `false` | Removes the `Subject` header instead of redacting it. |
+| `headers.removeSubject` | `false` | Removes the `Subject` and `Thread-Topic` headers instead of redacting them. |
 | `attachments` | `remove` | `remove` deletes attachments, including their filenames, and reports them. `keep` leaves them as they are, uninspected and unredacted, and reports them. `redact` redacts each PDF, Word (`.docx`), Excel (`.xlsx`), RTF, CSV, and plain-text attachment with the same policy, and removes and reports any other attachment and any that cannot be redacted. |
 | `inlineImages` | `remove` | `remove` deletes images embedded in the body, points each `cid:` reference to them at `about:blank`, and reports them. `keep` leaves them as they are, uninspected, and reports them. Independent of `attachments`. |
 
@@ -160,7 +160,7 @@ redaction inserted, and each finding's `segment` is the label of its segment, wi
 
 | Label | Content |
 |---|---|
-| `headers` | The headers that are redacted and kept (`Subject`, `From`, `To`, and `Cc`), one `Name: value` line each. A header the policy removes is not included, and other headers, which are not scanned, are not included either. Always present. |
+| `headers` | The headers that are redacted and kept (`Subject`, `From`, `To`, `Cc`, `Thread-Topic`, `Keywords`, and `Comments`), one `Name: value` line each. A header the policy removes is not included, and other headers, which are not scanned, are not included either. Always present. |
 | `body` | The text bodies. When a message has a plain text body, its HTML bodies are not included; an HTML-only body is its visible text, with a line break at each block element and without scripts and styles. Always present. |
 | `attached message N / headers`, `attached message N / body` | The same, for the Nth message attached to the message. |
 | `attachment: <name> / <segment>` | Each attachment `attachments: redact` redacts, as its service returns its text, such as `attachment: report.pdf / page 1` or `attachment: people.csv / rows`. A plain-text attachment is one segment, `attachment: <name> / text`. |

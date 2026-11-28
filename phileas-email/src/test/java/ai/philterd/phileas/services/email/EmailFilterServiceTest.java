@@ -68,12 +68,13 @@ public class EmailFilterServiceTest {
     private static final Map<String, List<String>> GROUPS = Map.of(
             "removeTechnical", List.of("Received", "Return-Path", "Message-ID", "User-Agent", "X-Mailer", "X-MimeOLE",
                     "DKIM-Signature", "Authentication-Results", "Received-SPF", "Autocrypt", "X-Custom-Header", "ARC-Seal"),
-            "removeIdentity", List.of("Bcc", "Reply-To", "Sender", "Resent-From", "Resent-Date"),
+            "removeIdentity", List.of("Bcc", "Reply-To", "Sender", "Resent-From", "Resent-Date", "Delivered-To",
+                    "Disposition-Notification-To", "Return-Receipt-To"),
             "removeDate", List.of("Date"),
-            "removeSubject", List.of("Subject"));
+            "removeSubject", List.of("Subject", "Thread-Topic"));
 
     // Headers no setting removes.
-    private static final List<String> UNTOUCHED = List.of("Thread-Topic", "Keywords", "MIME-Version", "Importance");
+    private static final List<String> UNTOUCHED = List.of("Keywords", "MIME-Version", "Importance");
 
     private static EmailFilterService service() {
         return new EmailFilterService(new PhileasConfiguration(new Properties()), new DefaultContextService(),
@@ -238,6 +239,22 @@ public class EmailFilterServiceTest {
             }
 
         }
+
+    }
+
+    @Test
+    public void redactsTheThreadTopicKeywordsAndComments() throws Exception {
+
+        final MimeMessage input = message("Results for " + SSN, text("Body.", "plain"));
+        input.addHeader("Thread-Topic", "Results for " + SSN);
+        input.addHeader("Keywords", "patient " + EMAIL);
+        input.addHeader("Comments", "Call about " + SSN);
+
+        final MimeMessage output = parse(filter(policy(null), bytes(input)).getDocument());
+
+        Assertions.assertEquals("Results for {{{REDACTED-ssn}}}", output.getHeader("Thread-Topic")[0]);
+        Assertions.assertEquals("patient {{{REDACTED-email-address}}}", output.getHeader("Keywords")[0]);
+        Assertions.assertEquals("Call about {{{REDACTED-ssn}}}", output.getHeader("Comments")[0]);
 
     }
 

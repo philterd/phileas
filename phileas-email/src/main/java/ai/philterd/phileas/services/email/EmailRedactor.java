@@ -71,10 +71,14 @@ public final class EmailRedactor {
             "user-agent", "x-mailer", "x-mimeole", "dkim-signature", "authentication-results", "received-spf",
             "autocrypt");
 
-    private static final Set<String> IDENTITY_HEADERS = Set.of("bcc", "reply-to", "sender");
+    // Addresses of people other than the sender and the visible recipients, and where receipts go.
+    private static final Set<String> IDENTITY_HEADERS = Set.of("bcc", "reply-to", "sender", "delivered-to",
+            "disposition-notification-to", "return-receipt-to");
 
-    // The headers redacted by the policy's identifiers, in field order.
-    private static final List<String> REDACTED_HEADERS = List.of("Subject", "From", "To", "Cc");
+    // The headers redacted by the policy's identifiers, in field order. Outlook copies the Subject into Thread-Topic,
+    // and Keywords and Comments are free text; they come after the others so the others keep their numbers.
+    private static final List<String> REDACTED_HEADERS = List.of("Subject", "From", "To", "Cc", "Thread-Topic",
+            "Keywords", "Comments");
 
     // Body parts that are read and redacted as plain text.
     private static final Set<String> PLAIN_TEXT_TYPES = Set.of("text/plain", "message/delivery-status",
@@ -330,7 +334,7 @@ public final class EmailRedactor {
                         || lower.startsWith("arc-")))
                         || (headers.isRemoveIdentity() && (IDENTITY_HEADERS.contains(lower) || lower.startsWith("resent-")))
                         || (headers.isRemoveDate() && "date".equals(lower))
-                        || (headers.isRemoveSubject() && "subject".equals(lower))) {
+                        || (headers.isRemoveSubject() && ("subject".equals(lower) || "thread-topic".equals(lower)))) {
                     names.add(name);
                 }
             }
