@@ -334,7 +334,8 @@ A column's header is the text of the last header row: the sheet entry's `headerR
 document; without them the first row is redacted like any other. A column whose header cell is empty, or is a cell redaction does not
 read, is named by its letter (`B: free text`). Column rules give the same values as in the document: a `redact` column holds the rule's
 replacement, and a `filter` column is scanned with the rule's filters. Cells redaction does not scan are left out: an
-`ignore` column, boolean and error cells, and formula cells unless `formulaCaches` is `redact`. A value is the cell's
+`ignore` column, boolean and error cells, and formula cells unless `formulaCaches` is `redact`. When any cell is redacted,
+redaction clears formula cells' cached results, so a formula cell whose result was not itself redacted is left out too. A value is the cell's
 stored value, as detection reads it (see [Limitations](#limitations)), so a date is its serial number. A line break in a
 cell is written as a space. The `worksheet` per-call option limits the text to that worksheet. Comments, shapes, charts,
 print headers and footers, pivot caches, and embedded objects are not included.

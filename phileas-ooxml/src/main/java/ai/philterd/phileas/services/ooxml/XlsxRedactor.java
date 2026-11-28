@@ -389,6 +389,9 @@ public final class XlsxRedactor {
         }
 
         if (cellText != null) {
+            // Redaction clears every formula cell's cached result once anything is redacted, so the text leaves
+            // those cells out too: a cached result can copy a redacted value in a form detection does not match.
+            cellText.write(options.excelRedactsFormulaCaches() && anyCellRedacted);
             return captured;
         }
 
@@ -433,7 +436,7 @@ public final class XlsxRedactor {
      * header row (the sheet entry's {@code headerRows}, or the first row without one), as redaction leaves it,
      * or the column's letter when that cell is empty. Cells redaction does not scan, such as an ignored column, a
      * boolean or error cell, or a formula cell unless {@code formulaCaches} is {@code redact}, are left out, as are
-     * comments, shapes, charts, print headers and footers, pivot caches, and embedded objects.
+     * formula cells whose cached result redaction clears once any cell is redacted, and comments, shapes, charts, print headers and footers, pivot caches, and embedded objects.
      * @param metadata Whether to add the document properties the options keep, redacted, as a last segment.
      */
     public static OoxmlTextResult redactToText(final byte[] input, final TextFilter filter,
@@ -459,9 +462,13 @@ public final class XlsxRedactor {
     // Renders cells as "header: value" lines, a segment per worksheet.
     private static final class CellText {
 
+        private record Pending(CellRef cell, SheetPlan plan, String value, List<ReplacedRange> ranges) {
+        }
+
         private final OfficeRedactedText text;
         private final Map<String, Map<Integer, OfficeSpanMath.Applied>> headers = new HashMap<>();
         private final Map<String, Integer> lastRows = new HashMap<>();
+        private final List<Pending> pending = new ArrayList<>();
 
         private CellText(final OfficeRedactedText text) {
             this.text = text;
@@ -471,7 +478,26 @@ public final class XlsxRedactor {
             text.ensure(sheetLabel(name));
         }
 
+        // Held until the walk is done, since whether formula caches are cleared is known only then.
         void cell(final CellRef c, final SheetPlan plan, final String value, final List<ReplacedRange> ranges) {
+            pending.add(new Pending(c, plan, value, ranges));
+        }
+
+        /*
+         * Writes the cells. With cachesCleared, a cell still holding a formula, whose cached result redaction
+         * removes, is left out; a formula cell whose cache was redacted no longer has its formula.
+         */
+        void write(final boolean cachesCleared) {
+            for (final Pending p : pending) {
+                if (cachesCleared && hasFormula(p.cell().cell())) {
+                    continue;
+                }
+                line(p.cell(), p.plan(), p.value(), p.ranges());
+            }
+            pending.clear();
+        }
+
+        private void line(final CellRef c, final SheetPlan plan, final String value, final List<ReplacedRange> ranges) {
             if (plan.isHeader(c)) {
                 if (plan.isLastHeaderRow(c)) {
                     headers.computeIfAbsent(c.sheet(), k -> new HashMap<>())
