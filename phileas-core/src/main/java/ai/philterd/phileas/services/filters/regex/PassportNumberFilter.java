@@ -127,9 +127,16 @@ public class PassportNumberFilter extends RegexFilter {
                               final FilterPattern filterPattern) {
 
         // A prefix pattern matches any 6 to 10 character token starting with those digits, such as an order
-        // or invoice number, so it counts only after a cue word such as "passport".
-        return filterPattern == passportUSNumeric || cueWords.precede(input, characterStart, windowSize);
+        // or invoice number, so it counts only after a cue word such as "passport". A value that is the whole
+        // input, such as a CSV field or a spreadsheet cell, has no text around it to hold a cue word, so it counts
+        // as it did before cue words were required (issue #545): its column, which could, is not part of the input.
+        return filterPattern == passportUSNumeric || isWholeInput(input, characterStart, characterEnd)
+                || cueWords.precede(input, characterStart, windowSize);
 
+    }
+
+    private static boolean isWholeInput(final String input, final int characterStart, final int characterEnd) {
+        return input.substring(0, characterStart).isBlank() && input.substring(characterEnd).isBlank();
     }
 
     @Override
