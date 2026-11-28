@@ -76,7 +76,8 @@ public class PdfLine {
     /**
      * Which characters of the line a bounding box covers, by each glyph's box in the page's user space, the space
      * the bounding boxes are drawn in. A glyph that touches a box counts as covered. When the line's characters
-     * cannot be matched to its glyphs one for one, the whole line counts as covered if any glyph is.
+     * are not its glyphs' characters in order, as for right-to-left text or a ligature, the whole line counts as
+     * covered if any glyph is.
      * @param boxes The bounding boxes on the line's page.
      * @return One flag per character of {@link #getText()}, or {@code null} when no character is covered.
      */
@@ -98,12 +99,34 @@ public class PdfLine {
         }
 
         final boolean[] covered = new boolean[text.length()];
-        if (glyphs.length == text.length()) {
+        if (matchesGlyphs()) {
             System.arraycopy(glyphs, 0, covered, 0, glyphs.length);
         } else {
             Arrays.fill(covered, true);
         }
         return covered;
+
+    }
+
+    /*
+     * Whether each character of the text is its glyph's, in order. The text is in reading order, so right-to-left
+     * text is reversed from the glyphs, which are in the order they are placed; a ligature or normalization also
+     * changes the characters. Only when the glyphs' characters are the text are the two matched one for one.
+     */
+    private boolean matchesGlyphs() {
+
+        if (textPositions.size() != text.length()) {
+            return false;
+        }
+
+        for (int i = 0; i < text.length(); i++) {
+            final String unicode = textPositions.get(i).getUnicode();
+            if (unicode == null || unicode.length() != 1 || unicode.charAt(0) != text.charAt(i)) {
+                return false;
+            }
+        }
+
+        return true;
 
     }
 
