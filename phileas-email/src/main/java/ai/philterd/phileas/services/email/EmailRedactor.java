@@ -113,9 +113,14 @@ public final class EmailRedactor {
      */
     public static final String FILENAME_LABEL = "Attachment filename";
 
-    /** One redacted text field. */
+    /**
+     * One redacted text field.
+     * @param hasPlainAlternative For an HTML body, whether it is one of the choices of a
+     *                            {@code multipart/alternative} that also has a plain-text body with text, so the
+     *                            two hold the same content.
+     */
     public record Field(int index, int messageNumber, String label, boolean html, String original, String output,
-                        List<Span> spans, List<ReplacedRange> replacedRanges) {
+                        List<Span> spans, List<ReplacedRange> replacedRanges, boolean hasPlainAlternative) {
     }
 
     /** What a {@link FieldRedactor} did to one field. */
@@ -262,6 +267,9 @@ public final class EmailRedactor {
         private final Set<String> removedContentIds = new LinkedHashSet<>();
         private final Map<Part, Optional<String>> redactedFileNames = new IdentityHashMap<>();
 
+        // Inside a multipart/alternative that has a plain-text body with text.
+        private boolean withinPlainAlternative = false;
+
         private int messages = 0;
 
         Walk(final Session session, final Email settings, final FieldRedactor fieldRedactor,
@@ -376,10 +384,15 @@ public final class EmailRedactor {
         }
 
         private Field field(final int messageNumber, final String label, final boolean html, final String text) throws Exception {
+            return field(messageNumber, label, html, text, false);
+        }
+
+        private Field field(final int messageNumber, final String label, final boolean html, final String text,
+                            final boolean hasPlainAlternative) throws Exception {
             final int index = fields.size();
             final FieldRedaction redaction = fieldRedactor.redact(index, text, html);
             final Field field = new Field(index, messageNumber, label, html, text, redaction.output(),
-                    List.copyOf(redaction.spans()), List.copyOf(redaction.replacedRanges()));
+                    List.copyOf(redaction.spans()), List.copyOf(redaction.replacedRanges()), hasPlainAlternative);
             fields.add(field);
             return field;
         }
@@ -440,10 +453,16 @@ public final class EmailRedactor {
             final MimeMultipart multipart = (MimeMultipart) part.getContent();
             final List<Integer> removed = new ArrayList<>();
 
-            for (int i = 0; i < multipart.getCount(); i++) {
-                if (content((MimeBodyPart) multipart.getBodyPart(i), messageNumber) == Outcome.REMOVE) {
-                    removed.add(i);
+            final boolean outer = withinPlainAlternative;
+            withinPlainAlternative = outer || hasPlainText(multipart);
+            try {
+                for (int i = 0; i < multipart.getCount(); i++) {
+                    if (content((MimeBodyPart) multipart.getBodyPart(i), messageNumber) == Outcome.REMOVE) {
+                        removed.add(i);
+                    }
                 }
+            } finally {
+                withinPlainAlternative = outer;
             }
 
             Collections.reverse(removed);
@@ -460,6 +479,20 @@ public final class EmailRedactor {
 
             part.setContent(multipart);
 
+        }
+
+        // Whether a multipart/alternative has a plain-text body with text among its choices.
+        private static boolean hasPlainText(final MimeMultipart multipart) throws Exception {
+            if (!"multipart/alternative".equals(new ContentType(multipart.getContentType()).getBaseType().toLowerCase(Locale.ROOT))) {
+                return false;
+            }
+            for (int i = 0; i < multipart.getCount(); i++) {
+                final Part choice = multipart.getBodyPart(i);
+                if ("text/plain".equals(baseType(choice)) && !isAttachment(choice) && !readText(choice, "text/plain").isBlank()) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // Replaces a signed part with the content it signs, since redacting invalidates the signature.
@@ -499,7 +532,8 @@ public final class EmailRedactor {
                 text = neutralize(text);
             }
 
-            final Field field = field(messageNumber, html ? "Body (HTML)" : "Body (text)", html, text);
+            final Field field = field(messageNumber, html ? "Body (HTML)" : "Body (text)", html, text,
+                    html && withinPlainAlternative);
 
             if (field.output().equals(readText(part, type))) {
                 return;

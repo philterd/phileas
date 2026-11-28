@@ -146,6 +146,26 @@ public class EmailTextOutputTest {
     }
 
     @Test
+    public void anHtmlBodyIsKeptUnlessItHasAPlainAlternative() throws Exception {
+
+        // A short plain part beside a full HTML part in multipart/mixed: each is its own content.
+        final BinaryDocumentFilterResult mixed = filter(policy(null, null), message("Hello", multipart("mixed",
+                text("See below.", "plain"), text("<p>Write to " + EMAIL + "</p>", "html"))), TEXT);
+        Assertions.assertEquals("See below.\nWrite to {{{REDACTED-email-address}}}", segment(mixed, "body").getText());
+
+        // An alternative whose plain choice is empty, with the HTML under multipart/related.
+        final BinaryDocumentFilterResult empty = filter(policy(null, null), message("Hello", multipart("alternative",
+                text("", "plain"), multipart("related", text("<p>Write to " + EMAIL + "</p>", "html")))), TEXT);
+        Assertions.assertEquals("Write to {{{REDACTED-email-address}}}", segment(empty, "body").getText().strip());
+
+        // The same with text in the plain choice: the HTML is its alternative.
+        final BinaryDocumentFilterResult alternative = filter(policy(null, null), message("Hello", multipart("alternative",
+                text("Plain", "plain"), multipart("related", text("<p>HTML</p>", "html")))), TEXT);
+        Assertions.assertEquals("Plain", segment(alternative, "body").getText());
+
+    }
+
+    @Test
     public void anHtmlOnlyBodyIsItsVisibleText() throws Exception {
 
         final String html = "<html><head><title>T</title><style>p { color: red; }</style></head><body>"

@@ -161,7 +161,7 @@ redaction inserted, and each finding's `segment` is the label of its segment, wi
 | Label | Content |
 |---|---|
 | `headers` | The headers that are redacted and kept (`Subject`, `From`, `To`, `Cc`, `Thread-Topic`, `Keywords`, and `Comments`), one `Name: value` line each. A header the policy removes is not included, and other headers, which are not scanned, are not included either. Always present. |
-| `body` | The text bodies. When a message has a plain text body, its HTML bodies are not included; an HTML-only body is its visible text, with a line break at each block element and without scripts and styles. Always present. |
+| `body` | The text bodies. An HTML body that is one choice of a `multipart/alternative` with a plain text body is not included, since the two hold the same content; any other HTML body is its visible text, with a line break at each block element and without scripts and styles. Always present. |
 | `attached message N / headers`, `attached message N / body` | The same, for the Nth message attached to the message. |
 | `attachment: <name> / <segment>` | Each attachment `attachments: redact` redacts, as its service returns its text, such as `attachment: report.pdf / page 1` or `attachment: people.csv / rows`. A plain-text attachment is one segment, `attachment: <name> / text`. |
 
