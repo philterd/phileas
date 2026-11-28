@@ -39,6 +39,7 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentInformation;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.junit.jupiter.api.Assertions;
@@ -259,6 +260,33 @@ public class PdfTextOutputTest {
         final String otherPage = filter(service(), policy(withBox(72, 695, 400, 15).replace("\"page\":1", "\"page\":2")),
                 document(new String[]{"Covered line."}, new String[]{"Second page."}), TEXT).getText().getSegments().get(0).getText();
         Assertions.assertEquals("Covered line.", otherPage);
+
+    }
+
+    @Test
+    public void textUnderABoundingBoxIsLeftOutOnAPageWhoseCropBoxIsOffset() throws Exception {
+
+        // The crop box starts at (50,50), so PDFBox measures the text from there; the box is in user space.
+        final byte[] input;
+        try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            final PDPage page = new PDPage();
+            page.setCropBox(new PDRectangle(50, 50, 500, 700));
+            document.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                content.beginText();
+                content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                content.newLineAtOffset(72, 600);
+                content.showText("Covered line.");
+                content.newLineAtOffset(0, -20);
+                content.showText("Kept line.");
+                content.endText();
+            }
+            document.save(out);
+            input = out.toByteArray();
+        }
+
+        final String text = filter(service(), policy(withBox(70, 595, 200, 15)), input, TEXT).getText().getSegments().get(0).getText();
+        Assertions.assertEquals("\nKept line.", text);
 
     }
 

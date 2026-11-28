@@ -35,10 +35,26 @@ public class PdfLine {
     // What follows this piece of text on the page: a space when the next piece is on the same line.
     private String separatorAfter = "\n";
 
+    // The lower-left corner of the page's crop box. PDFBox gives glyph positions from that corner, while the
+    // bounding boxes are drawn in the page's user space.
+    private final float originX;
+    private final float originY;
+
     public PdfLine(final String text, final int pageNumber, final List<TextPosition> textPositions) {
+        this(text, pageNumber, textPositions, 0, 0);
+    }
+
+    /**
+     * @param originX The x of the lower-left corner of the page's crop box, from which the text positions are measured.
+     * @param originY The y of that corner.
+     */
+    public PdfLine(final String text, final int pageNumber, final List<TextPosition> textPositions,
+                   final float originX, final float originY) {
         this.text = text;
         this.pageNumber = pageNumber;
         this.textPositions = textPositions;
+        this.originX = originX;
+        this.originY = originY;
     }
 
     // The MS5 hash is not used for cryptographic purposes. It is used to generate a unique identifier for a line.
@@ -73,7 +89,7 @@ public class PdfLine {
         final boolean[] glyphs = new boolean[textPositions.size()];
         boolean any = false;
         for (int i = 0; i < glyphs.length; i++) {
-            glyphs[i] = isCovered(textPositions.get(i), boxes);
+            glyphs[i] = isCovered(textPositions.get(i), boxes, originX, originY);
             any |= glyphs[i];
         }
 
@@ -91,12 +107,13 @@ public class PdfLine {
 
     }
 
-    private static boolean isCovered(final TextPosition position, final List<BoundingBox> boxes) {
+    private static boolean isCovered(final TextPosition position, final List<BoundingBox> boxes,
+                                     final float originX, final float originY) {
 
-        // The text rendering matrix puts the glyph's baseline origin in user space.
+        // The text rendering matrix puts the glyph's baseline origin in user space, less the crop box's corner.
         final Matrix matrix = position.getTextMatrix();
-        final float x = matrix.getTranslateX();
-        final float y = matrix.getTranslateY();
+        final float x = matrix.getTranslateX() + originX;
+        final float y = matrix.getTranslateY() + originY;
         final float width = Math.max(position.getWidthDirAdj(), 0.01f);
         final float height = Math.max(position.getHeightDir(), 0.01f);
 
