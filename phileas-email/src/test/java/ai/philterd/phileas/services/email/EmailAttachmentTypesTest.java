@@ -232,6 +232,13 @@ public class EmailAttachmentTypesTest {
         final String body = (String) ((Multipart) parse(declared.getDocument()).getContent()).getBodyPart(0).getContent();
         Assertions.assertEquals("Body {{{REDACTED-email-address}}}.", body);
 
+        // A .txt file sent with the generic type is plain text too, and is refused if it is not valid text.
+        final BinaryDocumentFilterResult generic = filter(policy("redact", ""), message(
+                attachment("notes.txt", "application/octet-stream", text.getBytes(StandardCharsets.UTF_8)),
+                attachment("binary.txt", "application/octet-stream", new byte[]{'h', 'i', (byte) 0xFF})));
+        Assertions.assertArrayEquals(redacted.getBytes(StandardCharsets.UTF_8), content(attachments(generic).get(0)));
+        Assertions.assertEquals(List.of("binary.txt|REDACTION_FAILED"), removed(generic));
+
     }
 
     // --- refused ----------------------------------------------------------------------------------------

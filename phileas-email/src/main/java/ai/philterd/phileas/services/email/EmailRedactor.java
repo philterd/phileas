@@ -678,7 +678,8 @@ public final class EmailRedactor {
 
     /*
      * An attachment's type, from its media type, its filename, or its content; otherwise null. A plain-text
-     * attachment is one by its media type: a part only gets here as an attachment, since body text is handled first.
+     * attachment is one by its media type, or a .txt file sent with the generic type: a part only gets here as an
+     * attachment, since body text is handled first. Text that is not valid in its character set is refused.
      */
     static MimeType documentType(final String type, final String fileName, final byte[] document) {
 
@@ -699,7 +700,7 @@ public final class EmailRedactor {
         if (MimeType.APPLICATION_RTF.getValue().equals(type) || "text/rtf".equals(type) || name.endsWith(".rtf")) {
             return MimeType.APPLICATION_RTF;
         }
-        if (MimeType.TEXT_PLAIN.getValue().equals(type)) {
+        if (MimeType.TEXT_PLAIN.getValue().equals(type) || ("application/octet-stream".equals(type) && name.endsWith(".txt"))) {
             return MimeType.TEXT_PLAIN;
         }
 
