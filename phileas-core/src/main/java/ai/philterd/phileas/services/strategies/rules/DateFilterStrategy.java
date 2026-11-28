@@ -269,7 +269,7 @@ public class DateFilterStrategy extends AbstractFilterStrategy {
         // DOCUMENT scope: one shift for the filter call, kept with the document's replacements.
         final DocumentContextService document = DocumentContextService.of(contextService);
         if(document != null) {
-            final String days = document.computeDocumentReplacementIfAbsent(CONTEXT_SHIFT_KEY,
+            final String days = document.computeDocumentReplacementIfAbsent(CONTEXT_SHIFT_KEY, filterType.getType(),
                     () -> String.valueOf(ChronoUnit.DAYS.between(date, randomShift(date))));
             return date.plusDays(Long.parseLong(days));
         }

@@ -65,23 +65,31 @@ public final class DocumentContextService implements ContextService {
     }
 
     /**
-     * The replacement for a token in this document, made by the supplier the first time the token is seen. A
-     * supplier that returns {@code null} stores nothing.
+     * The replacement for a token of a filter type in this document, made by the supplier the first time the token
+     * is seen with that type. A value found by two filters, such as a name that is also a city, gets a replacement
+     * for each, as in {@code CONTEXT} scope. A supplier that returns {@code null} stores nothing.
      * @param token The detected value.
+     * @param filterType The type of the filter that found it.
      * @param replacementSupplier Makes the replacement.
      * @return The replacement.
      */
-    public String computeDocumentReplacementIfAbsent(final String token, final Supplier<String> replacementSupplier) {
-        return document.computeIfAbsent(token, t -> replacementSupplier.get());
+    public String computeDocumentReplacementIfAbsent(final String token, final String filterType,
+                                                     final Supplier<String> replacementSupplier) {
+        return document.computeIfAbsent(key(token, filterType), k -> replacementSupplier.get());
     }
 
     /**
-     * Stores a token's replacement in this document.
+     * Stores the replacement for a token of a filter type in this document.
      * @param token The detected value.
+     * @param filterType The type of the filter that found it.
      * @param replacement The replacement.
      */
-    public void putDocumentReplacement(final String token, final String replacement) {
-        document.put(token, replacement);
+    public void putDocumentReplacement(final String token, final String filterType, final String replacement) {
+        document.put(key(token, filterType), replacement);
+    }
+
+    private static String key(final String token, final String filterType) {
+        return filterType + '\0' + token;
     }
 
     @Override

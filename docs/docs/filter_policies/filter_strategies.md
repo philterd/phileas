@@ -301,7 +301,7 @@ A strategy's `replacementScope` sets how long a replacement is kept, so that eve
 | `DOCUMENT` (default) | Every occurrence of a value in one document gets the same replacement. A document is one filter call: the pages of a PDF, the parts of a Word, Excel, or RTF document, a message's body and attachments, and the cells of a CSV document share one set of replacements. The next document gets new ones, even when it is filtered in the same context. These replacements are kept only for the call and are never stored in the `ContextService`. |
 | `CONTEXT` | Every occurrence of a value in every document filtered with the same `ContextService` gets the same replacement, so the same subject keeps one replacement across documents. The replacements are kept in the `ContextService`. |
 
-Values are matched exactly, so `John Smith` and `J. Smith` get different replacements. A filter used on its own, rather than through a filter service, has no document, so under `DOCUMENT` each of its matches gets its own replacement.
+Values are matched exactly, so `John Smith` and `J. Smith` get different replacements. A value two filters find, such as `Paris` as a city and as a first name, gets a replacement from each filter, in both scopes. A filter used on its own, rather than through a filter service, has no document, so under `DOCUMENT` each of its matches gets its own replacement.
 
 ### The `STATIC_REPLACE` Filter Strategy {id="static"}
 

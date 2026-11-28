@@ -23,6 +23,7 @@ import ai.philterd.phileas.model.filtering.TextFilterResult;
 import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DefaultContextService;
+import ai.philterd.phileas.services.context.DocumentContextService;
 import ai.philterd.phileas.services.disambiguation.vector.InMemoryVectorService;
 import ai.philterd.phileas.services.filters.filtering.CsvFilterService;
 import ai.philterd.phileas.services.filters.filtering.FilterOptions;
@@ -143,6 +144,20 @@ public class DocumentReplacementScopeTest {
         filter(service, contextService, policy, "Call " + PHONE + " on 2024-03-05 and " + PHONE + " on 2024-03-09.");
 
         Assertions.assertEquals(List.of(), contextService.calls);
+
+    }
+
+    @Test
+    public void aValueFoundByTwoFiltersGetsAReplacementFromEach() {
+
+        final DocumentContextService document = DocumentContextService.of(DocumentContextService.forDocument(null));
+
+        Assertions.assertEquals("Denver", document.computeDocumentReplacementIfAbsent("Paris", "city", () -> "Denver"));
+        Assertions.assertEquals("Avery", document.computeDocumentReplacementIfAbsent("Paris", "first-name", () -> "Avery"));
+        Assertions.assertEquals("Denver", document.computeDocumentReplacementIfAbsent("Paris", "city", () -> "Other"));
+
+        document.putDocumentReplacement("Paris", "surname", "Smith");
+        Assertions.assertEquals("Avery", document.computeDocumentReplacementIfAbsent("Paris", "first-name", () -> "Other"));
 
     }
 

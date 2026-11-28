@@ -461,7 +461,7 @@ public abstract class AbstractFilterStrategy {
             // a filter call, has no such map.
             final DocumentContextService document = DocumentContextService.of(contextService);
             replacement = document != null
-                    ? document.computeDocumentReplacementIfAbsent(token, () -> service.anonymize(token))
+                    ? document.computeDocumentReplacementIfAbsent(token, filterType, () -> service.anonymize(token))
                     : service.anonymize(token);
 
         }
