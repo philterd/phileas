@@ -20,6 +20,7 @@ import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.pdfbox.text.TextPosition;
 import org.apache.pdfbox.util.Matrix;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 
@@ -140,21 +141,66 @@ public class PdfLine {
         final float width = Math.max(position.getWidthDirAdj(), 0.01f);
         final float height = Math.max(position.getHeightDir(), 0.01f);
 
-        // Below the baseline too, for descenders.
-        final float bottom = y - height / 4;
-        final float top = y + height;
+        // The glyph as if set upright: below the baseline too, for descenders.
+        final float[] upright = {x, y - height / 4, x + width, y + height};
+
+        // The glyph as the matrix sets it, which may turn it, as for text running up or down the page: its advance
+        // along the matrix's baseline and one em across it, a quarter of it below the baseline.
+        final float advance = advance(position);
+        final float a = matrix.getValue(0, 0) * advance;
+        final float b = matrix.getValue(0, 1) * advance;
+        final float c = matrix.getValue(1, 0);
+        final float d = matrix.getValue(1, 1);
+        final float[] xs = {x - c / 4, x + a - c / 4, x + c, x + a + c};
+        final float[] ys = {y - d / 4, y + b - d / 4, y + d, y + b + d};
+        final float[] turned = {min(xs), min(ys), max(xs), max(ys)};
 
         for (final BoundingBox box : boxes) {
-            final float left = Math.min(box.getX(), box.getX() + box.getW());
-            final float right = Math.max(box.getX(), box.getX() + box.getW());
-            final float lower = Math.min(box.getY(), box.getY() + box.getH());
-            final float upper = Math.max(box.getY(), box.getY() + box.getH());
-            if (x <= right && x + width >= left && bottom <= upper && top >= lower) {
+            final float[] area = {Math.min(box.getX(), box.getX() + box.getW()), Math.min(box.getY(), box.getY() + box.getH()),
+                    Math.max(box.getX(), box.getX() + box.getW()), Math.max(box.getY(), box.getY() + box.getH())};
+            if (overlaps(upright, area) || overlaps(turned, area)) {
                 return true;
             }
         }
         return false;
 
+    }
+
+    // The glyph's advance in text space, where one em is 1, or 0.5 when the font cannot say.
+    private static float advance(final TextPosition position) {
+        try {
+            final int[] codes = position.getCharacterCodes();
+            if (position.getFont() != null && codes != null && codes.length > 0) {
+                final float width = position.getFont().getWidth(codes[0]) / 1000f;
+                if (width > 0) {
+                    return width;
+                }
+            }
+        } catch (final IOException | RuntimeException e) {
+            // Fall through to the estimate.
+        }
+        return 0.5f;
+    }
+
+    // Whether two areas, each {left, lower, right, upper}, touch.
+    private static boolean overlaps(final float[] glyph, final float[] box) {
+        return glyph[0] <= box[2] && glyph[2] >= box[0] && glyph[1] <= box[3] && glyph[3] >= box[1];
+    }
+
+    private static float min(final float[] values) {
+        float min = values[0];
+        for (final float value : values) {
+            min = Math.min(min, value);
+        }
+        return min;
+    }
+
+    private static float max(final float[] values) {
+        float max = values[0];
+        for (final float value : values) {
+            max = Math.max(max, value);
+        }
+        return max;
     }
 
     @Override

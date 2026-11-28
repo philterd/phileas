@@ -42,6 +42,7 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.util.Matrix;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
@@ -287,6 +288,31 @@ public class PdfTextOutputTest {
 
         final String text = filter(service(), policy(withBox(70, 595, 200, 15)), input, TEXT).getText().getSegments().get(0).getText();
         Assertions.assertEquals("\nKept line.", text);
+
+    }
+
+    @Test
+    public void textRunningUpThePageIsLeftOutUnderABoxOverItsGlyphs() throws Exception {
+
+        // Turned a quarter turn, the text runs up from (300,300) and its glyphs lie to the left of x=300.
+        final byte[] input;
+        try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            final PDPage page = new PDPage();
+            document.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                content.beginText();
+                content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                content.setTextMatrix(Matrix.getRotateInstance(Math.PI / 2, 300, 300));
+                content.showText("SECRET");
+                content.endText();
+            }
+            document.save(out);
+            input = out.toByteArray();
+        }
+
+        // Over the glyphs, short of the line their origins are on.
+        final String text = filter(service(), policy(withBox(285, 290, 14, 80)), input, TEXT).getText().getSegments().get(0).getText();
+        Assertions.assertEquals("", text);
 
     }
 
