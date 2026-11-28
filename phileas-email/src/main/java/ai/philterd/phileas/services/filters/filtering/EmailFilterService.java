@@ -278,7 +278,8 @@ public class EmailFilterService extends BinaryFilterService {
                         ? EmailText.html(field.output(), field.replacedRanges())
                         : EmailText.plain(field.output(), field.replacedRanges());
                 text.line(prefix + BODY_LABEL, body.text(), body.replacedRanges());
-            } else {
+            } else if (!EmailRedactor.FILENAME_LABEL.equals(field.label())) {
+                // A filename is not a header line; a redacted attachment's segments are labeled with it.
                 final String name = field.label() + ": ";
                 final List<ReplacedRange> ranges = new ArrayList<>();
                 for (final ReplacedRange range : field.replacedRanges()) {

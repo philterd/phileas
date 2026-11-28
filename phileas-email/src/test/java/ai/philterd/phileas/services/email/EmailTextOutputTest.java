@@ -163,6 +163,19 @@ public class EmailTextOutputTest {
     }
 
     @Test
+    public void anAttachmentsSegmentsAreLabeledWithItsRedactedFilename() throws Exception {
+
+        final MimeMessage message = message("Files", multipart("mixed", text("Attached.", "plain"),
+                attachment("SSN " + SSN + ".pdf", "application/pdf", EmailFixtures.pdf("Nothing here."))));
+
+        final BinaryDocumentFilterResult result = filter(policy(REDACT_ATTACHMENTS, null), message, TEXT);
+
+        Assertions.assertEquals(List.of("headers", "body", "attachment: SSN {{{REDACTED-ssn}}}.pdf / page 1"), labels(result));
+        Assertions.assertFalse(segment(result, "headers").getText().contains("filename"), segment(result, "headers").getText());
+
+    }
+
+    @Test
     public void redactedAttachmentsAreTheirOwnSegments() throws Exception {
 
         final MimeMessage message = message("Files", multipart("mixed", text("Attached.", "plain"),
@@ -271,8 +284,8 @@ public class EmailTextOutputTest {
                 new InMemoryVectorService(), documentCalls).filter(policy, new DefaultContextService(), new InMemoryVectorService(),
                 "ctx", bytes(message), MimeType.MESSAGE_RFC822, FilterOptions.defaults());
 
-        // The subject, sender, recipient, body, and the attachment's paragraph.
-        Assertions.assertEquals(5, textCalls.posts.get(), textCalls.texts.toString());
+        // The subject, sender, recipient, body, the attachment's filename, and its paragraph.
+        Assertions.assertEquals(6, textCalls.posts.get(), textCalls.texts.toString());
         Assertions.assertEquals(documentCalls.texts, textCalls.texts);
 
     }

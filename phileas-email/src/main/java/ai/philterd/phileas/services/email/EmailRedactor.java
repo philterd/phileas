@@ -47,9 +47,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -98,6 +101,13 @@ public final class EmailRedactor {
 
     // A header name is printable ASCII other than the colon.
     private static final Pattern HEADER_NAME = Pattern.compile("[!-9;-~]+");
+
+    /**
+     * The label of the field that holds an attachment's filename. A filename can name a person, so it is redacted
+     * like a header: the redacted name is what a redacted attachment or forwarded message keeps, and what the
+     * report gives for a part that is removed. A part kept uninspected keeps its filename, and is reported by it.
+     */
+    public static final String FILENAME_LABEL = "Attachment filename";
 
     /** One redacted text field. */
     public record Field(int index, int messageNumber, String label, boolean html, String original, String output,
@@ -246,6 +256,7 @@ public final class EmailRedactor {
         private final List<EmailReport.Part> removedInlineImages = new ArrayList<>();
         private final List<EmailReport.Part> droppedSignatures = new ArrayList<>();
         private final Set<String> removedContentIds = new LinkedHashSet<>();
+        private final Map<Part, Optional<String>> redactedFileNames = new IdentityHashMap<>();
 
         private int messages = 0;
 
@@ -391,11 +402,14 @@ public final class EmailRedactor {
                     removedAttachments.add(reportPart(part, messageNumber, EmailReport.RemovalReason.POLICY));
                     return Outcome.REMOVE;
                 }
+                // A forwarded message's filename is often its subject.
+                final String fileName = redactedFileName(part, messageNumber);
                 final int number = ++messages;
                 final RedactableMessage nested = new RedactableMessage(session, rawContent(part));
                 message(nested, number);
                 nested.saveChanges();
                 part.setContent(nested, "message/rfc822");
+                rename(part, fileName);
                 return Outcome.KEEP;
             }
 
@@ -409,7 +423,7 @@ public final class EmailRedactor {
                     removedInlineImages.add(reportPart(part, messageNumber, null));
                     return Outcome.REMOVE;
                 }
-                uninspectedInlineImages.add(reportPart(part, messageNumber, null));
+                uninspectedInlineImages.add(uninspectedPart(part, messageNumber));
                 return Outcome.KEEP;
             }
 
@@ -526,9 +540,11 @@ public final class EmailRedactor {
                         removedAttachments.add(reportPart(part, messageNumber, EmailReport.RemovalReason.UNSUPPORTED_TYPE));
                         return Outcome.REMOVE;
                     }
+                    final String fileName = redactedFileName(part, messageNumber);
                     final RedactedAttachment redacted;
                     try {
-                        redacted = attachmentRedactor.redact(name(part), document, documentType, declaredCharset(part));
+                        redacted = attachmentRedactor.redact(fileName != null ? fileName : baseType(part), document,
+                                documentType, declaredCharset(part));
                     } catch (final EncryptedEmailException e) {
                         throw e;
                     } catch (final Exception e) {
@@ -538,11 +554,12 @@ public final class EmailRedactor {
                     final String contentType = labeled(part.getContentType(), redacted.charset());
                     part.setDataHandler(new DataHandler(new ByteArrayDataSource(redacted.document(), contentType)));
                     part.setHeader("Content-Type", contentType);
+                    rename(part, fileName);
                     return Outcome.KEEP;
                 }
 
                 default -> {
-                    uninspectedAttachments.add(reportPart(part, messageNumber, null));
+                    uninspectedAttachments.add(uninspectedPart(part, messageNumber));
                     return Outcome.KEEP;
                 }
 
@@ -550,22 +567,37 @@ public final class EmailRedactor {
 
         }
 
-        private static EmailReport.Part reportPart(final Part part, final int messageNumber,
-                                                   final EmailReport.RemovalReason reason) throws MessagingException {
-            return new EmailReport.Part(fileName(part), baseType(part), messageNumber, reason);
+        // A part taken out or changed, reported by its redacted filename.
+        private EmailReport.Part reportPart(final Part part, final int messageNumber,
+                                           final EmailReport.RemovalReason reason) throws Exception {
+            return new EmailReport.Part(redactedFileName(part, messageNumber), baseType(part), messageNumber, reason);
         }
 
-    }
+        // A part kept as it is, filename and all, reported by the filename it keeps.
+        private static EmailReport.Part uninspectedPart(final Part part, final int messageNumber) throws MessagingException {
+            return new EmailReport.Part(fileName(part), baseType(part), messageNumber, null);
+        }
 
-    /**
-     * The name a report or finding gives an attachment: its filename, or its media type when it has none.
-     * @param part The attachment.
-     * @return The name.
-     * @throws MessagingException Thrown if the part cannot be read.
-     */
-    static String name(final Part part) throws MessagingException {
-        final String fileName = fileName(part);
-        return fileName == null ? baseType(part) : fileName;
+        // The part's filename redacted as a field, once per part, or null when it has none.
+        private String redactedFileName(final Part part, final int messageNumber) throws Exception {
+            final Optional<String> known = redactedFileNames.get(part);
+            if (known != null) {
+                return known.orElse(null);
+            }
+            final String fileName = fileName(part);
+            final String redacted = fileName == null || fileName.isBlank() ? fileName
+                    : field(messageNumber, FILENAME_LABEL, false, fileName).output().replace('\r', ' ').replace('\n', ' ');
+            redactedFileNames.put(part, Optional.ofNullable(redacted));
+            return redacted;
+        }
+
+        // Gives the part its redacted filename, in its Content-Disposition and its Content-Type's name.
+        private static void rename(final MimePart part, final String fileName) throws MessagingException {
+            if (fileName != null && !fileName.equals(fileName(part))) {
+                part.setFileName(fileName);
+            }
+        }
+
     }
 
     private static String fileName(final Part part) {

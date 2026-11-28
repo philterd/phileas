@@ -102,7 +102,7 @@ The policy's `config.email` decides what happens beyond the text. These are the 
 
 Header names match without regard to case. A removed header is removed entirely, in the message and in every nested message, and is not scanned. A message without a `Date` or `Message-ID` is written without one; none is generated.
 
-Under `attachments: remove`, a forwarded message attached as a file is removed too. Under `keep` and `redact`, it is redacted as a nested message. An attachment's type is recognized by its media type or filename extension, or, for `application/octet-stream` without an extension, by its content:
+Under `attachments: remove`, a forwarded message attached as a file is removed too. Under `keep` and `redact`, it is redacted as a nested message, and its filename is redacted. An attachment's type is recognized by its media type or filename extension, or, for `application/octet-stream` without an extension, by its content:
 
 | Type | Recognized by | Redacted as |
 |---|---|---|
@@ -112,7 +112,7 @@ Under `attachments: remove`, a forwarded message attached as a file is removed t
 | CSV | `text/csv` or `.csv` | By `CsvFilterService`, field by field, with `config.csv` (`delimiter`, `quote`) and the policy's column rules. |
 | Plain text | `text/plain` on an attachment (a part with an attachment disposition or a filename) | By `PlainTextFilterService`. A plain-text body part is redacted as body text, as before. |
 
-A CSV attachment is read and written in the `charset` its part declares, or, without one, in `config.csv`'s `encoding`. A plain-text attachment is read and written in its declared `charset`, or UTF-8. A redacted attachment keeps its filename and media type. A CSV or plain-text part that declared no `charset` is labeled with the one it was written in, and a `text/rtf` part with `ISO-8859-1`, since RTF is written a byte per character; otherwise mail would label it UTF-8. An attachment its service refuses, such as a malformed RTF document, a CSV document over a [limit](csv.md#limits), or text not valid in its character set, is removed and reported as `redactionFailed`, never kept unredacted. Older binary formats such as `.doc` and `.xls`, images, and archives are removed and reported as `unsupportedType`. A redacted Excel or CSV attachment's [column rule warnings](word_and_excel.md#unmatched-column-rules), such as a rule whose header matches no column, are returned by the message's `getWarnings()`, marked as embedded.
+A CSV attachment is read and written in the `charset` its part declares, or, without one, in `config.csv`'s `encoding`. A plain-text attachment is read and written in its declared `charset`, or UTF-8. A redacted attachment keeps its media type and its filename, redacted. A CSV or plain-text part that declared no `charset` is labeled with the one it was written in, and a `text/rtf` part with `ISO-8859-1`, since RTF is written a byte per character; otherwise mail would label it UTF-8. An attachment its service refuses, such as a malformed RTF document, a CSV document over a [limit](csv.md#limits), or text not valid in its character set, is removed and reported as `redactionFailed`, never kept unredacted. Older binary formats such as `.doc` and `.xls`, images, and archives are removed and reported as `unsupportedType`. A redacted Excel or CSV attachment's [column rule warnings](word_and_excel.md#unmatched-column-rules), such as a rule whose header matches no column, are returned by the message's `getWarnings()`, marked as embedded.
 
 A `config.email` that is not an object, has an unknown key, has a header setting that is not `true` or `false`, or has an `attachments` or `inlineImages` value outside its list is refused when the policy is loaded. Values are case-sensitive. In PhiSQL:
 
@@ -134,14 +134,14 @@ CONFIGURE EMAIL (
 * `getRemovedInlineImages()`: inline images removed under `inlineImages: remove`.
 * `getDroppedSignatures()`: signature parts dropped from signed messages.
 
-Each entry has the part's `fileName` (or `null`), `contentType`, and `messageNumber`: 0 for the message itself, otherwise the nested message's number, counting from 1 in document order. When serialized to JSON, the report is `email`.
+Each entry has the part's `fileName` (or `null`), redacted with the policy for a part that was removed or redacted, and as it is for one kept uninspected, `contentType`, and `messageNumber`: 0 for the message itself, otherwise the nested message's number, counting from 1 in document order. When serialized to JSON, the report is `email`.
 
 ## Leftover check
 
 The policy's [leftover check](filter_policies/filter_policies.md#leftover-check) covers the redacted fields and the redacted attachments, as part of the message's own result:
 
 * A finding in a field has the field's number as `paragraphNumber` and offsets into the redacted field.
-* A finding in a redacted attachment has the attachment's filename as `attachment` (`getAttachment()`), with its position as for a document of its type.
+* A finding in a redacted attachment has the attachment's redacted filename as `attachment` (`getAttachment()`), with its position as for a document of its type.
 * A redacted attachment whose output has no readable text, such as a PDF whose pages were all flattened to images, or whose check failed, is listed in `uncheckedAttachments` (`getUncheckedAttachments()`). Nothing in it was checked.
 
 Attachments and inline images that were kept are not checked; the email report lists them.
