@@ -123,10 +123,11 @@ public class PdfTextExtractor extends PDFTextStripper implements TextExtractor {
     private void readDocumentInformation(final PDDocument pdDocument) {
         documentInformation.clear();
         final COSDictionary info = pdDocument.getDocumentInformation().getCOSObject();
-        for (final Map.Entry<COSName, COSBase> entry : info.entrySet()) {
-            final COSBase value = entry.getValue() == null ? null : entry.getValue().getCOSObject();
+        for (final COSName key : info.keySet()) {
+            // The entry's value, following a reference to an object elsewhere in the file, as in /Author 12 0 R.
+            final COSBase value = info.getDictionaryObject(key);
             if (value instanceof COSString string && !string.getString().isBlank()) {
-                documentInformation.put(entry.getKey().getName(), string.getString());
+                documentInformation.put(key.getName(), string.getString());
             }
         }
     }

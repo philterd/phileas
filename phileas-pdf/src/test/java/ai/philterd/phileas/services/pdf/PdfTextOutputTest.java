@@ -35,6 +35,10 @@ import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.io.HttpClientResponseHandler;
 import org.apache.hc.core5.http.io.entity.StringEntity;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSString;
+import org.apache.pdfbox.pdfwriter.compress.CompressParameters;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentInformation;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -337,6 +341,26 @@ public class PdfTextOutputTest {
         final BinaryDocumentFilterResult none = filter(service(), policy(SSN_AND_EMAIL),
                 document(new String[]{"Nothing here."}), TEXT.withTextMetadata(true));
         Assertions.assertEquals(new TextSegment("metadata", "", TextSegment.Status.NO_TEXT), none.getText().getSegments().get(1));
+
+    }
+
+    @Test
+    public void metadataWrittenAsAnIndirectObjectIsRead() throws Exception {
+
+        // An entry can be a reference to an object elsewhere in the file, as in /Author 12 0 R.
+        final byte[] input;
+        try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            document.addPage(new PDPage());
+            document.getDocumentInformation().getCOSObject().setItem(COSName.AUTHOR,
+                    new COSObject(new COSString("Contact test@example.com")));
+            document.save(out, CompressParameters.NO_COMPRESSION);
+            input = out.toByteArray();
+        }
+        Assertions.assertTrue(new String(input, java.nio.charset.StandardCharsets.ISO_8859_1).matches("(?s).*/Author \\d+ 0 R.*"));
+
+        final TextSegment metadata = filter(service(), policy(SSN_AND_EMAIL), input, TEXT.withTextMetadata(true))
+                .getText().getSegments().get(1);
+        Assertions.assertEquals("Author: Contact {{{REDACTED-email-address}}}", metadata.getText());
 
     }
 
