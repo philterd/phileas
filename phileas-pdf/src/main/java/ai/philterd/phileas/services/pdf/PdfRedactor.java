@@ -45,6 +45,7 @@ import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageOutputStream;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -181,12 +182,18 @@ public class PdfRedactor extends PDFTextStripper {
 
                 final ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
 
+                // The writer holds native resources until it is disposed, and the stream is closed so every
+                // byte of the image is written before it is added.
                 final ImageWriter writer = ImageIO.getImageWritersByFormatName("JPEG").next();
-                final ImageWriteParam imageWriteParam = writer.getDefaultWriteParam();
-                imageWriteParam.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-                imageWriteParam.setCompressionQuality(pdfRedactionOptions.getCompressionQuality());
-                writer.setOutput(ImageIO.createImageOutputStream(byteArrayOutputStream));
-                writer.write(null, new IIOImage(bufferedImage, null, null), imageWriteParam);
+                try (ImageOutputStream imageOutputStream = ImageIO.createImageOutputStream(byteArrayOutputStream)) {
+                    final ImageWriteParam imageWriteParam = writer.getDefaultWriteParam();
+                    imageWriteParam.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+                    imageWriteParam.setCompressionQuality(pdfRedactionOptions.getCompressionQuality());
+                    writer.setOutput(imageOutputStream);
+                    writer.write(null, new IIOImage(bufferedImage, null, null), imageWriteParam);
+                } finally {
+                    writer.dispose();
+                }
 
                 // Add the image to the zip file to be returned.
                 ZipEntry zipEntry = new ZipEntry("page-" + x + ".jpg");
