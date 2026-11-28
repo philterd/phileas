@@ -65,7 +65,6 @@ import ai.philterd.phileas.services.filters.regex.PassportNumberFilter;
 import ai.philterd.phileas.services.filters.regex.PhoneNumberExtensionFilter;
 import ai.philterd.phileas.services.filters.regex.SectionFilter;
 import ai.philterd.phileas.services.filters.regex.SsnFilter;
-import ai.philterd.phileas.services.filters.regex.StateAbbreviationFilter;
 import ai.philterd.phileas.services.filters.regex.StreetAddressFilter;
 import ai.philterd.phileas.services.filters.regex.TrackingNumberFilter;
 import ai.philterd.phileas.services.filters.regex.UrlFilter;
@@ -210,6 +209,16 @@ public class FilterPolicyLoader {
             throw new IllegalArgumentException("The medicalCondition filter has been removed: it never detected "
                     + "anything. To detect medical conditions, use a pheyes filter with a model that detects them, "
                     + "or a custom dictionary of condition names.");
+        }
+
+        // The stateAbbreviation filter matched common words such as "or", "in", and "me" as states, and was removed
+        // with the identifier (philterd/phisql#93). Refused rather than ignored, so a policy that relied on it does not
+        // silently stop redacting.
+        if (policy.getIdentifiers().hasStateAbbreviation()) {
+            throw new IllegalArgumentException("The stateAbbreviation filter has been removed: it matched common "
+                    + "words such as \"or\" and \"in\" as state abbreviations. Remove identifiers.stateAbbreviation "
+                    + "from the policy. To redact full state names, use the state filter; to redact two-letter state "
+                    + "codes in a particular context, such as between a city and a ZIP code, use a custom identifier.");
         }
 
         if (policy.getConfig() != null && policy.getConfig().getReview() != null) {
@@ -511,15 +520,6 @@ public class FilterPolicyLoader {
             final FilterConfiguration filterConfiguration = configuration(policy, policy.getIdentifiers().getSsn(), policy.getIdentifiers().getSsn().getSsnFilterStrategies(), replacementGenerators);
 
             final Filter filter = new SsnFilter(filterConfiguration);
-            enabledFilters.add(filter);
-
-        }
-
-        if(policy.getIdentifiers().hasFilter(FilterType.STATE_ABBREVIATION) && policy.getIdentifiers().getStateAbbreviation().isEnabled()) {
-
-            final FilterConfiguration filterConfiguration = configuration(policy, policy.getIdentifiers().getStateAbbreviation(), policy.getIdentifiers().getStateAbbreviation().getStateAbbreviationsFilterStrategies(), replacementGenerators);
-
-            final Filter filter = new StateAbbreviationFilter(filterConfiguration);
             enabledFilters.add(filter);
 
         }

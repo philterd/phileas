@@ -25,6 +25,8 @@ import ai.philterd.phileas.model.filtering.TextFilterResult;
 import ai.philterd.phileas.policy.Identifiers;
 import ai.philterd.phileas.policy.InvalidPolicyConditionException;
 import ai.philterd.phileas.policy.Policy;
+import ai.philterd.phileas.policy.PolicyCompilationException;
+import ai.philterd.phileas.policy.PolicySchema;
 import ai.philterd.phileas.policy.filters.BitcoinAddress;
 import ai.philterd.phileas.policy.filters.CreditCard;
 import ai.philterd.phileas.policy.filters.CustomDictionary;
@@ -741,6 +743,44 @@ public class EndToEndTests {
         Assertions.assertEquals("From {{{REDACTED-city}}}.", service.filter(city, "context", "From Springfeld.").getFilteredText());
         final Policy firstName = new com.google.gson.Gson().fromJson("{ \"identifiers\": { \"firstName\": { \"fuzzy\": true } } }", Policy.class);
         Assertions.assertEquals("Call {{{REDACTED-first-name}}} today.", service.filter(firstName, "context", "Call Micheal today.").getFilteredText());
+
+    }
+
+    @Test
+    public void endToEndTheRemovedStateAbbreviationFilterRefusesThePolicy() {
+
+        // https://github.com/philterd/phileas/issues/554: the filter matched common words such as "or" and "in" as
+        // states, and philterd/phisql#93 removed it from the schema. A policy still setting it is refused rather than
+        // silently no longer redacting state codes.
+        final String message = "The stateAbbreviation filter has been removed: it matched common words such as "
+                + "\"or\" and \"in\" as state abbreviations. Remove identifiers.stateAbbreviation from the policy. "
+                + "To redact full state names, use the state filter; to redact two-letter state codes in a particular "
+                + "context, such as between a city and a ZIP code, use a custom identifier.";
+
+        final Policy[] policies = {
+                new com.google.gson.Gson().fromJson("{ \"identifiers\": { \"stateAbbreviation\": {} } }", Policy.class),
+                new com.google.gson.Gson().fromJson("{ \"identifiers\": { \"ssn\": {}, \"stateAbbreviation\": "
+                        + "{ \"stateAbbreviationFilterStrategies\": [ { \"strategy\": \"REDACT\" } ] } } }", Policy.class)};
+
+        for (final Policy policy : policies) {
+            final PlainTextFilterService service = new PlainTextFilterService(new PhileasConfiguration(new Properties()), contextService, vectorService, null);
+            final IllegalArgumentException ex = Assertions.assertThrows(IllegalArgumentException.class,
+                    () -> service.filter(policy, "context", "Moved to Denver, CO."));
+            Assertions.assertEquals(message, ex.getMessage());
+        }
+
+        // An explicit null is the same as not setting it.
+        final Policy unset = new com.google.gson.Gson().fromJson("{ \"identifiers\": { \"ssn\": {}, \"stateAbbreviation\": null } }", Policy.class);
+        final PlainTextFilterService service = new PlainTextFilterService(new PhileasConfiguration(new Properties()), contextService, vectorService, null);
+        Assertions.assertDoesNotThrow(() -> service.filter(unset, "context", "SSN 123-45-6789"));
+
+        // PhiSQL no longer compiles the entity type.
+        final PolicyCompilationException compile = Assertions.assertThrows(PolicyCompilationException.class,
+                () -> Policy.fromPhiSQL("REDACT STATE_ABBREVIATION WITH REDACT;"));
+        Assertions.assertTrue(compile.getMessage().contains("Unknown entity type: STATE_ABBREVIATION"), compile.getMessage());
+
+        // The schema no longer accepts the identifier.
+        Assertions.assertFalse(PolicySchema.getSchema().contains("stateAbbreviation"));
 
     }
 

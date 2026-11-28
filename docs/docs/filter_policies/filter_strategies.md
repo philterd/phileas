@@ -221,7 +221,7 @@ With `REALISTIC`, the replacement depends on the filter type:
 
 | Filter types | Replacement |
 |---|---|
-| `firstName`, `surname`, `city`, `county`, `state`, `hospital`, `stateAbbreviation` | A value from a list of names or places. First names and surnames follow the case of the identified text. |
+| `firstName`, `surname`, `city`, `county`, `state`, `hospital` | A value from a list of names or places. First names and surnames follow the case of the identified text. |
 | `creditCard` | A card number that passes the Luhn check, of the same card brand, length, and layout (spaces or hyphens) as the identified number. The leading digits that identify the brand (one to four, or just the first digit for a number of no known brand) are kept and the rest are random. |
 | `bitcoinAddress` | An address of the same form as the identified address, with a valid checksum: a legacy address beginning with the same `1` or `3`, or a segregated witness address beginning with the same `bc1q` or `bc1p` and of the same length. Its hash or witness program is random. |
 | `vin` | 17 characters from the VIN character set with a valid check digit in position 9. |

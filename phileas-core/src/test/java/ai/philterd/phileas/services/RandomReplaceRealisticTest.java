@@ -78,7 +78,6 @@ public class RandomReplaceRealisticTest {
                 Arguments.of("phoneNumberExtension", "phoneNumberExtensionFilterStrategies", "call ", "x1234", " now.", "[a-z]\\d{4}"),
                 Arguments.of("ssn", "ssnFilterStrategies", "ssn ", "123-45-6789", ".", "\\d{3}-\\d{2}-\\d{4}"),
                 Arguments.of("state", "stateFilterStrategies", "lives in ", "Virginia", " now.", "[A-Z][A-Za-z ]*"),
-                Arguments.of("stateAbbreviation", "stateAbbreviationFilterStrategies", "the state is ", "VA", ".", "[A-Z]{2}"),
                 Arguments.of("streetAddress", "streetAddressFilterStrategies", "at ", "123 Main Street", " today.", "\\d+ [A-Za-z'-]+ [A-Za-z]+"),
                 Arguments.of("surname", "surnameFilterStrategies", "hello Mr ", "Smith", " there.", "[A-Z][a-z'-]*"),
                 Arguments.of("trackingNumber", "trackingNumberFilterStrategies", "tracking ", "1Z999AA10123456784", " ok.", "\\d[A-Z]\\d{3}[A-Z]{2}\\d{11}"),

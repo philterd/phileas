@@ -193,6 +193,19 @@ public class LeftoverCheckTest {
     }
 
     @Test
+    public void broadDoesNotReportCommonWordsAsStateAbbreviations() throws Exception {
+
+        // https://github.com/philterd/phileas/issues/554: broad ran the state abbreviation filter, which matched
+        // "me", "or", and "in", so it reported nearly every English text.
+        final TextFilterResult result = service().filter(policy("{}", "{\"mode\":\"always\",\"using\":\"broad\"}"),
+                "context", "Mail me or call in");
+
+        Assertions.assertTrue(result.getLeftoverCheck().isPerformed());
+        Assertions.assertEquals(List.of(), result.getLeftoverCheck().getFindings());
+
+    }
+
+    @Test
     public void runsThePolicysOwnConfiguredFilters() throws Exception {
         // Each filter's own ignore list leaves its value unredacted, so the check finds it with the filter as
         // configured: a custom identifier and a dictionary are not built-ins, so only the policy defines them.

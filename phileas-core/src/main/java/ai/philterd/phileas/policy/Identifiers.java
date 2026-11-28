@@ -50,7 +50,6 @@ import ai.philterd.phileas.policy.filters.PhoneNumberExtension;
 import ai.philterd.phileas.policy.filters.Section;
 import ai.philterd.phileas.policy.filters.Ssn;
 import ai.philterd.phileas.policy.filters.State;
-import ai.philterd.phileas.policy.filters.StateAbbreviation;
 import ai.philterd.phileas.policy.filters.StreetAddress;
 import ai.philterd.phileas.policy.filters.Surname;
 import ai.philterd.phileas.policy.filters.TrackingNumber;
@@ -186,9 +185,11 @@ public class Identifiers {
     @Expose
     private Ssn ssn;
 
+    // Retired: it matched common words such as "or" and "in" as states (philterd/phisql#93). Kept only so a policy
+    // that still sets it can be refused when it is loaded, rather than silently ignored.
     @SerializedName("stateAbbreviation")
     @Expose
-    private StateAbbreviation stateAbbreviation;
+    private JsonElement stateAbbreviation;
 
     @SerializedName("streetAddress")
     @Expose
@@ -255,7 +256,7 @@ public class Identifiers {
         Stream.of(age, bankRoutingNumber, bitcoinAddress, canadaSin, city, county, creditCard, currency, date,
                         driversLicense, ein, emailAddress, firstName, hospital, ibanCode, ipAddress, itin,
                         macAddress, passportNumber, person, phoneNumber,
-                        phoneNumberExtension, ssn, state, stateAbbreviation, streetAddress, surname,
+                        phoneNumberExtension, ssn, state, streetAddress, surname,
                         trackingNumber, url, vin, zipCode, npi, deaNumber, mbi, healthPlanMemberId,
                         deviceIdentifier, medicalRecordNumber)
                 .filter(Objects::nonNull)
@@ -347,8 +348,6 @@ public class Identifiers {
                 if(this.getSsn() != null) { return true; } break;
             case LOCATION_STATE:
                 if(this.getState() != null) { return true; } break;
-            case STATE_ABBREVIATION:
-                if(this.getStateAbbreviation() != null) { return true; } break;
             case STREET_ADDRESS:
                 if(this.getStreetAddress() != null) { return true; } break;
             case SURNAME:
@@ -390,14 +389,6 @@ public class Identifiers {
 
     public void setUrl(Url url) {
         this.url = url;
-    }
-
-    public StateAbbreviation getStateAbbreviation() {
-        return stateAbbreviation;
-    }
-
-    public void setStateAbbreviation(StateAbbreviation stateAbbreviation) {
-        this.stateAbbreviation = stateAbbreviation;
     }
 
     public Ssn getSsn() {
@@ -678,6 +669,14 @@ public class Identifiers {
 
     public void setCurrency(Currency currency) {
         this.currency = currency;
+    }
+
+    /**
+     * Whether the policy sets the retired {@code stateAbbreviation} identifier.
+     * @return {@code true} if it does.
+     */
+    public boolean hasStateAbbreviation() {
+        return stateAbbreviation != null && !stateAbbreviation.isJsonNull();
     }
 
     /**

@@ -32,6 +32,9 @@ import java.util.Set;
 
 public class LeftoverCheckerTest {
 
+    // Identifiers kept only so a policy that sets one is refused when it is loaded; they build no filter.
+    private static final Set<String> RETIRED = Set.of("medicalCondition", "stateAbbreviation");
+
     private static String strategiesKey(final String identifier) {
         final String key = LeftoverChecker.BUILT_IN_FILTERS.get(identifier);
         return key != null ? key : LeftoverChecker.CONFIGURED_FILTERS.get(identifier);
@@ -56,7 +59,7 @@ public class LeftoverCheckerTest {
         for (final Field field : Identifiers.class.getDeclaredFields()) {
 
             final SerializedName name = field.getAnnotation(SerializedName.class);
-            if (name == null || name.value().equals("medicalCondition")) {
+            if (name == null || RETIRED.contains(name.value())) {
                 continue;
             }
 
@@ -75,7 +78,7 @@ public class LeftoverCheckerTest {
     public void builtInsAreTheSingleFiltersExceptModelBackedOnes() {
         for (final Field field : Identifiers.class.getDeclaredFields()) {
             final SerializedName name = field.getAnnotation(SerializedName.class);
-            if (name == null || name.value().equals("medicalCondition") || name.value().equals("person")
+            if (name == null || RETIRED.contains(name.value()) || name.value().equals("person")
                     || List.class.isAssignableFrom(field.getType())) {
                 continue;
             }

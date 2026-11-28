@@ -54,7 +54,6 @@ public class DataGeneratorTest {
         assertEquals(281474976710656L, generator.macAddresses().poolSize());
         assertEquals(2600000000L, generator.passportNumbers().poolSize());
         assertEquals(50L, generator.states().poolSize());
-        assertEquals(50L, generator.stateAbbreviations().poolSize());
         assertEquals(100000L, generator.zipCodes().poolSize());
         assertEquals(Long.MAX_VALUE, generator.bitcoinAddresses().poolSize());
         assertEquals(Long.MAX_VALUE, generator.vin().poolSize());

@@ -93,7 +93,6 @@ public final class LeftoverChecker {
         BUILT_IN_FILTERS.put("phoneNumberExtension", "phoneNumberExtensionFilterStrategies");
         BUILT_IN_FILTERS.put("ssn", "ssnFilterStrategies");
         BUILT_IN_FILTERS.put("state", "stateFilterStrategies");
-        BUILT_IN_FILTERS.put("stateAbbreviation", "stateAbbreviationFilterStrategies");
         BUILT_IN_FILTERS.put("streetAddress", "streetAddressFilterStrategies");
         BUILT_IN_FILTERS.put("trackingNumber", "trackingNumberFilterStrategies");
         BUILT_IN_FILTERS.put("url", "urlFilterStrategies");

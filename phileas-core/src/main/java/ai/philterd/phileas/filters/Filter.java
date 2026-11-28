@@ -57,7 +57,6 @@ import ai.philterd.phileas.services.anonymization.MacAddressAnonymizationService
 import ai.philterd.phileas.services.anonymization.PassportNumberAnonymizationService;
 import ai.philterd.phileas.services.anonymization.PersonsAnonymizationService;
 import ai.philterd.phileas.services.anonymization.PhoneNumberAnonymizationService;
-import ai.philterd.phileas.services.anonymization.StateAbbreviationAnonymizationService;
 import ai.philterd.phileas.services.anonymization.StateAnonymizationService;
 import ai.philterd.phileas.services.anonymization.StreetAddressAnonymizationService;
 import ai.philterd.phileas.services.anonymization.SurnameAnonymizationService;
@@ -438,8 +437,6 @@ public abstract class Filter {
             return new PersonsAnonymizationService(random, candidates);
         } else if(filterType == FilterType.LOCATION_STATE) {
             return new StateAnonymizationService(random, candidates);
-        } else if(filterType == FilterType.STATE_ABBREVIATION) {
-            return new StateAbbreviationAnonymizationService(random, candidates);
         } else if(filterType == FilterType.STREET_ADDRESS) {
             return new StreetAddressAnonymizationService(random, candidates);
         } else if(filterType == FilterType.SURNAME) {
