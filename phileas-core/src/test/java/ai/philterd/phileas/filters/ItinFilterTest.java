@@ -267,6 +267,13 @@ public class ItinFilterTest extends AbstractFilterTest {
         // The SSN filter leaves it to the ITIN filter.
         Assertions.assertEquals(0, ssnFilter().filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size());
 
+        // In groups of boxes, as a form prints them.
+        for (final String itin : List.of("9 1 2  7 0  1 2 3 4", "9 1 2 - 7 0 - 1 2 3 4")) {
+            final Filtered grouped = filter(false).filter(contextService, getPolicy(), "context", PIECE, "itin " + itin + ".");
+            Assertions.assertEquals(1, grouped.getSpans().size(), itin);
+            Assertions.assertEquals(itin, grouped.getSpans().get(0).getText());
+        }
+
     }
 
     @Test

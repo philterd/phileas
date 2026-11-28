@@ -513,6 +513,27 @@ public class SsnFilterTest extends AbstractFilterTest {
     }
 
     @Test
+    public void filterSsnOneDigitToABoxInGroups() throws Exception {
+
+        // A form prints the boxes in groups of 3, 2, and 4, so the text can have a wider gap or a hyphen
+        // between groups. https://github.com/philterd/phileas/issues/544
+        final SsnFilter filter = new SsnFilter(getSsnFilterConfiguration());
+
+        for (final String ssn : List.of("5 1 2  4 8  7 3 2 9", "5 1 2   4 8   7 3 2 9", "5 1 2 - 4 8 - 7 3 2 9", "5 1 2-4 8-7 3 2 9")) {
+            final Filtered spaced = filter.filter(contextService, getPolicy(), "context", PIECE, "ssn " + ssn + ".");
+            Assertions.assertEquals(1, spaced.getSpans().size(), ssn);
+            Assertions.assertEquals(ssn, spaced.getSpans().get(0).getText());
+        }
+
+        // Not with a wider gap inside a group, or with a group of the wrong size, and the range checks still apply.
+        for (final String input : List.of("5  1 2 4 8 7 3 2 9", "5 1 2 4  8 7 3 2 9", "5 1  2 4 8  7 3 2 9", "5 1 2  0 0  7 3 2 9",
+                "6 6 6 - 4 8 - 7 3 2 9", "5 1 2    4 8    7 3 2 9", "5 1 2  4 8 - 7 3 2 9", "5 1 2 -4 8- 7 3 2 9")) {
+            Assertions.assertEquals(0, filter.filter(contextService, getPolicy(), "context", PIECE, "ssn " + input + ".").getSpans().size(), input);
+        }
+
+    }
+
+    @Test
     public void filterSsnOneDigitToABoxKeepsTheRangeChecks() throws Exception {
 
         // https://github.com/philterd/phileas/issues/544

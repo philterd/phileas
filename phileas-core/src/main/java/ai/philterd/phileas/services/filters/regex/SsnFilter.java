@@ -50,10 +50,10 @@ public class SsnFilter extends RegexFilter {
         // One digit to a box, as in the SSN fields on Form 1040, with the same area, group, and serial
         // checks written to allow for the spaces. See issue #544.
         final String digit = "\\d";
-        final Pattern spacedPattern = Pattern.compile(IdentifierSeparators.spacedDigits(
-                "(?!0\\h0\\h0|6\\h6\\h6|9)" + digit, digit, digit,
-                "(?!0\\h0)" + digit, digit,
-                "(?!0\\h0\\h0\\h0)" + digit, digit, digit, digit));
+        final Pattern spacedPattern = Pattern.compile(IdentifierSeparators.spacedDigitGroups(
+                new String[]{"(?!0\\h0\\h0|6\\h6\\h6|9)" + digit, digit, digit},
+                new String[]{"(?!0\\h0)" + digit, digit},
+                new String[]{"(?!0\\h0\\h0\\h0)" + digit, digit, digit, digit}));
         final FilterPattern ssn2 = new FilterPattern.FilterPatternBuilder(spacedPattern, IdentifierSeparators.SPACED_DIGITS_CONFIDENCE).build();
 
         this.contextualTerms = new HashSet<>();

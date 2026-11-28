@@ -74,6 +74,29 @@ public final class IdentifierSeparators {
         return "(?<!\\w)(?<!\\d\\h)" + String.join("\\h", digits) + "(?!\\h\\d)(?!\\w)";
     }
 
+    // Between two groups of boxes, such as the 3, 2, and 4 boxes of an SSN field: the one space between any two
+    // boxes, a wider gap of two or three, or a printed hyphen with or without a space on each side.
+    private static final String GROUP_GAP = "(?:\\h{1,3}|\\h?-\\h?)";
+
+    /**
+     * Joins groups of single-digit patterns as {@link #spacedDigits} does, allowing a wider gap or a hyphen between
+     * groups, as a form prints its groups of boxes: {@code 5 1 2  4 8  7 3 2 9} or {@code 5 1 2 - 4 8 - 7 3 2 9}.
+     * Within a group the digits have one space between each, and every gap between groups is the same. See issue #544.
+     */
+    public static String spacedDigitGroups(final String[]... groups) {
+        final StringBuilder pattern = new StringBuilder("(?<!\\w)(?<!\\d\\h)");
+        for (int i = 0; i < groups.length; i++) {
+            // A form prints every gap alike, so each gap after the first must be the same as the first.
+            if (i == 1) {
+                pattern.append("(?<groupGap>").append(GROUP_GAP).append(')');
+            } else if (i > 1) {
+                pattern.append("\\k<groupGap>");
+            }
+            pattern.append(String.join("\\h", groups[i]));
+        }
+        return pattern.append("(?!\\h\\d)(?!\\w)").toString();
+    }
+
     private IdentifierSeparators() {
         // Constants only.
     }

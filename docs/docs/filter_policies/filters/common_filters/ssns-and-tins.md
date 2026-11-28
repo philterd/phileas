@@ -53,8 +53,11 @@ The SSN fields on Form 1040 are combs, one digit to a box, so the text of a fill
 non-breaking space) between each are detected, with the same exclusions: an area of `0 0 0` or
 `6 6 6` or one beginning with `9`, a group of `0 0`, and a serial of `0 0 0 0`. The span covers the
 nine digits and the spaces between them. A match may not be part of a longer run of digits written
-this way, so eight or ten such digits produce no span, and digits with two spaces between them are
-not joined. The [ITIN filter](itin.md) detects nine such digits beginning with 9 the same way.
+this way, so eight or ten such digits produce no span. A form may print the boxes in groups of 3, 2,
+and 4, so the two gaps between the groups may instead be two or three spaces, or a hyphen with or
+without a space on each side, as in `5 1 2  4 8  7 3 2 9` or `5 1 2 - 4 8 - 7 3 2 9`, as long as both
+gaps are the same. Digits with a wider gap anywhere else are not joined. The [ITIN filter](itin.md)
+detects nine such digits beginning with 9 the same way.
 
 Any nine single digits written this way match, such as a row of scores in a table, so these spans
 have a confidence of `0.75` instead of the `0.9` of the other forms. A strategy condition can tell
