@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -159,11 +160,23 @@ public final class RtfRedactor {
     }
 
     // A run's text as redaction leaves it: each planned replacement in place of its units, and the RTF-only text of
-    // encapsulated HTML left out.
+    // encapsulated HTML left out. A character read from bytes a replacement removes, such as the rest of a run of
+    // multi-byte characters, is left out too, as it is from the document.
     private static Rendered rendered(final RtfAnalysis.Target target, final List<Planned> planned) {
         final Map<Integer, Planned> byFirst = new HashMap<>();
+        // As RtfEdits removes them: a ref without an offset is its whole token, one with an offset a character of it.
+        final Set<RtfAnalysis.Ref> removed = new HashSet<>();
+        final Set<Integer> removedTokens = new HashSet<>();
         for (final Planned p : planned) {
             byFirst.put(p.first(), p);
+            for (int u = p.first(); u <= p.end(); u++) {
+                for (final RtfAnalysis.Ref ref : target.units.get(u).refs) {
+                    removed.add(ref);
+                    if (ref.offset() < 0) {
+                        removedTokens.add(ref.token());
+                    }
+                }
+            }
         }
         final StringBuilder sb = new StringBuilder();
         final List<ReplacedRange> ranges = new ArrayList<>();
@@ -180,7 +193,8 @@ public final class RtfRedactor {
                 u = p.end() + 1;
             } else {
                 final RtfAnalysis.Unit unit = target.units.get(u);
-                if (!unit.htmlOnly) {
+                if (!unit.htmlOnly && unit.refs.stream().noneMatch(ref -> removed.contains(ref)
+                        || removedTokens.contains(ref.token()))) {
                     sb.append(unit.text);
                 }
                 u++;

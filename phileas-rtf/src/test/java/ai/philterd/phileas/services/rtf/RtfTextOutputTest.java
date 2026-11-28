@@ -222,6 +222,34 @@ public class RtfTextOutputTest {
     }
 
     @Test
+    public void aMultiByteRunPartlyReplacedIsLeftOutAsTheDocumentLeavesIt() throws Exception {
+
+        // In Shift-JIS, \\'82\\'a0\\'82\\'a2 is two characters written as one run of bytes, so replacing the first
+        // removes the whole run from the document, the second character with it.
+        final String rtf = "{\\rtf1\\ansi\\ansicpg932\\deff0{\\fonttbl{\\f0\\fnil\\fcharset128 MS Gothic;}}"
+                + "\\pard\\f0 \\'82\\'a0\\'82\\'a2 end\\par}";
+        final Function<String, TextFilterResult> first = text -> {
+            final int at = text.indexOf('\u3042');
+            if (at < 0) {
+                return new TextFilterResult(text, "", 0, new Explanation(List.of(), List.of()), List.of(), 0);
+            }
+            final Span span = Span.make(at, at + 1, FilterType.FIRST_NAME, "", 1.0, "\u3042", "[x]",
+                    "", false, true, new String[0], 0);
+            return new TextFilterResult(text.replace("\u3042", "[x]"), "", 0,
+                    new Explanation(List.of(span), List.of(span)), List.of(), 0);
+        };
+        final Policy policy = policy(null);
+
+        final String document = RtfTextExtractor.extract(RtfRedactor.redact(bytes(rtf), first, policy.getConfig().getWord()).document());
+        final String text = RtfRedactor.redactToText(bytes(rtf), first, policy.getConfig().getWord(), false).text().build()
+                .getSegments().get(0).getText();
+
+        Assertions.assertFalse(document.contains("\u3044"), document);
+        Assertions.assertEquals("[x] end", text);
+
+    }
+
+    @Test
     public void metadataFollowsTheDocumentPropertiesSetting() throws Exception {
 
         final String rtf = RtfDocs.withInfo("Body.\\par ").replace("{\\subject Planning}", "{\\subject Mail " + EMAIL + "}");
