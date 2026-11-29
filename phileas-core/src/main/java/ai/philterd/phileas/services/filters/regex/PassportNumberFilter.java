@@ -78,7 +78,7 @@ public class PassportNumberFilter extends RegexFilter {
         // patterns, it counts only after a cue word (see accepts). Its confidence is above the driver's license
         // patterns (0.50), which also match it, so after a cue word it is a passport number when both filters
         // are enabled.
-        final FilterPattern passportUSNextGeneration = new FilterPattern.FilterPatternBuilder(Pattern.compile("\\b[A-Z][0-9]{8}\\b", Pattern.CASE_INSENSITIVE), 0.90).withClassification("US").build();
+        final FilterPattern passportUSNextGeneration = new FilterPattern.FilterPatternBuilder(Pattern.compile("\\b[A-Z]\\d{8}\\b", Pattern.CASE_INSENSITIVE), 0.90).withClassification("US").build();
 
         // All-numeric 9-digit US passport book number. Its confidence (0.55) is set above the
         // driver's-license 9-digit shape (0.50) so a bare 9-digit number resolves to the passport
