@@ -303,6 +303,8 @@ A strategy's `replacementScope` sets how long Phileas keeps a replacement. It ap
 
 A replacement rule is an individual strategy in the policy, such as a strategy under a filter or a column rule. Two filters or column rules that handle the same value with different strategies can produce different replacements.
 
+An `apply` call on spans from an earlier `filter` call is a document of its own. The spans keep the replacements `filter` gave them, but content that `apply` redacts again with the policy, such as a Word chart or an email attachment, gets new replacements, which can differ from the ones the same value got in the spans.
+
 Values are matched exactly, so `John Smith` and `J. Smith` get different replacements. A filter used on its own, rather than through a filter service, has no document, so under `DOCUMENT` each of its matches gets its own replacement.
 
 ### The `STATIC_REPLACE` Filter Strategy {id="static"}

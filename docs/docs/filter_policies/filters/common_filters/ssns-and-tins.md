@@ -54,7 +54,9 @@ non-breaking space) between each are detected, with the same exclusions: an area
 `6 6 6` or one beginning with `9`, a group of `0 0`, and a serial of `0 0 0 0`. The span covers the
 nine digits and the spaces between them. A match may not be part of a longer run of digits written
 this way, so eight or ten such digits produce no span, and digits with two spaces between them are
-not joined. The [ITIN filter](itin.md) detects nine such digits beginning with 9 the same way.
+not joined. So an SSN whose text runs into another single digit, such as a box number that follows
+it on a Form W-2 (`5 1 2 4 8 7 3 2 9 1 Wages`) or a second comb field after one space, is not
+detected, and neither is one that text extraction wrote with two spaces between its groups. The [ITIN filter](itin.md) detects nine such digits beginning with 9 the same way.
 
 Any nine single digits written this way match, such as a row of scores in a table, so these spans
 have a confidence of `0.75` instead of the `0.9` of the other forms. A strategy condition can tell

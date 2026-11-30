@@ -73,6 +73,8 @@ The following filter strategy options are available for the `SHIFT` filter strat
 
 With `shiftRandom`, the random shift is chosen once for each [replacement scope](../../filter_strategies.md#replacement-scope), for the first date it sees, and every date in it is moved by that same number of days, so dates keep their order and the number of days between them. With the default `DOCUMENT` scope, every date in one document is moved by the same number of days, and each document gets its own shift. With a `replacementScope` of `CONTEXT`, every date in every document filtered in the same context is moved by the same number of days.
 
+Because every date in the scope moves by the same number of days, one date whose original is known reveals the shift, and so the original of every other date in the scope. With `DOCUMENT` that is every date in the document, including a date a reader can find elsewhere, such as a letter's date or a public event. When a document holds such a date, redact or truncate dates instead of shifting them.
+
 With `CONTEXT`, the shift is kept in the `ContextService` the document is filtered with, not under the context's name. When using Phileas as a library, give each subject (for example, each patient) its own `ContextService` so each gets its own shift. Filtering every subject with one `ContextService` shifts all of their dates by the same amount, so one known original date reveals the shift for all of them.
 
 `SHIFT`, `TRUNCATE_TO_YEAR`, and `RELATIVE` transform these dates and redact any other date they cannot read:
