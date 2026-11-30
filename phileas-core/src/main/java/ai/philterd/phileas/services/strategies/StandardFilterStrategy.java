@@ -49,10 +49,11 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
         // a value; for every other strategy it is simply the strategy itself.
         String effectiveStrategy = strategy;
 
-        final boolean mapReplaceContextScope =
-                Strings.CI.equals(strategy, MAP_REPLACE) && Strings.CI.equals(replacementScope, REPLACEMENT_SCOPE_CONTEXT);
-
-        if(Strings.CI.equals(strategy, MAP_REPLACE)) {
+        final boolean mapReplace = Strings.CI.equals(strategy, MAP_REPLACE);
+        final boolean mapReplaceContextScope = mapReplace && Strings.CI.equals(replacementScope, REPLACEMENT_SCOPE_CONTEXT);
+        final DocumentContextService document = mapReplace && !mapReplaceContextScope
+                ? DocumentContextService.of(contextService) : null;
+        if(mapReplace) {
 
             // Resolve the lookup-table or generator replacement. In CONTEXT scope this reuses the same
             // context-scoped caching as RANDOM_REPLACE (computeReplacementIfAbsent), so a repeated value
@@ -60,12 +61,11 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
             // PII re-scan runs against a throwaway context, so it never mutates this context and is safe
             // to run inside computeReplacementIfAbsent. A miss (no mapping and no accepted generator
             // output) returns null and falls through to the fallback strategy.
-            // In DOCUMENT scope the filter call's map does the same within one document.
-            final DocumentContextService document = mapReplaceContextScope ? null : DocumentContextService.of(contextService);
+            // DOCUMENT scope reuses replacements only within this rule of the current document.
             final String resolved = mapReplaceContextScope
                     ? contextService.computeReplacementIfAbsent(token, filterType.getType(), () -> resolveMapReplacement(token, label))
                     : document != null
-                    ? document.computeDocumentReplacementIfAbsent(token, () -> resolveMapReplacement(token, label))
+                    ? document.computeDocumentReplacementIfAbsent(this, token, () -> resolveMapReplacement(token, label))
                     : resolveMapReplacement(token, label);
 
             if(resolved != null) {
@@ -165,8 +165,8 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
         // already cached above by computeReplacementIfAbsent; only the fallback path reaches here.)
         if(mapReplaceContextScope) {
             contextService.putReplacement(token, replacement, filterType.getType());
-        } else if(Strings.CI.equals(strategy, MAP_REPLACE) && DocumentContextService.of(contextService) != null) {
-            DocumentContextService.of(contextService).putDocumentReplacement(token, replacement);
+        } else if(document != null) {
+            document.putDocumentReplacement(this, token, replacement);
         }
 
         return new Replacement(replacement, salt);

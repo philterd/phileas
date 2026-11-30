@@ -15,8 +15,11 @@
  */
 package ai.philterd.phileas.services.context;
 
+import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
+
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -28,7 +31,11 @@ import java.util.function.Supplier;
 public final class DocumentContextService implements ContextService {
 
     private final ContextService delegate;
-    private final Map<String, String> document = new ConcurrentHashMap<>();
+    private final Map<ReplacementKey, String> document = new ConcurrentHashMap<>();
+    private Long dateShiftDays;
+
+    private record ReplacementKey(AbstractFilterStrategy rule, String token) {
+    }
 
     private DocumentContextService(final ContextService delegate) {
         this.delegate = delegate;
@@ -67,21 +74,36 @@ public final class DocumentContextService implements ContextService {
     /**
      * The replacement for a token in this document, made by the supplier the first time the token is seen. A
      * supplier that returns {@code null} stores nothing.
+     * @param rule The policy strategy that produces the replacement.
      * @param token The detected value.
      * @param replacementSupplier Makes the replacement.
      * @return The replacement.
      */
-    public String computeDocumentReplacementIfAbsent(final String token, final Supplier<String> replacementSupplier) {
-        return document.computeIfAbsent(token, t -> replacementSupplier.get());
+    public String computeDocumentReplacementIfAbsent(final AbstractFilterStrategy rule, final String token,
+                                                     final Supplier<String> replacementSupplier) {
+        return document.computeIfAbsent(new ReplacementKey(rule, token), key -> replacementSupplier.get());
     }
 
     /**
      * Stores a token's replacement in this document.
+     * @param rule The policy strategy that produces the replacement.
      * @param token The detected value.
      * @param replacement The replacement.
      */
-    public void putDocumentReplacement(final String token, final String replacement) {
-        document.put(token, replacement);
+    public void putDocumentReplacement(final AbstractFilterStrategy rule, final String token, final String replacement) {
+        document.put(new ReplacementKey(rule, token), replacement);
+    }
+
+    /**
+     * Gets the random date shift shared by all document-scoped SHIFT rules in this call.
+     * @param shiftSupplier Computes the shift in days from the first date.
+     * @return The shift in days.
+     */
+    public synchronized long documentDateShiftDays(final LongSupplier shiftSupplier) {
+        if (dateShiftDays == null) {
+            dateShiftDays = shiftSupplier.getAsLong();
+        }
+        return dateShiftDays;
     }
 
     @Override

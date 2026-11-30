@@ -456,12 +456,12 @@ public abstract class AbstractFilterStrategy {
 
         } else {
 
-            // DOCUMENT scope (the default): the same value gets the same replacement throughout one filter call,
+            // DOCUMENT scope (the default): the same rule reuses the replacement for a value throughout one filter call,
             // from a map kept for that call only and never the caller's context. A filter used on its own, outside
             // a filter call, has no such map.
             final DocumentContextService document = DocumentContextService.of(contextService);
             replacement = document != null
-                    ? document.computeDocumentReplacementIfAbsent(token, () -> service.anonymize(token))
+                    ? document.computeDocumentReplacementIfAbsent(this, token, () -> service.anonymize(token))
                     : service.anonymize(token);
 
         }

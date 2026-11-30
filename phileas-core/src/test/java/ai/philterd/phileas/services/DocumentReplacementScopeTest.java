@@ -168,7 +168,12 @@ public class DocumentReplacementScopeTest {
 
         final ContextService contextService = new DefaultContextService();
         final PlainTextFilterService service = service(contextService, null);
-        final Policy policy = policy("\"date\":{\"dateFilterStrategies\":[{\"strategy\":\"SHIFT\",\"shiftRandom\":true}]}");
+        final Policy policy = policy("""
+                "date":{"dateFilterStrategies":[
+                    {"strategy":"SHIFT","shiftRandom":true,"condition":"token == \\"2024-03-05\\""},
+                    {"strategy":"SHIFT","shiftRandom":true}
+                ]}
+                """);
 
         final Set<Long> shifts = new HashSet<>();
         for (int i = 0; i < DOCUMENTS; i++) {
@@ -304,6 +309,26 @@ public class DocumentReplacementScopeTest {
         Assertions.assertEquals(3, phones.size(), phones.toString());
         Assertions.assertEquals(1, new HashSet<>(phones).size(), phones.toString());
 
+    }
+
+    @Test
+    public void documentScopeKeepsDifferentCsvColumnRulesIndependent() throws Exception {
+        final CsvFilterService service = new CsvFilterService(new PhileasConfiguration(new Properties()),
+                new DefaultContextService(), new InMemoryVectorService(), null);
+        final Policy policy = new Gson().fromJson("""
+                {"tabular":{"sheets":[{"columns":[
+                    {"header":"Partial","action":"redact","strategies":[{"strategy":"MAP_REPLACE","fallbackStrategy":"LAST_4"}]},
+                    {"header":"Private","action":"redact","strategies":[{"strategy":"MAP_REPLACE","fallbackStrategy":"REDACT"}]}
+                ]}]}}
+                """, Policy.class);
+
+        for (final String headers : List.of("Partial,Private", "Private,Partial")) {
+            final byte[] input = (headers + "\n" + PHONE + "," + PHONE + "\n").getBytes(StandardCharsets.UTF_8);
+            final BinaryDocumentFilterResult result = service.filter(policy, "ctx", input, MimeType.TEXT_CSV);
+            final String redacted = "{{{REDACTED-full-column}}}";
+            final String row = headers.startsWith("Partial") ? "0187," + redacted : redacted + ",0187";
+            Assertions.assertEquals(headers + "\n" + row + "\n", new String(result.getDocument(), StandardCharsets.UTF_8));
+        }
     }
 
     // Records every use of the caller's context service.
