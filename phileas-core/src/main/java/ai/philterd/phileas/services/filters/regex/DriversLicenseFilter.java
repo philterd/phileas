@@ -38,13 +38,21 @@ import java.util.regex.Pattern;
  *
  * <p>Many states use a plain run of digits, which is indistinguishable from a house number, ZIP code,
  * or amount. A match with no letters is therefore kept only when one of the contextual terms appears
- * in the window around it. A match containing a letter, such as {@code D1234567}, needs no context.</p>
+ * in the window around it. So is a match of one letter followed by three to six digits, such as
+ * {@code B204} or {@code E1165}, which is also the shape of room, suite, and part numbers and of ICD-10
+ * codes written without their dot. A longer match containing a letter, such as {@code D1234567}, needs
+ * no context. A match with no digit, such as a word of 12 capital letters, is never a license.</p>
  */
 public class DriversLicenseFilter extends RegexFilter {
 
     // Contextual terms that count only in capitals ("D.L." becomes "DL"), because lowercase "dl" or
     // "dL" is usually the deciliter unit in clinical text.
     private static final Set<String> CAPITALIZED_TERMS = Set.of("DL", "DLN");
+
+    // One letter followed by three to six digits: the Nebraska, Missouri, and West Virginia formats
+    // accept it, but so do room and part numbers and ICD-10-CM codes without their dot (E1165 for E11.65),
+    // which are at most seven characters.
+    private static final Pattern LETTER_AND_FEW_DIGITS = Pattern.compile("[A-Z]\\d{3,6}");
 
     public DriversLicenseFilter(FilterConfiguration filterConfiguration) {
         super(FilterType.DRIVERS_LICENSE_NUMBER, filterConfiguration);
@@ -131,7 +139,8 @@ public class DriversLicenseFilter extends RegexFilter {
 
         final List<Span> spans = findSpans(contextService, policy, analyzer, input, context);
 
-        spans.removeIf(span -> !containsLetter(span.getText()) && !hasContextualTerm(span.getWindow()));
+        spans.removeIf(span -> !containsDigit(span.getText())
+                || (needsContextualTerm(span.getText()) && !hasContextualTerm(span.getWindow())));
 
         return new Filtered(context, Span.dropOverlappingSpans(spans));
 
@@ -144,8 +153,16 @@ public class DriversLicenseFilter extends RegexFilter {
         return classification;
     }
 
+    private static boolean needsContextualTerm(final String text) {
+        return !containsLetter(text) || LETTER_AND_FEW_DIGITS.matcher(text).matches();
+    }
+
     private static boolean containsLetter(final String text) {
         return text.chars().anyMatch(Character::isLetter);
+    }
+
+    private static boolean containsDigit(final String text) {
+        return text.chars().anyMatch(Character::isDigit);
     }
 
     private boolean hasContextualTerm(final String[] window) {
