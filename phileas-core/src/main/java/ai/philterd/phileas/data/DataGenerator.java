@@ -167,12 +167,6 @@ public interface DataGenerator {
     Generator<String> states();
 
     /**
-     * Gets a generator for state abbreviations.
-     * @return A generator for state abbreviations.
-     */
-    Generator<String> stateAbbreviations();
-
-    /**
      * Gets a generator for zip codes.
      * @return A generator for zip codes.
      */

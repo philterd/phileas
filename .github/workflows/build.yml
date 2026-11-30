@@ -14,6 +14,9 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
+          # Restores ~/.m2/repository, keyed on the pom.xml files, so a build downloads from Maven Central only what
+          # a pom change brings in, and is much less likely to be rate-limited by Central (HTTP 429).
+          cache: maven
       - name: Install LibreOffice
         # RtfOpensInLibreOfficeTest converts redacted RTF with headless LibreOffice. The variable makes the test
         # fail rather than skip when LibreOffice is missing.
@@ -46,6 +49,7 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
+          cache: maven
           server-id: central
           server-username: MAVEN_CENTRAL_USERNAME
           server-password: MAVEN_CENTRAL_PASSWORD

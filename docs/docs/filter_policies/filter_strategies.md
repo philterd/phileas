@@ -221,7 +221,7 @@ With `REALISTIC`, the replacement depends on the filter type:
 
 | Filter types | Replacement |
 |---|---|
-| `firstName`, `surname`, `city`, `county`, `state`, `hospital`, `stateAbbreviation` | A value from a list of names or places. First names and surnames follow the case of the identified text. |
+| `firstName`, `surname`, `city`, `county`, `state`, `hospital` | A value from a list of names or places. First names and surnames follow the case of the identified text. |
 | `creditCard` | A card number that passes the Luhn check, of the same card brand, length, and layout (spaces or hyphens) as the identified number. The leading digits that identify the brand (one to four, or just the first digit for a number of no known brand) are kept and the rest are random. |
 | `bitcoinAddress` | An address of the same form as the identified address, with a valid checksum: a legacy address beginning with the same `1` or `3`, or a segregated witness address beginning with the same `bc1q` or `bc1p` and of the same length. Its hash or witness program is random. |
 | `vin` | 17 characters from the VIN character set with a valid check digit in position 9. |
@@ -301,11 +301,11 @@ A strategy's `replacementScope` sets how long Phileas keeps a replacement. It ap
 | `DOCUMENT` (default) | Occurrences of a value handled by the same replacement rule in one document get the same replacement. A document is one filter call: the pages of a PDF, the parts of a Word, Excel, or RTF document, a message's body and attachments, and the cells of a CSV document share the replacements for each rule. Random date `SHIFT` uses one offset across all document-scoped random `SHIFT` strategies. The next document gets new ones, even when it is filtered in the same context. These replacements are kept only for the call and are never stored in the `ContextService`. |
 | `CONTEXT` | Every occurrence of a value in every document filtered with the same `ContextService` gets the same replacement, so the same subject keeps one replacement across documents. The replacements are kept in the `ContextService`. |
 
-A replacement rule is an individual strategy in the policy, such as a strategy under a filter or a column rule. Two filters or column rules that handle the same value with different strategies can produce different replacements.
+A replacement rule is an individual strategy in the policy, such as a strategy under a filter or a column rule. Two filters or column rules that handle the same value with different strategies can produce different replacements, and so can two filter types that find the same value with one strategy.
 
 An `apply` call on spans from an earlier `filter` call is a document of its own. The spans keep the replacements `filter` gave them, but content that `apply` redacts again with the policy, such as a Word chart or an email attachment, gets new replacements, which can differ from the ones the same value got in the spans.
 
-Values are matched exactly, so `John Smith` and `J. Smith` get different replacements. A filter used on its own, rather than through a filter service, has no document, so under `DOCUMENT` each of its matches gets its own replacement.
+Values are matched exactly, so `John Smith` and `J. Smith` get different replacements. A value two filters find, such as `Paris` as a city and as a first name, gets a replacement from each filter, in both scopes. A consistent replacement links the occurrences of a value: a reader can tell that two mentions are the same person or number, which is the purpose of the scope, but which also means that what is learned about one occurrence applies to all of them. A filter used on its own, rather than through a filter service, has no document, so under `DOCUMENT` each of its matches gets its own replacement.
 
 ### The `STATIC_REPLACE` Filter Strategy {id="static"}
 

@@ -34,7 +34,7 @@ public final class DocumentContextService implements ContextService {
     private final Map<ReplacementKey, String> document = new ConcurrentHashMap<>();
     private Long dateShiftDays;
 
-    private record ReplacementKey(AbstractFilterStrategy rule, String token) {
+    private record ReplacementKey(AbstractFilterStrategy rule, String filterType, String token) {
     }
 
     private DocumentContextService(final ContextService delegate) {
@@ -72,26 +72,32 @@ public final class DocumentContextService implements ContextService {
     }
 
     /**
-     * The replacement for a token in this document, made by the supplier the first time the token is seen. A
-     * supplier that returns {@code null} stores nothing.
+     * The replacement for a token in this document, made by the supplier the first time the token is seen by that
+     * rule with that filter type. A value found by two filters, such as a name that is also a city, gets a
+     * replacement for each, as in {@code CONTEXT} scope, and two rules never share a replacement. A supplier that
+     * returns {@code null} stores nothing.
      * @param rule The policy strategy that produces the replacement.
      * @param token The detected value.
+     * @param filterType The type of the filter that found it.
      * @param replacementSupplier Makes the replacement.
      * @return The replacement.
      */
     public String computeDocumentReplacementIfAbsent(final AbstractFilterStrategy rule, final String token,
+                                                     final String filterType,
                                                      final Supplier<String> replacementSupplier) {
-        return document.computeIfAbsent(new ReplacementKey(rule, token), key -> replacementSupplier.get());
+        return document.computeIfAbsent(new ReplacementKey(rule, filterType, token), key -> replacementSupplier.get());
     }
 
     /**
-     * Stores a token's replacement in this document.
+     * Stores the replacement for a token in this document.
      * @param rule The policy strategy that produces the replacement.
      * @param token The detected value.
+     * @param filterType The type of the filter that found it.
      * @param replacement The replacement.
      */
-    public void putDocumentReplacement(final AbstractFilterStrategy rule, final String token, final String replacement) {
-        document.put(new ReplacementKey(rule, token), replacement);
+    public void putDocumentReplacement(final AbstractFilterStrategy rule, final String token, final String filterType,
+                                       final String replacement) {
+        document.put(new ReplacementKey(rule, filterType, token), replacement);
     }
 
     /**

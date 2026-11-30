@@ -415,6 +415,32 @@ public class OfficeTextOutputTest {
     }
 
     @Test
+    public void formulaCellsWhoseCachedResultRedactionClearsAreLeftOut() throws Exception {
+
+        // B2 copies A2's email in a form the email filter does not match; C2's result is not PII.
+        final byte[] input = SpreadsheetDocs.createTyped(List.of(
+                new SpreadsheetDocs.CellSpec[]{SpreadsheetDocs.CellSpec.of("Email"), SpreadsheetDocs.CellSpec.of("Spoken"),
+                        SpreadsheetDocs.CellSpec.of("Count")},
+                new SpreadsheetDocs.CellSpec[]{SpreadsheetDocs.CellSpec.of("george@example.com"),
+                        SpreadsheetDocs.CellSpec.formula("george at example.com", "SUBSTITUTE(A2,\"@\",\" at \")"),
+                        SpreadsheetDocs.CellSpec.formula("2", "1+1")}));
+        final Policy policy = policy("\"emailAddress\":{}", null);
+
+        final byte[] document = filter(policy, input, MimeType.APPLICATION_XLSX, FilterOptions.defaults()).getDocument();
+        Assertions.assertFalse(SpreadsheetDocs.allText(document).contains("george at example.com"));
+
+        Assertions.assertEquals("Email: {{{REDACTED-email-address}}}",
+                segment(filter(policy, input, MimeType.APPLICATION_XLSX, TEXT), "sheet: Sheet1").getText());
+
+        // With nothing redacted the caches are kept, so the text has them.
+        final byte[] clean = SpreadsheetDocs.createTyped(List.of(
+                new SpreadsheetDocs.CellSpec[]{SpreadsheetDocs.CellSpec.of("Count")},
+                new SpreadsheetDocs.CellSpec[]{SpreadsheetDocs.CellSpec.formula("2", "1+1")}));
+        Assertions.assertEquals("Count: 2", segment(filter(policy, clean, MimeType.APPLICATION_XLSX, TEXT), "sheet: Sheet1").getText());
+
+    }
+
+    @Test
     public void anEmptyWorkbookHasAnEmptySegmentAndIsNotChecked() throws Exception {
 
         final Policy policy = policy("\"emailAddress\":{}", "\"review\":{\"leftoverCheck\":{\"mode\":\"always\"}}");

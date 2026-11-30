@@ -61,9 +61,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Redacts email messages: {@code .eml} ({@code message/rfc822}) and Outlook {@code .msg}
@@ -251,8 +249,8 @@ public class EmailFilterService extends BinaryFilterService {
     private static final String ATTACHMENT_PREFIX = "attachment: ";
 
     /*
-     * The message's fields as text: the headers it keeps, one "Name: value" line each, and its bodies, the plain
-     * ones, or the HTML ones as visible text when it has no plain body. A nested message's segments are prefixed
+     * The message's fields as text: the headers it keeps, one "Name: value" line each, and its bodies, the HTML
+     * ones as visible text, except one with a plain-text alternative, which holds the same content. A nested message's segments are prefixed
      * with its number, and each redacted attachment's segments with its name.
      */
     private static RedactedTextBuilder text(final EmailRedactor.Result result, final List<RedactedAttachment> attachments) {
@@ -261,24 +259,19 @@ public class EmailFilterService extends BinaryFilterService {
         text.ensure(HEADERS_LABEL);
         text.ensure(BODY_LABEL);
 
-        final Set<Integer> withPlainBody = new HashSet<>();
-        for (final EmailRedactor.Field field : result.fields()) {
-            if (isBody(field) && !field.html()) {
-                withPlainBody.add(field.messageNumber());
-            }
-        }
-
         for (final EmailRedactor.Field field : result.fields()) {
             final String prefix = field.messageNumber() == 0 ? "" : "attached message " + field.messageNumber() + " / ";
             if (isBody(field)) {
-                if (field.html() && withPlainBody.contains(field.messageNumber())) {
+                // An HTML body with a plain-text alternative holds the same content.
+                if (field.hasPlainAlternative()) {
                     continue;
                 }
                 final EmailText.Rendered body = field.html()
                         ? EmailText.html(field.output(), field.replacedRanges())
                         : EmailText.plain(field.output(), field.replacedRanges());
                 text.line(prefix + BODY_LABEL, body.text(), body.replacedRanges());
-            } else {
+            } else if (!EmailRedactor.FILENAME_LABEL.equals(field.label())) {
+                // A filename is not a header line; a redacted attachment's segments are labeled with it.
                 final String name = field.label() + ": ";
                 final List<ReplacedRange> ranges = new ArrayList<>();
                 for (final ReplacedRange range : field.replacedRanges()) {

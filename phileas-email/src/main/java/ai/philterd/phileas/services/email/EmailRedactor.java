@@ -47,9 +47,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -68,10 +71,14 @@ public final class EmailRedactor {
             "user-agent", "x-mailer", "x-mimeole", "dkim-signature", "authentication-results", "received-spf",
             "autocrypt");
 
-    private static final Set<String> IDENTITY_HEADERS = Set.of("bcc", "reply-to", "sender");
+    // Addresses of people other than the sender and the visible recipients, and where receipts go.
+    private static final Set<String> IDENTITY_HEADERS = Set.of("bcc", "reply-to", "sender", "delivered-to",
+            "disposition-notification-to", "return-receipt-to");
 
-    // The headers redacted by the policy's identifiers, in field order.
-    private static final List<String> REDACTED_HEADERS = List.of("Subject", "From", "To", "Cc");
+    // The headers redacted by the policy's identifiers, in field order. Outlook copies the Subject into Thread-Topic,
+    // and Keywords and Comments are free text; they come after the others so the others keep their numbers.
+    private static final List<String> REDACTED_HEADERS = List.of("Subject", "From", "To", "Cc", "Thread-Topic",
+            "Keywords", "Comments");
 
     // Body parts that are read and redacted as plain text.
     private static final Set<String> PLAIN_TEXT_TYPES = Set.of("text/plain", "message/delivery-status",
@@ -99,9 +106,21 @@ public final class EmailRedactor {
     // A header name is printable ASCII other than the colon.
     private static final Pattern HEADER_NAME = Pattern.compile("[!-9;-~]+");
 
-    /** One redacted text field. */
+    /**
+     * The label of the field that holds an attachment's filename. A filename can name a person, so it is redacted
+     * like a header: the redacted name is what a redacted attachment or forwarded message keeps, and what the
+     * report gives for a part that is removed. A part kept uninspected keeps its filename, and is reported by it.
+     */
+    public static final String FILENAME_LABEL = "Attachment filename";
+
+    /**
+     * One redacted text field.
+     * @param hasPlainAlternative For an HTML body, whether it is one of the choices of a
+     *                            {@code multipart/alternative} that also has a plain-text body with text, so the
+     *                            two hold the same content.
+     */
     public record Field(int index, int messageNumber, String label, boolean html, String original, String output,
-                        List<Span> spans, List<ReplacedRange> replacedRanges) {
+                        List<Span> spans, List<ReplacedRange> replacedRanges, boolean hasPlainAlternative) {
     }
 
     /** What a {@link FieldRedactor} did to one field. */
@@ -246,6 +265,10 @@ public final class EmailRedactor {
         private final List<EmailReport.Part> removedInlineImages = new ArrayList<>();
         private final List<EmailReport.Part> droppedSignatures = new ArrayList<>();
         private final Set<String> removedContentIds = new LinkedHashSet<>();
+        private final Map<Part, Optional<String>> redactedFileNames = new IdentityHashMap<>();
+
+        // Inside a multipart/alternative that has a plain-text body with text.
+        private boolean withinPlainAlternative = false;
 
         private int messages = 0;
 
@@ -319,7 +342,7 @@ public final class EmailRedactor {
                         || lower.startsWith("arc-")))
                         || (headers.isRemoveIdentity() && (IDENTITY_HEADERS.contains(lower) || lower.startsWith("resent-")))
                         || (headers.isRemoveDate() && "date".equals(lower))
-                        || (headers.isRemoveSubject() && "subject".equals(lower))) {
+                        || (headers.isRemoveSubject() && ("subject".equals(lower) || "thread-topic".equals(lower)))) {
                     names.add(name);
                 }
             }
@@ -361,10 +384,15 @@ public final class EmailRedactor {
         }
 
         private Field field(final int messageNumber, final String label, final boolean html, final String text) throws Exception {
+            return field(messageNumber, label, html, text, false);
+        }
+
+        private Field field(final int messageNumber, final String label, final boolean html, final String text,
+                            final boolean hasPlainAlternative) throws Exception {
             final int index = fields.size();
             final FieldRedaction redaction = fieldRedactor.redact(index, text, html);
             final Field field = new Field(index, messageNumber, label, html, text, redaction.output(),
-                    List.copyOf(redaction.spans()), List.copyOf(redaction.replacedRanges()));
+                    List.copyOf(redaction.spans()), List.copyOf(redaction.replacedRanges()), hasPlainAlternative);
             fields.add(field);
             return field;
         }
@@ -391,11 +419,14 @@ public final class EmailRedactor {
                     removedAttachments.add(reportPart(part, messageNumber, EmailReport.RemovalReason.POLICY));
                     return Outcome.REMOVE;
                 }
+                // A forwarded message's filename is often its subject.
+                final String fileName = redactedFileName(part, messageNumber);
                 final int number = ++messages;
                 final RedactableMessage nested = new RedactableMessage(session, rawContent(part));
                 message(nested, number);
                 nested.saveChanges();
                 part.setContent(nested, "message/rfc822");
+                rename(part, fileName);
                 return Outcome.KEEP;
             }
 
@@ -409,7 +440,7 @@ public final class EmailRedactor {
                     removedInlineImages.add(reportPart(part, messageNumber, null));
                     return Outcome.REMOVE;
                 }
-                uninspectedInlineImages.add(reportPart(part, messageNumber, null));
+                uninspectedInlineImages.add(uninspectedPart(part, messageNumber));
                 return Outcome.KEEP;
             }
 
@@ -422,10 +453,16 @@ public final class EmailRedactor {
             final MimeMultipart multipart = (MimeMultipart) part.getContent();
             final List<Integer> removed = new ArrayList<>();
 
-            for (int i = 0; i < multipart.getCount(); i++) {
-                if (content((MimeBodyPart) multipart.getBodyPart(i), messageNumber) == Outcome.REMOVE) {
-                    removed.add(i);
+            final boolean outer = withinPlainAlternative;
+            withinPlainAlternative = outer || hasPlainText(multipart);
+            try {
+                for (int i = 0; i < multipart.getCount(); i++) {
+                    if (content((MimeBodyPart) multipart.getBodyPart(i), messageNumber) == Outcome.REMOVE) {
+                        removed.add(i);
+                    }
                 }
+            } finally {
+                withinPlainAlternative = outer;
             }
 
             Collections.reverse(removed);
@@ -442,6 +479,20 @@ public final class EmailRedactor {
 
             part.setContent(multipart);
 
+        }
+
+        // Whether a multipart/alternative has a plain-text body with text among its choices.
+        private static boolean hasPlainText(final MimeMultipart multipart) throws Exception {
+            if (!"multipart/alternative".equals(new ContentType(multipart.getContentType()).getBaseType().toLowerCase(Locale.ROOT))) {
+                return false;
+            }
+            for (int i = 0; i < multipart.getCount(); i++) {
+                final Part choice = multipart.getBodyPart(i);
+                if ("text/plain".equals(baseType(choice)) && !isAttachment(choice) && !readText(choice, "text/plain").isBlank()) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // Replaces a signed part with the content it signs, since redacting invalidates the signature.
@@ -481,7 +532,8 @@ public final class EmailRedactor {
                 text = neutralize(text);
             }
 
-            final Field field = field(messageNumber, html ? "Body (HTML)" : "Body (text)", html, text);
+            final Field field = field(messageNumber, html ? "Body (HTML)" : "Body (text)", html, text,
+                    html && withinPlainAlternative);
 
             if (field.output().equals(readText(part, type))) {
                 return;
@@ -526,9 +578,11 @@ public final class EmailRedactor {
                         removedAttachments.add(reportPart(part, messageNumber, EmailReport.RemovalReason.UNSUPPORTED_TYPE));
                         return Outcome.REMOVE;
                     }
+                    final String fileName = redactedFileName(part, messageNumber);
                     final RedactedAttachment redacted;
                     try {
-                        redacted = attachmentRedactor.redact(name(part), document, documentType, declaredCharset(part));
+                        redacted = attachmentRedactor.redact(fileName != null ? fileName : baseType(part), document,
+                                documentType, declaredCharset(part));
                     } catch (final EncryptedEmailException e) {
                         throw e;
                     } catch (final Exception e) {
@@ -538,11 +592,12 @@ public final class EmailRedactor {
                     final String contentType = labeled(part.getContentType(), redacted.charset());
                     part.setDataHandler(new DataHandler(new ByteArrayDataSource(redacted.document(), contentType)));
                     part.setHeader("Content-Type", contentType);
+                    rename(part, fileName);
                     return Outcome.KEEP;
                 }
 
                 default -> {
-                    uninspectedAttachments.add(reportPart(part, messageNumber, null));
+                    uninspectedAttachments.add(uninspectedPart(part, messageNumber));
                     return Outcome.KEEP;
                 }
 
@@ -550,22 +605,37 @@ public final class EmailRedactor {
 
         }
 
-        private static EmailReport.Part reportPart(final Part part, final int messageNumber,
-                                                   final EmailReport.RemovalReason reason) throws MessagingException {
-            return new EmailReport.Part(fileName(part), baseType(part), messageNumber, reason);
+        // A part taken out or changed, reported by its redacted filename.
+        private EmailReport.Part reportPart(final Part part, final int messageNumber,
+                                           final EmailReport.RemovalReason reason) throws Exception {
+            return new EmailReport.Part(redactedFileName(part, messageNumber), baseType(part), messageNumber, reason);
         }
 
-    }
+        // A part kept as it is, filename and all, reported by the filename it keeps.
+        private static EmailReport.Part uninspectedPart(final Part part, final int messageNumber) throws MessagingException {
+            return new EmailReport.Part(fileName(part), baseType(part), messageNumber, null);
+        }
 
-    /**
-     * The name a report or finding gives an attachment: its filename, or its media type when it has none.
-     * @param part The attachment.
-     * @return The name.
-     * @throws MessagingException Thrown if the part cannot be read.
-     */
-    static String name(final Part part) throws MessagingException {
-        final String fileName = fileName(part);
-        return fileName == null ? baseType(part) : fileName;
+        // The part's filename redacted as a field, once per part, or null when it has none.
+        private String redactedFileName(final Part part, final int messageNumber) throws Exception {
+            final Optional<String> known = redactedFileNames.get(part);
+            if (known != null) {
+                return known.orElse(null);
+            }
+            final String fileName = fileName(part);
+            final String redacted = fileName == null || fileName.isBlank() ? fileName
+                    : field(messageNumber, FILENAME_LABEL, false, fileName).output().replace('\r', ' ').replace('\n', ' ');
+            redactedFileNames.put(part, Optional.ofNullable(redacted));
+            return redacted;
+        }
+
+        // Gives the part its redacted filename, in its Content-Disposition and its Content-Type's name.
+        private static void rename(final MimePart part, final String fileName) throws MessagingException {
+            if (fileName != null && !fileName.equals(fileName(part))) {
+                part.setFileName(fileName);
+            }
+        }
+
     }
 
     private static String fileName(final Part part) {
@@ -608,7 +678,8 @@ public final class EmailRedactor {
 
     /*
      * An attachment's type, from its media type, its filename, or its content; otherwise null. A plain-text
-     * attachment is one by its media type: a part only gets here as an attachment, since body text is handled first.
+     * attachment is one by its media type, or a .txt file sent with the generic type: a part only gets here as an
+     * attachment, since body text is handled first. Text that is not valid in its character set is refused.
      */
     static MimeType documentType(final String type, final String fileName, final byte[] document) {
 
@@ -629,7 +700,7 @@ public final class EmailRedactor {
         if (MimeType.APPLICATION_RTF.getValue().equals(type) || "text/rtf".equals(type) || name.endsWith(".rtf")) {
             return MimeType.APPLICATION_RTF;
         }
-        if (MimeType.TEXT_PLAIN.getValue().equals(type)) {
+        if (MimeType.TEXT_PLAIN.getValue().equals(type) || ("application/octet-stream".equals(type) && name.endsWith(".txt"))) {
             return MimeType.TEXT_PLAIN;
         }
 

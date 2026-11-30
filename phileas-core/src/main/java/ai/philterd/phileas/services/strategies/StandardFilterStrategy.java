@@ -65,7 +65,7 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
             final String resolved = mapReplaceContextScope
                     ? contextService.computeReplacementIfAbsent(token, filterType.getType(), () -> resolveMapReplacement(token, label))
                     : document != null
-                    ? document.computeDocumentReplacementIfAbsent(this, token, () -> resolveMapReplacement(token, label))
+                    ? document.computeDocumentReplacementIfAbsent(this, token, filterType.getType(), () -> resolveMapReplacement(token, label))
                     : resolveMapReplacement(token, label);
 
             if(resolved != null) {
@@ -166,7 +166,7 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
         if(mapReplaceContextScope) {
             contextService.putReplacement(token, replacement, filterType.getType());
         } else if(document != null) {
-            document.putDocumentReplacement(this, token, replacement);
+            document.putDocumentReplacement(this, token, filterType.getType(), replacement);
         }
 
         return new Replacement(replacement, salt);

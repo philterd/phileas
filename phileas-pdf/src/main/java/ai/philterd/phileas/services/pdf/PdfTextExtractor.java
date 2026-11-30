@@ -23,6 +23,7 @@ import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.cos.COSString;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 
@@ -122,10 +123,11 @@ public class PdfTextExtractor extends PDFTextStripper implements TextExtractor {
     private void readDocumentInformation(final PDDocument pdDocument) {
         documentInformation.clear();
         final COSDictionary info = pdDocument.getDocumentInformation().getCOSObject();
-        for (final Map.Entry<COSName, COSBase> entry : info.entrySet()) {
-            final COSBase value = entry.getValue() == null ? null : entry.getValue().getCOSObject();
+        for (final COSName key : info.keySet()) {
+            // The entry's value, following a reference to an object elsewhere in the file, as in /Author 12 0 R.
+            final COSBase value = info.getDictionaryObject(key);
             if (value instanceof COSString string && !string.getString().isBlank()) {
-                documentInformation.put(entry.getKey().getName(), string.getString());
+                documentInformation.put(key.getName(), string.getString());
             }
         }
     }
@@ -148,7 +150,8 @@ public class PdfTextExtractor extends PDFTextStripper implements TextExtractor {
     public void writeString(final String text, final List<TextPosition> textPositions) {
 
         // The text positions is a list of positions for all characters in the string.
-        lines.add(new PdfLine(text, pageNumber, textPositions));
+        final PDRectangle cropBox = getCurrentPage().getCropBox();
+        lines.add(new PdfLine(text, pageNumber, textPositions, cropBox.getLowerLeftX(), cropBox.getLowerLeftY()));
 
     }
 

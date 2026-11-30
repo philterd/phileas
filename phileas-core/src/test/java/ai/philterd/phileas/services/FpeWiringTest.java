@@ -158,7 +158,6 @@ public class FpeWiringTest {
             "sections             | [{\"startPattern\": \"START\", \"endPattern\": \"END\", \"sectionFilterStrategies\": STRATEGY}] | before START secret 12345 END after | START secret 12345 END | encrypted",
             "dictionaries         | [{\"terms\": [\"alphabeta\"], \"customFilterStrategies\": STRATEGY}]     | the word alphabeta here              | alphabeta             | encrypted",
             "phoneNumberExtension | {\"phoneNumberExtensionFilterStrategies\": STRATEGY}                   | Call 412-555-0187 x100 now.          | x100                  | {{{REDACTED-phone-number-extension}}}",
-            "stateAbbreviation    | {\"stateAbbreviationFilterStrategies\": STRATEGY}                      | She moved to Pittsburgh, PA.         | PA                    | {{{REDACTED-state-abbreviation}}}",
             "date                 | {\"dateFilterStrategies\": STRATEGY}                                   | Seen on 01/05/2020 at noon.          | 01/05/2020            | {{{REDACTED-date}}}"
     })
     public void fpeEncryptReplaceIsAppliedThroughThePolicy(final String key, final String body, final String text,

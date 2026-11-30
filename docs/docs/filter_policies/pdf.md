@@ -160,8 +160,8 @@ Each segment has a status (`getStatus()`):
   with only bounding boxes. Its text is left out rather than returned unredacted.
 
 Text under a policy's `graphical.boundingBoxes` is left out of its page's text. A character counts as covered when its
-glyph touches a box, and when a line's characters cannot be matched to its glyphs one for one, the whole line is left
-out if any glyph is covered. A replacement that overlaps a box is kept, since it holds nothing from the document. A
+glyph touches a box, measured in the page's user space whatever its crop box and however the text is turned, and when a line's characters are not its
+glyphs' characters in order, as for right-to-left text or a ligature, the whole line is left out if any glyph is covered. A replacement that overlaps a box is kept, since it holds nothing from the document. A
 page whose text is all under boxes has status `TEXT` with empty text, since it had text to read.
 
 ### Metadata

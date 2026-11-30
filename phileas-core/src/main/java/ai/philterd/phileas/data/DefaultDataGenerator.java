@@ -41,7 +41,6 @@ import ai.philterd.phileas.data.generators.DEANumberGenerator;
 import ai.philterd.phileas.data.generators.MBIGenerator;
 import ai.philterd.phileas.data.generators.NPIGenerator;
 import ai.philterd.phileas.data.generators.SSNGenerator;
-import ai.philterd.phileas.data.generators.StateAbbreviationGenerator;
 import ai.philterd.phileas.data.generators.StateGenerator;
 import ai.philterd.phileas.data.generators.StreetAddressGenerator;
 import ai.philterd.phileas.data.generators.SurnameGenerator;
@@ -169,11 +168,6 @@ public class DefaultDataGenerator extends AbstractGenerator<Object> implements D
     public final Generator<String> states;
 
     /**
-     * Generator for state abbreviations.
-     */
-    public final Generator<String> stateAbbreviations;
-
-    /**
      * Generator for zip codes.
      */
     public final Generator<String> zipCodes;
@@ -262,7 +256,6 @@ public class DefaultDataGenerator extends AbstractGenerator<Object> implements D
         this.macAddresses = new MACAddressGenerator(random);
         this.passportNumbers = new PassportNumberGenerator(random);
         this.states = new StateGenerator(random);
-        this.stateAbbreviations = new StateAbbreviationGenerator(random);
         this.zipCodes = new ZipCodeGenerator(random);
         this.bitcoinAddresses = new BitcoinAddressGenerator(random);
         this.vin = new VINGenerator(random);
@@ -296,7 +289,6 @@ public class DefaultDataGenerator extends AbstractGenerator<Object> implements D
     @Override public Generator<String> macAddresses() { return macAddresses; }
     @Override public Generator<String> passportNumbers() { return passportNumbers; }
     @Override public Generator<String> states() { return states; }
-    @Override public Generator<String> stateAbbreviations() { return stateAbbreviations; }
     @Override public Generator<String> zipCodes() { return zipCodes; }
     @Override public Generator<String> bitcoinAddresses() { return bitcoinAddresses; }
     @Override public Generator<String> vin() { return vin; }

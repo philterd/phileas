@@ -35,7 +35,6 @@ import ai.philterd.phileas.policy.filters.IpAddress;
 import ai.philterd.phileas.policy.filters.PhoneNumber;
 import ai.philterd.phileas.policy.filters.Ssn;
 import ai.philterd.phileas.policy.filters.State;
-import ai.philterd.phileas.policy.filters.StateAbbreviation;
 import ai.philterd.phileas.policy.filters.StreetAddress;
 import ai.philterd.phileas.policy.filters.Surname;
 import ai.philterd.phileas.policy.filters.Url;
@@ -58,7 +57,6 @@ import ai.philterd.phileas.services.strategies.rules.IdentifierFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.IpAddressFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.PhoneNumberFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.SsnFilterStrategy;
-import ai.philterd.phileas.services.strategies.rules.StateAbbreviationFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.StreetAddressFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.UrlFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.VinFilterStrategy;
@@ -261,11 +259,6 @@ public class EndToEndTestsHelper {
         Ssn ssn = new Ssn();
         ssn.setSsnFilterStrategies(List.of(ssnFilterStrategy));
 
-        StateAbbreviationFilterStrategy stateAbbreviationFilterStrategy = new StateAbbreviationFilterStrategy();
-
-        StateAbbreviation stateAbbreviation = new StateAbbreviation();
-        stateAbbreviation.setStateAbbreviationsFilterStrategies(List.of(stateAbbreviationFilterStrategy));
-
         UrlFilterStrategy urlFilterStrategy = new UrlFilterStrategy();
 
         Url url = new Url();
@@ -325,7 +318,6 @@ public class EndToEndTestsHelper {
         //identifiers.setPersonV2(personV2);
         identifiers.setPhoneNumber(phoneNumber);
         identifiers.setSsn(ssn);
-        //identifiers.setStateAbbreviation(stateAbbreviation);
         identifiers.setUrl(url);
         identifiers.setVin(vin);
         identifiers.setZipCode(zipCode);

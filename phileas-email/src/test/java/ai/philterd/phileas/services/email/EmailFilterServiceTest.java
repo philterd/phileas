@@ -68,12 +68,13 @@ public class EmailFilterServiceTest {
     private static final Map<String, List<String>> GROUPS = Map.of(
             "removeTechnical", List.of("Received", "Return-Path", "Message-ID", "User-Agent", "X-Mailer", "X-MimeOLE",
                     "DKIM-Signature", "Authentication-Results", "Received-SPF", "Autocrypt", "X-Custom-Header", "ARC-Seal"),
-            "removeIdentity", List.of("Bcc", "Reply-To", "Sender", "Resent-From", "Resent-Date"),
+            "removeIdentity", List.of("Bcc", "Reply-To", "Sender", "Resent-From", "Resent-Date", "Delivered-To",
+                    "Disposition-Notification-To", "Return-Receipt-To"),
             "removeDate", List.of("Date"),
-            "removeSubject", List.of("Subject"));
+            "removeSubject", List.of("Subject", "Thread-Topic"));
 
     // Headers no setting removes.
-    private static final List<String> UNTOUCHED = List.of("Thread-Topic", "Keywords", "MIME-Version", "Importance");
+    private static final List<String> UNTOUCHED = List.of("Keywords", "MIME-Version", "Importance");
 
     private static EmailFilterService service() {
         return new EmailFilterService(new PhileasConfiguration(new Properties()), new DefaultContextService(),
@@ -242,6 +243,22 @@ public class EmailFilterServiceTest {
     }
 
     @Test
+    public void redactsTheThreadTopicKeywordsAndComments() throws Exception {
+
+        final MimeMessage input = message("Results for " + SSN, text("Body.", "plain"));
+        input.addHeader("Thread-Topic", "Results for " + SSN);
+        input.addHeader("Keywords", "patient " + EMAIL);
+        input.addHeader("Comments", "Call about " + SSN);
+
+        final MimeMessage output = parse(filter(policy(null), bytes(input)).getDocument());
+
+        Assertions.assertEquals("Results for {{{REDACTED-ssn}}}", output.getHeader("Thread-Topic")[0]);
+        Assertions.assertEquals("patient {{{REDACTED-email-address}}}", output.getHeader("Keywords")[0]);
+        Assertions.assertEquals("Call about {{{REDACTED-ssn}}}", output.getHeader("Comments")[0]);
+
+    }
+
+    @Test
     public void removeSubjectRemovesItInNestedMessagesToo() throws Exception {
 
         final MimeMessage forwarded = message("Inner " + SSN, text("Inner.", "plain"));
@@ -361,6 +378,49 @@ public class EmailFilterServiceTest {
         Assertions.assertTrue(allText(output).contains("Outer."));
         Assertions.assertEquals(List.of("message/rfc822"),
                 result.getEmail().getRemovedAttachments().stream().map(EmailReport.Part::getContentType).toList());
+
+    }
+
+    @Test
+    public void redactsTheFilenamesOfAttachmentsItRedactsOrRemoves() throws Exception {
+
+        final String named = "SSN " + SSN + ".pdf";
+        final MimeMessage input = message("Files", multipart("mixed", text("Attached.", "plain"),
+                attachment(named, "application/pdf", EmailFixtures.pdf("Nothing here.")),
+                attachment("for " + EMAIL + " notes.zip", "application/zip", "zip".getBytes(StandardCharsets.UTF_8))));
+
+        final BinaryDocumentFilterResult redacted = filter(policy("{\"attachments\":\"redact\"}"), bytes(input));
+        final String eml = new String(redacted.getDocument(), StandardCharsets.UTF_8);
+        Assertions.assertFalse(eml.contains(SSN) || eml.contains(EMAIL), eml);
+        Assertions.assertEquals(List.of("SSN {{{REDACTED-ssn}}}.pdf"),
+                attachments(parse(redacted.getDocument())).stream().map(EmailFilterServiceTest::fileName).toList());
+        Assertions.assertEquals(List.of("for {{{REDACTED-email-address}}} notes.zip"),
+                redacted.getEmail().getRemovedAttachments().stream().map(EmailReport.Part::getFileName).toList());
+
+        // Removed by the policy, the names are reported redacted.
+        final BinaryDocumentFilterResult removed = filter(policy("{\"attachments\":\"remove\"}"), bytes(input));
+        Assertions.assertEquals(List.of("SSN {{{REDACTED-ssn}}}.pdf", "for {{{REDACTED-email-address}}} notes.zip"),
+                removed.getEmail().getRemovedAttachments().stream().map(EmailReport.Part::getFileName).toList());
+        Assertions.assertFalse(new Gson().toJson(removed.getEmail()).contains(SSN));
+
+        // Kept uninspected, an attachment keeps its name, and is reported by it.
+        final BinaryDocumentFilterResult kept = filter(policy("{\"attachments\":\"keep\"}"), bytes(input));
+        Assertions.assertEquals(named, kept.getEmail().getUninspectedAttachments().get(0).getFileName());
+
+    }
+
+    @Test
+    public void redactsTheFilenameOfAForwardedMessage() throws Exception {
+
+        final MimeBodyPart forwarded = nested(message("Inner", text("Inner.", "plain")));
+        forwarded.setDisposition(Part.ATTACHMENT);
+        forwarded.setFileName("Results for " + EMAIL + ".eml");
+        final MimeMessage input = message("Outer", multipart("mixed", text("Outer.", "plain"), forwarded));
+
+        final BinaryDocumentFilterResult result = filter(policy("{\"attachments\":\"redact\"}"), bytes(input));
+
+        Assertions.assertFalse(new String(result.getDocument(), StandardCharsets.UTF_8).contains(EMAIL));
+        Assertions.assertTrue(allText(parse(result.getDocument())).contains("Inner."));
 
     }
 

@@ -182,11 +182,13 @@ public class PdfRedactor extends PDFTextStripper {
 
                 final ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
 
+                // The writer holds native resources until it is disposed, and the stream is closed so every
+                // byte of the image is written before it is added.
                 final ImageWriter writer = ImageIO.getImageWritersByFormatName("JPEG").next();
-                final ImageWriteParam imageWriteParam = writer.getDefaultWriteParam();
-                imageWriteParam.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-                imageWriteParam.setCompressionQuality(pdfRedactionOptions.getCompressionQuality());
                 try (ImageOutputStream imageOutputStream = ImageIO.createImageOutputStream(byteArrayOutputStream)) {
+                    final ImageWriteParam imageWriteParam = writer.getDefaultWriteParam();
+                    imageWriteParam.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+                    imageWriteParam.setCompressionQuality(pdfRedactionOptions.getCompressionQuality());
                     writer.setOutput(imageOutputStream);
                     writer.write(null, new IIOImage(bufferedImage, null, null), imageWriteParam);
                 } finally {

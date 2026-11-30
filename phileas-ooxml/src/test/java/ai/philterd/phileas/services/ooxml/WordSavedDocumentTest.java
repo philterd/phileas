@@ -56,14 +56,19 @@ public class WordSavedDocumentTest {
         final Map<String, byte[]> after = TestPackage.entries(output);
         Assertions.assertEquals(before.keySet(), after.keySet());
         for (final String name : new String[]{"word/styles.xml", "word/theme/theme1.xml", "word/settings.xml",
-                "word/fontTable.xml", "word/webSettings.xml", "docProps/app.xml"}) {
+                "word/fontTable.xml", "word/webSettings.xml"}) {
             Assertions.assertArrayEquals(before.get(name), after.get(name), name);
         }
 
-        // Word saved the author as creator and last editor; app.xml's Company is already empty, so it is unchanged.
+        // Word saved the author as creator and last editor, its save count as revision, and the template's name;
+        // the author, the dates, and the template are cleared, and the count and the program are kept.
         final String core = TestPackage.xml(output, "docProps/core.xml");
         Assertions.assertFalse(core.contains("Test Author"), core);
+        Assertions.assertFalse(core.contains("dcterms:created"), core);
         Assertions.assertTrue(core.contains("<cp:revision>2</cp:revision>"), core);
+        final String app = TestPackage.xml(output, "docProps/app.xml");
+        Assertions.assertFalse(app.contains("Normal.dotm"), app);
+        Assertions.assertTrue(app.contains("<Application>Microsoft Office Word</Application>"), app);
     }
 
 }

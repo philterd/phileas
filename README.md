@@ -171,7 +171,6 @@ Built-in validators include `luhn`, `mod11`, `mod23-letter`, `mod97`, `bic-struc
 * Counties
 * Hospitals
 * States
-* State Abbreviations
 
 ### Custom Filters
 

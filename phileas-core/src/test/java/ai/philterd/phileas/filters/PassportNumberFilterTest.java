@@ -103,6 +103,31 @@ public class PassportNumberFilterTest extends AbstractFilterTest {
     }
 
     @Test
+    public void filterPrefixNumberThatIsTheWholeInput() throws Exception {
+
+        // A CSV field or a spreadsheet cell is detected on its own, so its column's header is not there to be the
+        // cue word. A value that is the whole input is identified as it was before cue words were required.
+
+        final FilterConfiguration filterConfiguration = new FilterConfiguration.FilterConfigurationBuilder()
+                .withStrategies(List.of(new PassportNumberFilterStrategy()))
+                .withWindowSize(windowSize)
+                .build();
+
+        final PassportNumberFilter filter = new PassportNumberFilter(filterConfiguration);
+
+        final Filtered cell = filter.filter(contextService, getPolicy(), "context", PIECE, " 01234567 ");
+
+        showSpans(cell.getSpans());
+
+        Assertions.assertEquals(1, cell.getSpans().size());
+        Assertions.assertEquals("01234567", cell.getSpans().get(0).getText());
+
+        // Not when there is other text, which could have held a cue word.
+        Assertions.assertEquals(0, filter.filter(contextService, getPolicy(), "context", PIECE, "Ref 01234567").getSpans().size());
+
+    }
+
+    @Test
     public void filterPrefixNumberAfterCueWord() throws Exception {
 
         final FilterConfiguration filterConfiguration = new FilterConfiguration.FilterConfigurationBuilder()

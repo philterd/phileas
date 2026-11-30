@@ -35,12 +35,18 @@ import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.core5.http.ClassicHttpResponse;
 import org.apache.hc.core5.http.io.HttpClientResponseHandler;
 import org.apache.hc.core5.http.io.entity.StringEntity;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSString;
+import org.apache.pdfbox.pdfwriter.compress.CompressParameters;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentInformation;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.util.Matrix;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
@@ -263,6 +269,58 @@ public class PdfTextOutputTest {
     }
 
     @Test
+    public void textUnderABoundingBoxIsLeftOutOnAPageWhoseCropBoxIsOffset() throws Exception {
+
+        // The crop box starts at (50,50), so PDFBox measures the text from there; the box is in user space.
+        final byte[] input;
+        try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            final PDPage page = new PDPage();
+            page.setCropBox(new PDRectangle(50, 50, 500, 700));
+            document.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                content.beginText();
+                content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                content.newLineAtOffset(72, 600);
+                content.showText("Covered line.");
+                content.newLineAtOffset(0, -20);
+                content.showText("Kept line.");
+                content.endText();
+            }
+            document.save(out);
+            input = out.toByteArray();
+        }
+
+        final String text = filter(service(), policy(withBox(70, 595, 200, 15)), input, TEXT).getText().getSegments().get(0).getText();
+        Assertions.assertEquals("\nKept line.", text);
+
+    }
+
+    @Test
+    public void textRunningUpThePageIsLeftOutUnderABoxOverItsGlyphs() throws Exception {
+
+        // Turned a quarter turn, the text runs up from (300,300) and its glyphs lie to the left of x=300.
+        final byte[] input;
+        try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            final PDPage page = new PDPage();
+            document.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                content.beginText();
+                content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                content.setTextMatrix(Matrix.getRotateInstance(Math.PI / 2, 300, 300));
+                content.showText("SECRET");
+                content.endText();
+            }
+            document.save(out);
+            input = out.toByteArray();
+        }
+
+        // Over the glyphs, short of the line their origins are on.
+        final String text = filter(service(), policy(withBox(285, 290, 14, 80)), input, TEXT).getText().getSegments().get(0).getText();
+        Assertions.assertEquals("", text);
+
+    }
+
+    @Test
     public void metadataIsLeftOutUnlessAskedFor() throws Exception {
 
         final byte[] input = document(Map.of("Title", "Quarterly notes", "Subject", "Contact test@example.com"),
@@ -283,6 +341,26 @@ public class PdfTextOutputTest {
         final BinaryDocumentFilterResult none = filter(service(), policy(SSN_AND_EMAIL),
                 document(new String[]{"Nothing here."}), TEXT.withTextMetadata(true));
         Assertions.assertEquals(new TextSegment("metadata", "", TextSegment.Status.NO_TEXT), none.getText().getSegments().get(1));
+
+    }
+
+    @Test
+    public void metadataWrittenAsAnIndirectObjectIsRead() throws Exception {
+
+        // An entry can be a reference to an object elsewhere in the file, as in /Author 12 0 R.
+        final byte[] input;
+        try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            document.addPage(new PDPage());
+            document.getDocumentInformation().getCOSObject().setItem(COSName.AUTHOR,
+                    new COSObject(new COSString("Contact test@example.com")));
+            document.save(out, CompressParameters.NO_COMPRESSION);
+            input = out.toByteArray();
+        }
+        Assertions.assertTrue(new String(input, java.nio.charset.StandardCharsets.ISO_8859_1).matches("(?s).*/Author \\d+ 0 R.*"));
+
+        final TextSegment metadata = filter(service(), policy(SSN_AND_EMAIL), input, TEXT.withTextMetadata(true))
+                .getText().getSegments().get(1);
+        Assertions.assertEquals("Author: Contact {{{REDACTED-email-address}}}", metadata.getText());
 
     }
 

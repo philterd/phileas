@@ -32,7 +32,6 @@ import ai.philterd.phileas.policy.filters.PhoneNumber;
 import ai.philterd.phileas.policy.filters.PhoneNumberExtension;
 import ai.philterd.phileas.policy.filters.Ssn;
 import ai.philterd.phileas.policy.filters.State;
-import ai.philterd.phileas.policy.filters.StateAbbreviation;
 import ai.philterd.phileas.policy.filters.Surname;
 import ai.philterd.phileas.policy.filters.Url;
 import ai.philterd.phileas.policy.filters.Vin;
@@ -54,7 +53,6 @@ import ai.philterd.phileas.services.strategies.rules.IpAddressFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.PhoneNumberExtensionFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.PhoneNumberFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.SsnFilterStrategy;
-import ai.philterd.phileas.services.strategies.rules.StateAbbreviationFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.UrlFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.VinFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.ZipCodeFilterStrategy;
@@ -772,9 +770,6 @@ public class PolicyTest {
         State state = new State();
         state.setStateFilterStrategies(List.of(new StateFilterStrategy()));
 
-        StateAbbreviation stateAbbreviation = new StateAbbreviation();
-        stateAbbreviation.setStateAbbreviationsFilterStrategies(List.of(new StateAbbreviationFilterStrategy()));
-
         Surname surname = new Surname();
         surname.setSurnameFilterStrategies(List.of(new SurnameFilterStrategy()));
 
@@ -809,7 +804,6 @@ public class PolicyTest {
         identifiers.setPhoneNumberExtension(phoneNumberExtension);
         identifiers.setSsn(ssn);
         identifiers.setState(state);
-        identifiers.setStateAbbreviation(stateAbbreviation);
         identifiers.setSurname(surname);
         identifiers.setUrl(url);
         identifiers.setVin(vin);

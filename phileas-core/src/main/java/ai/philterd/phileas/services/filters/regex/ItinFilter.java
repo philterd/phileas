@@ -59,8 +59,8 @@ public class ItinFilter extends RegexFilter {
 
         // One digit to a box: an ITIN goes in the same SSN fields on Form 1040. See issue #544.
         final String digit = "\\d";
-        final Pattern spacedPattern = Pattern.compile(IdentifierSeparators.spacedDigits(
-                "9", digit, digit, digit, digit, digit, digit, digit, digit));
+        final Pattern spacedPattern = Pattern.compile(IdentifierSeparators.spacedDigitGroups(
+                new String[]{"9", digit, digit}, new String[]{digit, digit}, new String[]{digit, digit, digit, digit}));
         final FilterPattern itin2 = new FilterPattern.FilterPatternBuilder(spacedPattern, IdentifierSeparators.SPACED_DIGITS_CONFIDENCE).build();
 
         this.contextualTerms = new HashSet<>();

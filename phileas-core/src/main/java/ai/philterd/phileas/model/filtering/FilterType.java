@@ -52,7 +52,6 @@ public enum FilterType {
     PHONE_NUMBER_EXTENSION("phone-number-extension", true),
     SECTION("section", true),
     SSN("ssn", true),
-    STATE_ABBREVIATION("state-abbreviation", false),
     STREET_ADDRESS("street-address", true),
     SURNAME("surname", false),
     TRACKING_NUMBER("tracking-number", true),

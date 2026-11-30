@@ -87,7 +87,7 @@ The policy's `config.word` and `config.excel` set how a document is redacted bey
 | `hiddenText` | `remove` | `remove` deletes runs marked hidden. `redact` keeps them and redacts them like visible text. |
 | `charts` | `redact` | `redact` redacts chart titles and labels, cached chart values, and each chart's embedded workbook. `keep` leaves charts as they are. |
 | `uninspectableObjects` | `remove` | `remove` deletes embedded objects that cannot be inspected (anything but an embedded Word or Excel document). `keep` leaves them, unredacted, and reports them. |
-| `removeDocumentProperties` | `true` | Clears the title, subject, keywords, categories, the comments field, and custom properties. `false` keeps them. Authorship is cleared either way. |
+| `removeDocumentProperties` | `true` | Clears every document property that can identify a person, an organization, or a place, such as the title, subject, comments field, template, and custom properties, as listed under [Document properties](#document-properties). `false` keeps them as they are, without redacting them. Authorship is cleared either way. |
 | `highlight` | `false` | Highlights each replacement in yellow. |
 
 ### Excel
@@ -268,9 +268,32 @@ Word and Excel documents, whatever `removeDocumentProperties` is set to. A chart
 | `docProps/app.xml` | `Company` and `Manager` are emptied. |
 
 In Excel, authors are cleared on every worksheet, including when `worksheet` selects one. The text of comments that
-are kept is redacted with the policy like any other text. `removeDocumentProperties` clears the other properties in
-`docProps/core.xml` (`dc:title`, `dc:subject`, `cp:keywords`, `cp:category`, and `dc:description`) and every property in
-`docProps/custom.xml`.
+are kept is redacted with the policy like any other text.
+
+### Document properties
+
+With `removeDocumentProperties: true`, the default, the document's properties are cleared as below, in embedded Word
+and Excel documents too. A property is emptied where its schema lets it be empty, and an optional element is removed
+where an empty value would not be valid, so the document stays valid. With `false`, every
+property is kept as it is and is not run through detection; authorship is still cleared.
+
+| Property | With `true` | Why |
+|---|---|---|
+| `dc:title`, `dc:subject`, `cp:keywords`, `cp:category`, `dc:description` | Emptied | Free text, often naming the document's subject. |
+| `dc:identifier`, `cp:contentStatus` | Emptied | Free text, such as a case or record number or a status naming a reviewer. |
+| `cp:revision`, `cp:version` | Kept when a short number, such as Word's save count or SharePoint's `1.0`, with up to four parts of at most five digits each; otherwise emptied | A short number names no one. Any other text can, and a long run of digits can be an identifier such as a record number. |
+| `dc:language` | Kept when a language tag: an ISO 639 language, then optionally a script and a region, such as `en`, `en-US`, or `zh-Hans-CN`; otherwise emptied | A tag describes the text the output holds anyway. A name can have the shape of a tag, so the language must be a real one. |
+| `dcterms:created`, `dcterms:modified`, `cp:lastPrinted` | Removed | When a person wrote, edited, or printed the document, which can tie it to an event such as a visit. A date cannot be empty, so the element is removed; Word and Excel write new dates when the document is saved. |
+| `Template` | Emptied | The attached template's file name, which can name a person or an organization. Its path in `word/settings.xml` is always removed. |
+| `HyperlinkBase` | Emptied | A base address, often on an organization's own server. |
+| `TitlesOfParts` and `HeadingPairs` | Removed together | The document's title and Excel's sheet names. Each counts the other's entries, so both go; Word and Excel write them again when the document is saved. |
+| `HLinks` | Removed | Every hyperlink's target, such as a `mailto:` address. |
+| `DigSig` | Removed | The signature of a signed macro project, which can include the signer's certificate. |
+| `Application`, `AppVersion` | Kept | The program that wrote the document. |
+| `Pages`, `Words`, `Characters`, `CharactersWithSpaces`, `Lines`, `Paragraphs`, `Slides`, `Notes`, `HiddenSlides`, `MMClips`, `TotalTime`, `DocSecurity`, `ScaleCrop`, `LinksUpToDate`, `SharedDoc`, `HyperlinksChanged` | Kept when a number or a boolean; otherwise emptied | Counts and flags the program writes. They describe the file, not a person, though counts can be out of date after redaction. |
+| Any other property in `docProps/core.xml` or `docProps/app.xml` | Emptied, or removed when it holds other elements | Not one Word or Excel writes, so its content is unknown. |
+| Every property in `docProps/custom.xml` | Removed | Free text set by a person or a program. |
+| `dc:creator`, `cp:lastModifiedBy`, `Company`, `Manager` | Emptied with either setting | Authorship, under [Authors and document properties](#authors-and-document-properties). |
 
 ## Redacted text output
 
@@ -334,7 +357,8 @@ A column's header is the text of the last header row: the sheet entry's `headerR
 document; without them the first row is redacted like any other. A column whose header cell is empty, or is a cell redaction does not
 read, is named by its letter (`B: free text`). Column rules give the same values as in the document: a `redact` column holds the rule's
 replacement, and a `filter` column is scanned with the rule's filters. Cells redaction does not scan are left out: an
-`ignore` column, boolean and error cells, and formula cells unless `formulaCaches` is `redact`. A value is the cell's
+`ignore` column, boolean and error cells, and formula cells unless `formulaCaches` is `redact`. When any cell is redacted,
+redaction clears formula cells' cached results, so a formula cell whose result was not itself redacted is left out too. A value is the cell's
 stored value, as detection reads it (see [Limitations](#limitations)), so a date is its serial number. A line break in a
 cell is written as a space. The `worksheet` per-call option limits the text to that worksheet. Comments, shapes, charts,
 print headers and footers, pivot caches, and embedded objects are not included.
@@ -342,8 +366,11 @@ print headers and footers, pivot caches, and embedded objects are not included.
 ### Metadata
 
 `withTextMetadata(true)` adds a last segment labeled `metadata`, one `key: value` line per property, redacted with the
-policy: `title`, `subject`, `keywords`, `category`, and `description` from `docProps/core.xml`, then each custom
-property by name. It follows `removeDocumentProperties`: with the default `true`, the document drops these properties,
+policy: each property `removeDocumentProperties: true` would empty or remove, by its name: `title`, `subject`,
+`keywords`, `category`, and `description` from `docProps/core.xml`, then its other such properties, dates included, in
+the order the document has them, then those of `docProps/app.xml`, a vector's strings joined by `; ` (`TitlesOfParts:
+Summary`), then each custom property by name. `DigSig`, which is binary, and the properties `true` keeps are
+left out. It follows `removeDocumentProperties`: with the default `true`, the document drops these properties,
 so the segment is `NOT_SCANNED` with no text. Authorship (`dc:creator`, `cp:lastModifiedBy`, `Company`, and `Manager`)
 is always cleared from the document and is never included. The segment is left out unless asked for.
 
@@ -363,5 +390,5 @@ not performed (`unreadableOutput`).
 * Column rules replace values in cells, not in the copies that charts and pivot caches keep. See [Column rules](#column-rules).
 * Excel cells are detected by their stored value, not as Excel displays them. Excel stores most dates as serial numbers, so a date displayed as `3/14/1985` is scanned as `31120` and is not found by the date filter. A number shown through a display format, such as `123456789` shown as `123-45-6789`, is scanned as `123456789`.
 * Embedded objects other than Word and Excel documents, such as legacy OLE objects, cannot be inspected.
-* Document properties other than those listed under [Authors and document properties](#authors-and-document-properties) are not redacted.
+* Document properties are cleared or kept, not redacted: with `removeDocumentProperties: false`, they are kept exactly as they are, so a property holding personal information keeps it. Text output's `metadata` segment shows them redacted.
 * Only Word documents and Excel workbooks in the Transitional Office Open XML format, which Word and Excel save by default, are supported. Documents saved as Strict Open XML, and `.doc`, `.xls`, and OpenDocument files, are rejected.

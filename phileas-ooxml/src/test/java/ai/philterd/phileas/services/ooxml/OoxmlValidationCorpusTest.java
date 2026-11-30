@@ -75,6 +75,7 @@ public class OoxmlValidationCorpusTest {
                         + "</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>"));
         corpus.put("authorship.docx", AuthorshipClearingTest.word());
         corpus.put("embedded-ole.docx", WordDocs.createWithEmbeddedOleObject(new byte[]{1, 2, 3, 4}, "Body."));
+        corpus.put("document-properties.docx", DocumentPropertiesTest.word());
 
         final List<String[]> rows = List.of(
                 new String[]{"Name", "SSN", "Email"},
@@ -91,6 +92,7 @@ public class OoxmlValidationCorpusTest {
                 new SpreadsheetDocs.CellSpec[]{SpreadsheetDocs.CellSpec.of("SSN"), SpreadsheetDocs.CellSpec.of("Copy")},
                 new SpreadsheetDocs.CellSpec[]{SpreadsheetDocs.CellSpec.of(SSN), SpreadsheetDocs.CellSpec.formula(SSN, "A2")})));
         corpus.put("authorship.xlsx", AuthorshipClearingTest.workbook("Sheet1"));
+        corpus.put("document-properties.xlsx", DocumentPropertiesTest.workbook());
         corpus.put("embedded-document.xlsx", SpreadsheetDocs.createXlsxWithEmbeddedPackage(rows,
                 OoxmlTestFixtures.docx("Embedded " + EMAIL), TestPackage.CT_DOCX));
         return corpus;

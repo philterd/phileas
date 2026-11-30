@@ -146,6 +146,26 @@ public class EmailTextOutputTest {
     }
 
     @Test
+    public void anHtmlBodyIsKeptUnlessItHasAPlainAlternative() throws Exception {
+
+        // A short plain part beside a full HTML part in multipart/mixed: each is its own content.
+        final BinaryDocumentFilterResult mixed = filter(policy(null, null), message("Hello", multipart("mixed",
+                text("See below.", "plain"), text("<p>Write to " + EMAIL + "</p>", "html"))), TEXT);
+        Assertions.assertEquals("See below.\nWrite to {{{REDACTED-email-address}}}", segment(mixed, "body").getText());
+
+        // An alternative whose plain choice is empty, with the HTML under multipart/related.
+        final BinaryDocumentFilterResult empty = filter(policy(null, null), message("Hello", multipart("alternative",
+                text("", "plain"), multipart("related", text("<p>Write to " + EMAIL + "</p>", "html")))), TEXT);
+        Assertions.assertEquals("Write to {{{REDACTED-email-address}}}", segment(empty, "body").getText().strip());
+
+        // The same with text in the plain choice: the HTML is its alternative.
+        final BinaryDocumentFilterResult alternative = filter(policy(null, null), message("Hello", multipart("alternative",
+                text("Plain", "plain"), multipart("related", text("<p>HTML</p>", "html")))), TEXT);
+        Assertions.assertEquals("Plain", segment(alternative, "body").getText());
+
+    }
+
+    @Test
     public void anHtmlOnlyBodyIsItsVisibleText() throws Exception {
 
         final String html = "<html><head><title>T</title><style>p { color: red; }</style></head><body>"
@@ -159,6 +179,19 @@ public class EmailTextOutputTest {
         final BinaryDocumentFilterResult result = filter(policy(null, null), message, TEXT);
 
         Assertions.assertEquals("Hi Pat,\nMail {{{REDACTED-email-address}}}\nor call.\nA B", segment(result, "body").getText());
+
+    }
+
+    @Test
+    public void anAttachmentsSegmentsAreLabeledWithItsRedactedFilename() throws Exception {
+
+        final MimeMessage message = message("Files", multipart("mixed", text("Attached.", "plain"),
+                attachment("SSN " + SSN + ".pdf", "application/pdf", EmailFixtures.pdf("Nothing here."))));
+
+        final BinaryDocumentFilterResult result = filter(policy(REDACT_ATTACHMENTS, null), message, TEXT);
+
+        Assertions.assertEquals(List.of("headers", "body", "attachment: SSN {{{REDACTED-ssn}}}.pdf / page 1"), labels(result));
+        Assertions.assertFalse(segment(result, "headers").getText().contains("filename"), segment(result, "headers").getText());
 
     }
 
@@ -271,8 +304,8 @@ public class EmailTextOutputTest {
                 new InMemoryVectorService(), documentCalls).filter(policy, new DefaultContextService(), new InMemoryVectorService(),
                 "ctx", bytes(message), MimeType.MESSAGE_RFC822, FilterOptions.defaults());
 
-        // The subject, sender, recipient, body, and the attachment's paragraph.
-        Assertions.assertEquals(5, textCalls.posts.get(), textCalls.texts.toString());
+        // The subject, sender, recipient, body, the attachment's filename, and its paragraph.
+        Assertions.assertEquals(6, textCalls.posts.get(), textCalls.texts.toString());
         Assertions.assertEquals(documentCalls.texts, textCalls.texts);
 
     }
