@@ -15,8 +15,11 @@
  */
 package ai.philterd.phileas.services.context;
 
+import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
+
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -28,7 +31,11 @@ import java.util.function.Supplier;
 public final class DocumentContextService implements ContextService {
 
     private final ContextService delegate;
-    private final Map<String, String> document = new ConcurrentHashMap<>();
+    private final Map<ReplacementKey, String> document = new ConcurrentHashMap<>();
+    private Long dateShiftDays;
+
+    private record ReplacementKey(AbstractFilterStrategy rule, String filterType, String token) {
+    }
 
     private DocumentContextService(final ContextService delegate) {
         this.delegate = delegate;
@@ -65,31 +72,44 @@ public final class DocumentContextService implements ContextService {
     }
 
     /**
-     * The replacement for a token of a filter type in this document, made by the supplier the first time the token
-     * is seen with that type. A value found by two filters, such as a name that is also a city, gets a replacement
-     * for each, as in {@code CONTEXT} scope. A supplier that returns {@code null} stores nothing.
+     * The replacement for a token in this document, made by the supplier the first time the token is seen by that
+     * rule with that filter type. A value found by two filters, such as a name that is also a city, gets a
+     * replacement for each, as in {@code CONTEXT} scope, and two rules never share a replacement. A supplier that
+     * returns {@code null} stores nothing.
+     * @param rule The policy strategy that produces the replacement.
      * @param token The detected value.
      * @param filterType The type of the filter that found it.
      * @param replacementSupplier Makes the replacement.
      * @return The replacement.
      */
-    public String computeDocumentReplacementIfAbsent(final String token, final String filterType,
+    public String computeDocumentReplacementIfAbsent(final AbstractFilterStrategy rule, final String token,
+                                                     final String filterType,
                                                      final Supplier<String> replacementSupplier) {
-        return document.computeIfAbsent(key(token, filterType), k -> replacementSupplier.get());
+        return document.computeIfAbsent(new ReplacementKey(rule, filterType, token), key -> replacementSupplier.get());
     }
 
     /**
-     * Stores the replacement for a token of a filter type in this document.
+     * Stores the replacement for a token in this document.
+     * @param rule The policy strategy that produces the replacement.
      * @param token The detected value.
      * @param filterType The type of the filter that found it.
      * @param replacement The replacement.
      */
-    public void putDocumentReplacement(final String token, final String filterType, final String replacement) {
-        document.put(key(token, filterType), replacement);
+    public void putDocumentReplacement(final AbstractFilterStrategy rule, final String token, final String filterType,
+                                       final String replacement) {
+        document.put(new ReplacementKey(rule, filterType, token), replacement);
     }
 
-    private static String key(final String token, final String filterType) {
-        return filterType + '\0' + token;
+    /**
+     * Gets the random date shift shared by all document-scoped SHIFT rules in this call.
+     * @param shiftSupplier Computes the shift in days from the first date.
+     * @return The shift in days.
+     */
+    public synchronized long documentDateShiftDays(final LongSupplier shiftSupplier) {
+        if (dateShiftDays == null) {
+            dateShiftDays = shiftSupplier.getAsLong();
+        }
+        return dateShiftDays;
     }
 
     @Override

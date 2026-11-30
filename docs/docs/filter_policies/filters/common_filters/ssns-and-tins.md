@@ -56,7 +56,9 @@ nine digits and the spaces between them. A match may not be part of a longer run
 this way, so eight or ten such digits produce no span. A form may print the boxes in groups of 3, 2,
 and 4, so the two gaps between the groups may instead be two or three spaces, or a hyphen with or
 without a space on each side, as in `5 1 2  4 8  7 3 2 9` or `5 1 2 - 4 8 - 7 3 2 9`, as long as both
-gaps are the same. Digits with a wider gap anywhere else are not joined. The [ITIN filter](itin.md)
+gaps are the same. Digits with a wider gap anywhere else are not joined. So an SSN whose text runs into another single
+digit, such as a box number that follows it on a Form W-2 (`5 1 2 4 8 7 3 2 9 1 Wages`) or a second
+comb field after one space, is not detected. The [ITIN filter](itin.md)
 detects nine such digits beginning with 9 the same way.
 
 Any nine single digits written this way match, such as a row of scores in a table, so these spans
