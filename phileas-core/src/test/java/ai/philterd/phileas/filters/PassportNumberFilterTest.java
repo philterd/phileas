@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static ai.philterd.phileas.services.strategies.AbstractFilterStrategy.RANDOM_REPLACE;
 
@@ -244,6 +245,105 @@ public class PassportNumberFilterTest extends AbstractFilterTest {
         Assertions.assertEquals("123456789", filtered.getSpans().get(0).getText());
         Assertions.assertEquals("US", filtered.getSpans().get(0).getClassification());
         Assertions.assertEquals(0.55, filtered.getSpans().get(0).getConfidence(), 0.0001);
+
+    }
+
+    @Test
+    public void filterNextGenerationNumberAfterCueWord() throws Exception {
+
+        // The next generation U.S. passport book, issued since 2021, has a letter followed by eight digits.
+
+        final FilterConfiguration filterConfiguration = new FilterConfiguration.FilterConfigurationBuilder()
+                .withStrategies(List.of(new PassportNumberFilterStrategy()))
+                .withWindowSize(windowSize)
+                .build();
+
+        final PassportNumberFilter filter = new PassportNumberFilter(filterConfiguration);
+
+        final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "Passport no. A12345678");
+
+        showSpans(filtered.getSpans());
+
+        Assertions.assertEquals(1, filtered.getSpans().size());
+        Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 13, 22, FilterType.PASSPORT_NUMBER));
+        Assertions.assertEquals("A12345678", filtered.getSpans().get(0).getText());
+        Assertions.assertEquals("US", filtered.getSpans().get(0).getClassification());
+        Assertions.assertEquals(0.90, filtered.getSpans().get(0).getConfidence(), 0.0001);
+
+        final Map<String, String> inputs = Map.of(
+                "passport number Z98765432 issued 2024", "Z98765432",
+                "{\"passport_number\": \"A12345678\"}", "A12345678",
+                "passportNumber=C12345678", "C12345678",
+                "Passport: a12345678", "a12345678");
+
+        for (final Map.Entry<String, String> input : inputs.entrySet()) {
+            final Filtered other = filter.filter(contextService, getPolicy(), "context", PIECE, input.getKey());
+            showSpans(other.getSpans());
+            Assertions.assertEquals(1, other.getSpans().size(), input.getKey());
+            Assertions.assertEquals(input.getValue(), other.getSpans().get(0).getText(), input.getKey());
+            Assertions.assertEquals("US", other.getSpans().get(0).getClassification(), input.getKey());
+        }
+
+    }
+
+    @Test
+    public void filterNextGenerationNumberWithoutCueWord() throws Exception {
+
+        // A letter and eight digits is also the shape of order, account, and reference codes, so it counts only
+        // after a passport cue word, as the prefix patterns do.
+
+        final FilterConfiguration filterConfiguration = new FilterConfiguration.FilterConfigurationBuilder()
+                .withStrategies(List.of(new PassportNumberFilterStrategy()))
+                .withWindowSize(windowSize)
+                .build();
+
+        final PassportNumberFilter filter = new PassportNumberFilter(filterConfiguration);
+
+        for (final String input : List.of("Order A12345678 shipped", "Ref Z98765432", "registration A91234563 on file",
+                "Passport on file. Order A12345678 shipped", "Order A12345678 shipped with the passport")) {
+            final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, input);
+            showSpans(filtered.getSpans());
+            Assertions.assertEquals(0, filtered.getSpans().size(), input);
+        }
+
+    }
+
+    @Test
+    public void filterNextGenerationNumberNeedsEightDigits() throws Exception {
+
+        final FilterConfiguration filterConfiguration = new FilterConfiguration.FilterConfigurationBuilder()
+                .withStrategies(List.of(new PassportNumberFilterStrategy()))
+                .withWindowSize(windowSize)
+                .build();
+
+        final PassportNumberFilter filter = new PassportNumberFilter(filterConfiguration);
+
+        for (final String input : List.of("Passport A1234567", "Passport A123456789", "Passport AB12345678", "Passport A1234567B")) {
+            final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, input);
+            showSpans(filtered.getSpans());
+            Assertions.assertEquals(0, filtered.getSpans().size(), input);
+        }
+
+    }
+
+    @Test
+    public void filterNextGenerationNumberThatIsTheWholeInput() throws Exception {
+
+        // As for the prefix patterns, a CSV field or a spreadsheet cell has no text around it to hold a cue word.
+
+        final FilterConfiguration filterConfiguration = new FilterConfiguration.FilterConfigurationBuilder()
+                .withStrategies(List.of(new PassportNumberFilterStrategy()))
+                .withWindowSize(windowSize)
+                .build();
+
+        final PassportNumberFilter filter = new PassportNumberFilter(filterConfiguration);
+
+        final Filtered cell = filter.filter(contextService, getPolicy(), "context", PIECE, "A12345678");
+
+        showSpans(cell.getSpans());
+
+        Assertions.assertEquals(1, cell.getSpans().size());
+        Assertions.assertEquals("A12345678", cell.getSpans().get(0).getText());
 
     }
 
