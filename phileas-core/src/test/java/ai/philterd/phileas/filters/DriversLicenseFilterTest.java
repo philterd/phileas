@@ -159,6 +159,80 @@ public class DriversLicenseFilterTest extends AbstractFilterTest {
 
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "CONFIDENTIAL: do not distribute.",
+            "PARTICIPANTS were enrolled.",
+            "The license holder signed the CONFIDENTIAL form."
+    })
+    public void wordsWithoutADigitAreNotLicenses(final String input) throws Exception {
+
+        // The Washington pattern accepts any 12 capital letters or digits, so it matched words.
+        final Filtered filtered = getFilter().filter(contextService, getPolicy(), "context", PIECE, input);
+
+        showSpans(filtered.getSpans());
+
+        Assertions.assertEquals(0, filtered.getSpans().size());
+
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Diagnosis E1165 and M5416 recorded.",
+            "Diagnosis E11.65 and M54.16 recorded.",
+            "Suite B204, Room A1234.",
+            "Coded as E113291 on the claim.",
+            "Model X100 and part P12345 shipped."
+    })
+    public void aLetterAndAFewDigitsWithoutContextAreNotLicenses(final String input) throws Exception {
+
+        // The Nebraska, Missouri, and West Virginia patterns accept a letter followed by three to nine
+        // digits, which is also the shape of room numbers, part numbers, and undotted ICD-10 codes.
+        final Filtered filtered = getFilter().filter(contextService, getPolicy(), "context", PIECE, input);
+
+        showSpans(filtered.getSpans());
+
+        Assertions.assertEquals(0, filtered.getSpans().size());
+
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Driver's license B204 on file.",
+            "DL# A1234",
+            "Nebraska license A1234 renewed.",
+            "Driver's license A123456 issued in West Virginia."
+    })
+    public void aLetterAndAFewDigitsWithContextAreLicenses(final String input) throws Exception {
+
+        final Filtered filtered = getFilter().filter(contextService, getPolicy(), "context", PIECE, input);
+
+        showSpans(filtered.getSpans());
+
+        Assertions.assertEquals(1, filtered.getSpans().size());
+        Assertions.assertTrue(filtered.getSpans().get(0).getText().matches("[A-Z]\\d{3,6}"));
+        Assertions.assertEquals(FilterType.DRIVERS_LICENSE_NUMBER, filtered.getSpans().get(0).getFilterType());
+
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Here is D1234567 for you.",
+            "Here is A12345678 for you.",
+            "Here is AB123456 for you.",
+            "Here is SMITHJ123A45 for you."
+    })
+    public void longerValuesWithALetterNeedNoContext(final String input) throws Exception {
+
+        final Filtered filtered = getFilter().filter(contextService, getPolicy(), "context", PIECE, input);
+
+        showSpans(filtered.getSpans());
+
+        Assertions.assertEquals(1, filtered.getSpans().size());
+        Assertions.assertEquals(input.substring(8, input.indexOf(" for")), filtered.getSpans().get(0).getText());
+
+    }
+
     @Test
     public void longerNumberIsNotMatchedInPart() throws Exception {
 
