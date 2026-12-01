@@ -2,7 +2,17 @@
 
 ## Filter
 
-This filter identifies monetary amounts in text written with a currency symbol (`$`, `€`, `£`, `¥`, `₹`), an ISO 4217 currency code before or after the amount with an optional `k`, `M`, or `bn` suffix (such as `USD`, `EUR`, `GBP`, `JPY`, `CAD`, `AUD`, `INR`, `SEK`, `NOK`, `DKK`, `PLN`, `CZK`, `HUF`, `RUB`, `TRY`, `RON`, `NZD`, `CNY`, `HKD`, `SGD`, `KRW`, `MXN`, `BRL`, `ZAR`, `BGN`, `ISK`, `UAH`, or `HRK`; `CHF`, `RUB`, `TRY`, and `RON` are also identified, but are words or abbreviations in other contexts, so they must be uppercase and require a comma or period in the number, as in `CHF 3,000` or `3,000 CHF`, and `CHF 500` is not identified), or a currency name after the amount with an optional nationality adjective (such as `5,000 euros`, `100 dollars`, `20 British pounds`, `20 pounds sterling`, `235,000 Swedish crowns`, `50,000 Austrian schillings`, or `10,000 French francs`; `pounds` requires a nationality adjective or `sterling`, `crowns` requires a nationality adjective, and `marks` requires `German`, `Deutsche`, or `Finnish`).
+This filter identifies monetary amounts in text written with a currency symbol (`$`, `€`, `£`, `¥`, `₹`), an ISO 4217 currency code before or after the amount with an optional `k`, `M`, or `bn` suffix, or a currency name after the amount with an optional nationality adjective (such as `5,000 euros`, `100 dollars`, `$100 dollars`, `.50 dollars`, `20 British pounds`, `20 pounds sterling`, `235,000 Swedish crowns`, `50,000 Austrian schillings`, or `10,000 French francs`).
+
+Some codes and names are also words, abbreviations, or names, so they are identified only in these forms:
+
+* `USD`, `EUR`, `GBP`, `JPY`, `CAD`, `AUD`, and `INR` are identified in any case.
+* `SEK`, `NOK`, `CZK`, `HUF`, `NZD`, `HKD`, `SGD`, `KRW`, `MXN`, `BRL`, `ZAR`, `BGN`, `ISK`, `UAH`, and `HRK` must be uppercase, so `500 sek` is not identified.
+* `DKK`, `PLN`, and `CNY` must be uppercase and, before the amount, require a comma or period in the number, as in `PLN 3,000`, so `PLN 2 weeks` and `CNY 2026` are not identified. After the amount, as in `500 DKK`, any number is identified.
+* `CHF`, `RUB`, `TRY`, and `RON` must be uppercase and require a comma or period in the number with two or three digits after the last one, as in `CHF 3,000`, `3,000 CHF`, or `TRY 250.50`, so `CHF 500` and `CHF 2.5 years` are not identified. Any decimal is identified before a `k`, `M`, or `bn` suffix, as in `CHF 1.5M`. A code before the amount is not identified when the amount is followed by a unit of dosage, length, or time (`TRY 2.5 MG`, `RUB 0.5 TSP`, `TRY 3,000 steps`) or by a word in capitals (`TRY 2,000 STEPS DAILY`). A code after the amount is not identified when it is followed by a word in capitals or when the amount follows a word in capitals, as a lab value does (`BNP 1,200 CHF exacerbation`).
+* A nationality adjective must be capitalized (`Polish` or `POLISH`), so `2 polish crowns` is not identified.
+* `pounds` requires a nationality adjective or `sterling`, `crowns` requires a nationality adjective, and neither is identified after `US`, `U.S.`, or `American`, so `200 US pounds` is not identified. `marks` requires `German`, `Deutsche`, or `Finnish`.
+* Without a nationality adjective, a currency name must be lowercase or in capitals (`50 cents` or `50 CENTS`), because a name in title case is read as a name, as in `50 Cent` or `3 Rand`.
 
 ### Required Parameters
 

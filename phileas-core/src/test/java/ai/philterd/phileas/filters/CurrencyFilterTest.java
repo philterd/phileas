@@ -359,7 +359,19 @@ public class CurrencyFilterTest extends AbstractFilterTest {
             "Paid RUB,3,000.50 today. | RUB,3,000.50",
             "Paid CHF 1,,000 today. | CHF 1,,000",
             "Paid 1,,000 CHF today. | 1,,000 CHF",
-            "Paid .3,000 CHF today. | .3,000 CHF"
+            "Paid .3,000 CHF today. | .3,000 CHF",
+            "Paid PLN 3,000 today. | PLN 3,000",
+            "Paid DKK 5,000.50 today. | DKK 5,000.50",
+            "Paid 500 DKK today. | 500 DKK",
+            "Paid CHF 1.5M today. | CHF 1.5M",
+            "Paid 3,000 TRY today. | 3,000 TRY",
+            "Left 50 cents today. | 50 cents",
+            "Paid $100 dollars today. | $100 dollars",
+            "Paid .50 dollars today. | .50 dollars",
+            "Paid 100 DOLLARS TODAY. | 100 DOLLARS",
+            "PAID 235,000 SWEDISH CROWNS. | 235,000 SWEDISH CROWNS",
+            "He owed 20 British Pounds. | 20 British Pounds",
+            "Paid 10,000 Deutsche marks. | 10,000 Deutsche marks"
     })
     void filterCurrencyNamesSingleSpan(final String input, final String expectedSpan) throws Exception {
         final FilterConfiguration filterConfiguration = new FilterConfiguration.FilterConfigurationBuilder()
@@ -430,7 +442,27 @@ public class CurrencyFilterTest extends AbstractFilterTest {
             "Failed 2 chf clinics.",
             "TAKE 2 TRY AGAIN TOMORROW.",
             "APPLY 2 RUB GENTLY.",
-            "SEEN 3 RON SMITH MD."
+            "SEEN 3 RON SMITH MD.",
+            "TRY 2,000 STEPS DAILY.",
+            "TRY 1.5 HOURS OF REST.",
+            "TRY 2.5 CM INCISION.",
+            "RUB 0.5 TSP TWICE DAILY.",
+            "History of CHF 2.5 years.",
+            "BNP 1,200 CHF exacerbation.",
+            "BNP 1,200 CHF EXACERBATION.",
+            "Patient to TRY 2,000 steps daily.",
+            "PLN 2 weeks follow up.",
+            "Plan: pln 2 tabs daily.",
+            "CNY 2026 sale.",
+            "DKK 1 expression elevated.",
+            "Weighs 200 US pounds.",
+            "2 polish crowns placed.",
+            "Listen to 50 Cent today.",
+            "Saw 3 Rand family members.",
+            "Paid 500 sek today.",
+            "Paid sek 500 today.",
+            "Paid 3,000 nzd today.",
+            "Paid hkd 3,000 today."
     })
     void filterCurrencyNamesNoFalsePositives(final String input) throws Exception {
         final FilterConfiguration filterConfiguration = new FilterConfiguration.FilterConfigurationBuilder()
@@ -466,6 +498,20 @@ public class CurrencyFilterTest extends AbstractFilterTest {
 
         final String filtered = service.filter(policy, "context", "He paid 235,000 Swedish crowns and 5,000 euros.").getFilteredText();
         Assertions.assertEquals("He paid {{{REDACTED-currency}}} and {{{REDACTED-currency}}}.", filtered);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "Paid $100 dollars today. | Paid {{{REDACTED-currency}}} today.",
+            "Paid .50 dollars today. | Paid {{{REDACTED-currency}}} today.",
+            "Paid €100 euros today. | Paid {{{REDACTED-currency}}} today."
+    })
+    void aSymbolOrDecimalPointBeforeACurrencyNameIsPartOfTheSpan(final String input, final String expected) throws Exception {
+        final Policy policy = new Gson().fromJson("{\"identifiers\": {\"currency\": {}}}", Policy.class);
+        final PlainTextFilterService service = new PlainTextFilterService(
+                new PhileasConfiguration(new Properties()), contextService, new InMemoryVectorService(), null);
+
+        Assertions.assertEquals(expected, service.filter(policy, "context", input).getFilteredText());
     }
 
 }
