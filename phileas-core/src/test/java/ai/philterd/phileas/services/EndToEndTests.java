@@ -821,6 +821,26 @@ public class EndToEndTests {
     }
 
     @Test
+    public void endToEndZipCodeStrategiesCompiledFromPhiSQL() throws Exception {
+
+        // In the bundled 2020 Census data, ZIP prefix 902 has more than 20,000 people, so SAFE_HARBOR
+        // keeps it, and 036 has fewer, so it becomes 000.
+        final String[][] cases = {
+                {"REDACT ZIP_CODE WITH SAFE_HARBOR;", "Lives in 90210.", "Lives in 902."},
+                {"REDACT ZIP_CODE WITH SAFE_HARBOR;", "Lives in 03601.", "Lives in 000."},
+                {"REDACT ZIP_CODE WITH ZERO_LEADING;", "Lives in 90210.", "Lives in 00010."},
+                {"REDACT ZIP_CODE WITH ZERO_LEADING;", "Lives in 03601.", "Lives in 00001."}};
+
+        final PlainTextFilterService service = new PlainTextFilterService(new PhileasConfiguration(new Properties()), contextService, vectorService, null);
+
+        for (final String[] c : cases) {
+            final TextFilterResult result = service.filter(Policy.fromPhiSQL(c[0]), "context", c[1]);
+            Assertions.assertEquals(c[2], result.getFilteredText(), c[0] + " " + c[1]);
+        }
+
+    }
+
+    @Test
     public void endToEndAnUnknownSensitivityRefusesThePolicy() {
 
         // https://github.com/philterd/phileas/issues/440: a misspelled sensitivity is refused when the policy

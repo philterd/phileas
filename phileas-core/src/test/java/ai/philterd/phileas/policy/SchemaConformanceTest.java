@@ -23,6 +23,7 @@ import ai.philterd.phileas.policy.config.Splitting;
 import ai.philterd.phileas.policy.filters.AbstractFilter;
 import ai.philterd.phileas.services.FilterPolicyLoader;
 import ai.philterd.phileas.services.strategies.rules.DateFilterStrategy;
+import ai.philterd.phileas.services.strategies.rules.ZipCodeFilterStrategy;
 import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -147,6 +148,10 @@ public class SchemaConformanceTest {
 
         for (final String property : propertiesOf(schema, "dateFilterStrategy")) {
             assertModeled("dateFilterStrategy", property, DateFilterStrategy.class);
+        }
+
+        for (final String property : propertiesOf(schema, "zipCodeFilterStrategy")) {
+            assertModeled("zipCodeFilterStrategy", property, ZipCodeFilterStrategy.class);
         }
 
     }
