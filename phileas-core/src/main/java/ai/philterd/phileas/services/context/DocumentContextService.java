@@ -16,6 +16,8 @@
 package ai.philterd.phileas.services.context;
 
 import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,11 +32,15 @@ import java.util.function.Supplier;
  */
 public final class DocumentContextService implements ContextService {
 
+    private static final Gson GSON = new Gson();
+
     private final ContextService delegate;
     private final Map<ReplacementKey, String> document = new ConcurrentHashMap<>();
+    // Each strategy's settings, worked out once per strategy object for this call.
+    private final Map<AbstractFilterStrategy, String> settings = new ConcurrentHashMap<>();
     private Long dateShiftDays;
 
-    private record ReplacementKey(AbstractFilterStrategy rule, String filterType, String token) {
+    private record ReplacementKey(String settings, String filterType, String token) {
     }
 
     private DocumentContextService(final ContextService delegate) {
@@ -72,10 +78,12 @@ public final class DocumentContextService implements ContextService {
     }
 
     /**
-     * The replacement for a token in this document, made by the supplier the first time the token is seen by that
-     * rule with that filter type. A value found by two filters, such as a name that is also a city, gets a
-     * replacement for each, as in {@code CONTEXT} scope, and two rules never share a replacement. A supplier that
-     * returns {@code null} stores nothing.
+     * The replacement for a token in this document, made by the supplier the first time the token is seen by a rule
+     * with those settings and that filter type. A value found by two filters, such as a name that is also a city, gets
+     * a replacement for each, as in {@code CONTEXT} scope. Rules with the same settings share a replacement wherever
+     * they are in the policy, so a value keeps one replacement across columns; rules with different settings never
+     * do, so a stricter rule never receives a weaker rule's replacement. A supplier that returns {@code null} stores
+     * nothing.
      * @param rule The policy strategy that produces the replacement.
      * @param token The detected value.
      * @param filterType The type of the filter that found it.
@@ -85,7 +93,7 @@ public final class DocumentContextService implements ContextService {
     public String computeDocumentReplacementIfAbsent(final AbstractFilterStrategy rule, final String token,
                                                      final String filterType,
                                                      final Supplier<String> replacementSupplier) {
-        return document.computeIfAbsent(new ReplacementKey(rule, filterType, token), key -> replacementSupplier.get());
+        return document.computeIfAbsent(new ReplacementKey(settingsOf(rule), filterType, token), key -> replacementSupplier.get());
     }
 
     /**
@@ -97,7 +105,21 @@ public final class DocumentContextService implements ContextService {
      */
     public void putDocumentReplacement(final AbstractFilterStrategy rule, final String token, final String filterType,
                                        final String replacement) {
-        document.put(new ReplacementKey(rule, filterType, token), replacement);
+        document.put(new ReplacementKey(settingsOf(rule), filterType, token), replacement);
+    }
+
+    /*
+     * A rule's class and settings, without the ones that do not change a replacement: its id, a label for logs, and
+     * its color, which only colors a PDF's boxes. Strategies do not override equals, so two rules with the same
+     * settings are still two objects; this is what makes them the same rule here.
+     */
+    private String settingsOf(final AbstractFilterStrategy rule) {
+        return settings.computeIfAbsent(rule, r -> {
+            final JsonObject json = GSON.toJsonTree(r).getAsJsonObject();
+            json.remove("id");
+            json.remove("color");
+            return r.getClass().getName() + json;
+        });
     }
 
     /**

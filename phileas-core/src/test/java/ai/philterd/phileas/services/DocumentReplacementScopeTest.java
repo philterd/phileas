@@ -161,8 +161,15 @@ public class DocumentReplacementScopeTest {
         document.putDocumentReplacement(rule, "Paris", "surname", "Smith");
         Assertions.assertEquals("Avery", document.computeDocumentReplacementIfAbsent(rule, "Paris", "first-name", () -> "Other"));
 
-        // Another rule never reuses these.
-        Assertions.assertEquals("Lyon", document.computeDocumentReplacementIfAbsent(new ZipCodeFilterStrategy(), "Paris", "city", () -> "Lyon"));
+        // Another rule with the same settings reuses these, whatever its id or color; one with other settings does not.
+        final ZipCodeFilterStrategy same = new ZipCodeFilterStrategy();
+        same.setId("another");
+        same.setColor("red");
+        Assertions.assertEquals("Denver", document.computeDocumentReplacementIfAbsent(same, "Paris", "city", () -> "Lyon"));
+
+        final ZipCodeFilterStrategy other = new ZipCodeFilterStrategy();
+        other.setRedactionFormat("[%t]");
+        Assertions.assertEquals("Lyon", document.computeDocumentReplacementIfAbsent(other, "Paris", "city", () -> "Lyon"));
 
     }
 
@@ -349,6 +356,53 @@ public class DocumentReplacementScopeTest {
             final String row = headers.startsWith("Partial") ? "0187," + redacted : redacted + ",0187";
             Assertions.assertEquals(headers + "\n" + row + "\n", new String(result.getDocument(), StandardCharsets.UTF_8));
         }
+    }
+
+    @Test
+    public void aValueKeepsOneReplacementAcrossAFilterColumnAndAnUnlistedColumn() throws Exception {
+
+        // The Notes column's filter rule and the unlisted Email column both use the policy's email strategy, so the
+        // address gets one replacement in both, and a join on it survives.
+        final CsvFilterService service = new CsvFilterService(new PhileasConfiguration(new Properties()),
+                new DefaultContextService(), new InMemoryVectorService(), null);
+        final Policy policy = new Gson().fromJson("""
+                {"identifiers":{"emailAddress":{"emailAddressFilterStrategies":[{"strategy":"RANDOM_REPLACE"}]}},
+                 "tabular":{"sheets":[{"unlistedColumns":"identifiers","columns":[
+                    {"header":"Notes","action":"filter","filters":["emailAddress"]}
+                ]}]}}
+                """, Policy.class);
+
+        final BinaryDocumentFilterResult result = service.filter(policy, "ctx",
+                "Notes,Email\nWrite to jane.doe@example.com today,jane.doe@example.com\n".getBytes(StandardCharsets.UTF_8),
+                MimeType.TEXT_CSV);
+
+        final List<String> emails = replacements(result.getExplanation().appliedSpans());
+        Assertions.assertEquals(2, emails.size(), emails.toString());
+        Assertions.assertEquals(1, new HashSet<>(emails).size(), emails.toString());
+
+    }
+
+    @Test
+    public void columnRulesWithTheSameSettingsShareAReplacement() throws Exception {
+
+        // The rules differ only in their id and color, which do not change a replacement.
+        final CsvFilterService service = new CsvFilterService(new PhileasConfiguration(new Properties()),
+                new DefaultContextService(), new InMemoryVectorService(), null);
+        final Policy policy = new Gson().fromJson("""
+                {"tabular":{"sheets":[{"columns":[
+                    {"header":"Home","action":"redact","strategies":[{"strategy":"RANDOM_REPLACE","id":"home"}]},
+                    {"header":"Work","action":"redact","strategies":[{"strategy":"RANDOM_REPLACE","id":"work","color":"red"}]}
+                ]}]}}
+                """, Policy.class);
+
+        final String output = new String(service.filter(policy, "ctx",
+                ("Home,Work\n" + PHONE + "," + PHONE + "\n").getBytes(StandardCharsets.UTF_8), MimeType.TEXT_CSV).getDocument(),
+                StandardCharsets.UTF_8);
+
+        final String[] row = output.split("\n")[1].split(",");
+        Assertions.assertNotEquals(PHONE, row[0]);
+        Assertions.assertEquals(row[0], row[1], output);
+
     }
 
     // Records every use of the caller's context service.

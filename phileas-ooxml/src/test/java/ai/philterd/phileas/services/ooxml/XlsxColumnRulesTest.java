@@ -469,6 +469,25 @@ public class XlsxColumnRulesTest {
     // --- strategies ---------------------------------------------------------------------------------
 
     @Test
+    public void aValueKeepsOneReplacementAcrossAFilterColumnAndAnUnlistedColumn() throws Exception {
+
+        // The Notes column's filter rule and the unlisted Email column both use the policy's email strategy, so under
+        // the default DOCUMENT scope the address gets one replacement in both.
+        final byte[] input = SpreadsheetDocs.createXlsx(List.of(
+                new String[]{"Notes", "Email"},
+                new String[]{EMAIL, EMAIL}));
+        final String json = "{\"identifiers\":{\"emailAddress\":{\"emailAddressFilterStrategies\":[{\"strategy\":\"RANDOM_REPLACE\"}]}},"
+                + "\"tabular\":{\"sheets\":[{\"unlistedColumns\":\"identifiers\",\"columns\":["
+                + "{\"header\":\"Notes\",\"action\":\"filter\",\"filters\":[\"emailAddress\"]}]}]}}";
+
+        final BinaryDocumentFilterResult result = redact(json, input);
+
+        Assertions.assertNotEquals(EMAIL, cell(result, "A2"));
+        Assertions.assertEquals(cell(result, "A2"), cell(result, "B2"));
+
+    }
+
+    @Test
     public void replacementScopeContextGivesTheSameValueTheSameReplacement() throws Exception {
 
         final byte[] input = SpreadsheetDocs.createXlsx(List.of(
