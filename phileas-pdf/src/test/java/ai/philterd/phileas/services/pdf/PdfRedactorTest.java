@@ -202,6 +202,10 @@ public class PdfRedactorTest {
                 Assertions.assertTrue(imageBytes.length > 2
                                 && (imageBytes[0] & 0xFF) == 0xFF && (imageBytes[1] & 0xFF) == 0xD8,
                         "zip entry should be a JPEG image: " + entry.getName());
+                // The whole image was written: it decodes, and ends with the EOI marker FF D9.
+                Assertions.assertNotNull(ImageIO.read(new ByteArrayInputStream(imageBytes)), entry.getName());
+                Assertions.assertTrue((imageBytes[imageBytes.length - 2] & 0xFF) == 0xFF
+                        && (imageBytes[imageBytes.length - 1] & 0xFF) == 0xD9, entry.getName());
                 entries++;
             }
         }

@@ -1225,6 +1225,61 @@ public class EndToEndTests {
 
     }
 
+    @Test
+    public void endToEndPassportWinsOverDriversLicenseForNextGenerationPassportNumber() throws Exception {
+
+        // A letter and eight digits is a next generation passport number and also an Arizona, Missouri, Nebraska, or
+        // Oklahoma driver's license format. After a passport cue word, it is a passport number.
+
+        final PassportNumberFilterStrategy passportNumberFilterStrategy = new PassportNumberFilterStrategy();
+        passportNumberFilterStrategy.setStrategy(AbstractFilterStrategy.REDACT);
+        passportNumberFilterStrategy.setRedactionFormat("{{{REDACTED-%t-%l}}}");
+        final PassportNumber passportNumber = new PassportNumber();
+        passportNumber.setPassportNumberFilterStrategies(List.of(passportNumberFilterStrategy));
+
+        final DriversLicenseFilterStrategy driversLicenseFilterStrategy = new DriversLicenseFilterStrategy();
+        driversLicenseFilterStrategy.setStrategy(AbstractFilterStrategy.REDACT);
+        final DriversLicense driversLicense = new DriversLicense();
+        driversLicense.setDriversLicenseFilterStrategies(List.of(driversLicenseFilterStrategy));
+
+        final Identifiers identifiers = new Identifiers();
+        identifiers.setPassportNumber(passportNumber);
+        identifiers.setDriversLicense(driversLicense);
+
+        final Policy policy = new Policy();
+        policy.setIdentifiers(identifiers);
+
+        final PhileasConfiguration configuration = new PhileasConfiguration(new Properties());
+
+        final PlainTextFilterService service = new PlainTextFilterService(configuration, contextService, vectorService, null);
+
+        final TextFilterResult passport = service.filter(policy, "context", "Passport no. A12345678 on file.");
+
+        showSpans(passport.getExplanation().appliedSpans());
+
+        Assertions.assertEquals(1, passport.getExplanation().appliedSpans().size());
+        Assertions.assertEquals(FilterType.PASSPORT_NUMBER, passport.getExplanation().appliedSpans().get(0).getFilterType());
+        Assertions.assertEquals("US", passport.getExplanation().appliedSpans().get(0).getClassification());
+        Assertions.assertEquals("Passport no. {{{REDACTED-passport-number-US}}} on file.", passport.getFilteredText());
+
+        // Without a passport cue word, it is still a driver's license number.
+        final TextFilterResult order = service.filter(policy, "context", "Order A12345678 shipped.");
+
+        showSpans(order.getExplanation().appliedSpans());
+
+        Assertions.assertEquals(1, order.getExplanation().appliedSpans().size());
+        Assertions.assertEquals(FilterType.DRIVERS_LICENSE_NUMBER, order.getExplanation().appliedSpans().get(0).getFilterType());
+
+        // A value that is the whole input, such as a CSV field, counts without a cue word, as for the prefix patterns.
+        final TextFilterResult cell = service.filter(policy, "context", "A12345678");
+
+        showSpans(cell.getExplanation().appliedSpans());
+
+        Assertions.assertEquals(1, cell.getExplanation().appliedSpans().size());
+        Assertions.assertEquals(FilterType.PASSPORT_NUMBER, cell.getExplanation().appliedSpans().get(0).getFilterType());
+
+    }
+
     private void showSpans(List<Span> spans) {
 
         for(Span span : spans) {
