@@ -72,6 +72,10 @@ public abstract class AbstractFilterStrategy {
     public static final String SHIFT = "SHIFT";
     public static final String RELATIVE = "RELATIVE";
 
+    // Zip code strategies
+    public static final String ZERO_LEADING = "ZERO_LEADING";
+    public static final String SAFE_HARBOR = "SAFE_HARBOR";
+
     // Scopes
     public static final String REPLACEMENT_SCOPE_DOCUMENT = "DOCUMENT";
     public static final String REPLACEMENT_SCOPE_CONTEXT = "CONTEXT";

@@ -796,8 +796,7 @@ public class EndToEndTests {
         final Policy[] policies = {
                 new com.google.gson.Gson().fromJson("{ \"identifiers\": { \"medicalCondition\": {} } }", Policy.class),
                 new com.google.gson.Gson().fromJson("{ \"identifiers\": { \"ssn\": {}, \"medicalCondition\": "
-                        + "{ \"medicalConditionFilterStrategies\": [ { \"strategy\": \"REDACT\" } ] } } }", Policy.class),
-                Policy.fromPhiSQL("REDACT MEDICAL_CONDITION WITH REDACT;")};
+                        + "{ \"medicalConditionFilterStrategies\": [ { \"strategy\": \"REDACT\" } ] } } }", Policy.class)};
 
         for (final Policy policy : policies) {
             final PlainTextFilterService service = new PlainTextFilterService(new PhileasConfiguration(new Properties()), contextService, vectorService, null);
@@ -810,6 +809,14 @@ public class EndToEndTests {
         final Policy unset = new com.google.gson.Gson().fromJson("{ \"identifiers\": { \"ssn\": {}, \"medicalCondition\": null } }", Policy.class);
         final PlainTextFilterService service = new PlainTextFilterService(new PhileasConfiguration(new Properties()), contextService, vectorService, null);
         Assertions.assertDoesNotThrow(() -> service.filter(unset, "context", "SSN 123-45-6789"));
+
+        // PhiSQL no longer compiles the entity type.
+        final PolicyCompilationException compile = Assertions.assertThrows(PolicyCompilationException.class,
+                () -> Policy.fromPhiSQL("REDACT MEDICAL_CONDITION WITH REDACT;"));
+        Assertions.assertTrue(compile.getMessage().contains("Unknown entity type: MEDICAL_CONDITION"), compile.getMessage());
+
+        // The schema no longer accepts the identifier.
+        Assertions.assertFalse(PolicySchema.getSchema().contains("medicalCondition"));
 
     }
 

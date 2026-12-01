@@ -292,7 +292,7 @@ public abstract class Filter {
             final String name = strategy.getStrategy();
 
             // Strategy names are compared case-insensitively everywhere else, and some are declared
-            // in lower case (ZipCodeFilterStrategy's TRUNCATE and ZERO_LEADING), so normalize both
+            // in lower case (ZipCodeFilterStrategy's TRUNCATE), so normalize both
             // sides rather than trusting the case a constant happens to carry.
             final Set<String> accepted = new TreeSet<>();
             for(final String acceptedStrategy : strategy.getAcceptedStrategies()) {
