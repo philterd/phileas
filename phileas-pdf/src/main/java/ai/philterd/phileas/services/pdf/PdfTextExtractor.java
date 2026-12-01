@@ -23,6 +23,7 @@ import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.cos.COSString;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
@@ -44,6 +45,7 @@ public class PdfTextExtractor extends PDFTextStripper implements TextExtractor {
     private static final Logger LOGGER = LogManager.getLogger(PdfTextExtractor.class);
 
     private final LinkedList<PdfLine> lines;
+    private final PdfLineJoiner joiner = new PdfLineJoiner();
     private final int maxPages;
     private final long maxPixelsPerPage;
     private final long maxStreamBytes;
@@ -139,20 +141,27 @@ public class PdfTextExtractor extends PDFTextStripper implements TextExtractor {
 
     @Override
     protected void writeWordSeparator() throws IOException {
-        // The next text is another word of the same line.
-        if (!lines.isEmpty()) {
-            lines.getLast().setSeparatorAfter(" ");
-        }
+        joiner.wordSeparator();
         super.writeWordSeparator();
     }
 
     @Override
     public void writeString(final String text, final List<TextPosition> textPositions) {
+        addLine(joiner.add(text, textPositions));
+    }
 
-        // The text positions is a list of positions for all characters in the string.
-        final PDRectangle cropBox = getCurrentPage().getCropBox();
-        lines.add(new PdfLine(text, pageNumber, textPositions, cropBox.getLowerLeftX(), cropBox.getLowerLeftY()));
+    @Override
+    protected void endPage(final PDPage page) throws IOException {
+        addLine(joiner.flush());
+        super.endPage(page);
+    }
 
+    private void addLine(final PdfLineJoiner.Line line) {
+        if (line != null) {
+            final PDRectangle cropBox = getCurrentPage().getCropBox();
+            lines.add(new PdfLine(line.text(), pageNumber, line.textPositions(), cropBox.getLowerLeftX(),
+                    cropBox.getLowerLeftY()));
+        }
     }
 
 }

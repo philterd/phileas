@@ -309,8 +309,7 @@ public class PdfFilterService extends BinaryFilterService {
                     redactedText.addLine(pdfLine.getPageNumber(), lineNumber, !pdfLine.getText().isBlank(),
                             PdfRedactedText.redactLine(pdfLine.getText(), textFilterResult.getFilteredText(),
                                     textFilterResult.getReplacedRanges(), textFilterResult.getExplanation().appliedSpans(),
-                                    pdfLine.coveredBy(boxesByPage.getOrDefault(pdfLine.getPageNumber(), List.of()))),
-                            pdfLine.getSeparatorAfter());
+                                    pdfLine.coveredBy(boxesByPage.getOrDefault(pdfLine.getPageNumber(), List.of()))));
                 }
 
                 for (final Span span : textFilterResult.getExplanation().appliedSpans()) {

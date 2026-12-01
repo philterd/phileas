@@ -49,7 +49,7 @@ public class PdfTextExtractorTest {
         for (final PdfLine pdfLine : lines) {
             linesPerPage[pdfLine.getPageNumber()]++;
         }
-        Assertions.assertArrayEquals(new int[]{37, 25, 25, 25, 40, 50, 13}, linesPerPage);
+        Assertions.assertArrayEquals(new int[]{37, 25, 25, 25, 39, 49, 13}, linesPerPage);
         Assertions.assertEquals(7, pdfTextExtractor.getPageCount());
 
     }

@@ -74,6 +74,7 @@ public class PdfRedactor extends PDFTextStripper {
     private static final Logger LOGGER = LogManager.getLogger(PdfRedactor.class);
 
     private final Map<Integer, List<RedactedRectangle>> rectangles = new HashMap<>();
+    private final PdfLineJoiner joiner = new PdfLineJoiner();
 
     private final Policy policy;
     private final List<BoundingBox> boundingBoxes;
@@ -389,7 +390,31 @@ public class PdfRedactor extends PDFTextStripper {
     }
 
     @Override
+    protected void writeWordSeparator() throws IOException {
+        joiner.wordSeparator();
+        super.writeWordSeparator();
+    }
+
+    @Override
     protected void writeString(final String text, final List<TextPosition> textPositions) {
+        redactLine(joiner.add(text, textPositions));
+    }
+
+    @Override
+    protected void endPage(final PDPage page) throws IOException {
+        redactLine(joiner.flush());
+        super.endPage(page);
+    }
+
+    // Finds where each span on the line is, joined as the text extractor joins it, and keeps a box for it.
+    private void redactLine(final PdfLineJoiner.Line line) {
+
+        if (line == null) {
+            return;
+        }
+
+        final String text = line.text();
+        final List<TextPosition> textPositions = line.textPositions();
 
         float
                 posXInit = 0,

@@ -80,6 +80,14 @@ Here SSN boxes are red, date boxes are orange, and every other filter uses the p
 the strategy's `color` when it sets one, then `config.pdf.redactionColor`, then black. A value that is neither a known
 name nor a 6-digit hex string renders black.
 
+## How a PDF's Text Is Read
+
+Phileas reads each page's text one line at a time, and the filters look at each line on its own. Words a PDF places
+separately on one line, as many PDF writers do instead of writing space characters, are joined with a space, so a value
+that contains spaces, such as `123 45 6789` or `March 15, 2026`, is detected and redacted across all of its words.
+Text more than 1.5 em apart on one line, as in separate columns or table cells, is read as separate lines. A value is
+not matched across two lines, so the part of a value that wraps onto the next line may not be detected.
+
 ## Different Policies for Different Pages
 
 A PDF that bundles different documents, such as a cover letter followed by medical records, can be redacted with a

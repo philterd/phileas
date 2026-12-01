@@ -71,7 +71,6 @@ public final class PdfRedactedText {
         private final List<Integer> lineNumbers = new ArrayList<>();
         private boolean scanned = true;
         private boolean hasExtractedText;
-        private String separator = LINE_SEPARATOR;
     }
 
     private final Page[] pages;
@@ -107,20 +106,16 @@ public final class PdfRedactedText {
      * @param lineNumber The document's number for the line, counting from 1.
      * @param extracted Whether the line as extracted had any text other than white space.
      * @param line The line's redacted text.
-     * @param separatorAfter What separates this line from the next on its page, as
-     *                       {@link PdfLine#getSeparatorAfter()} gives it.
      */
-    public void addLine(final int pageNumber, final int lineNumber, final boolean extracted, final Line line,
-                        final String separatorAfter) {
+    public void addLine(final int pageNumber, final int lineNumber, final boolean extracted, final Line line) {
         final Page page = pages[pageNumber];
         if (!page.scanned) {
             return;
         }
         page.hasExtractedText |= extracted;
         if (!page.lineStarts.isEmpty()) {
-            page.text.append(page.separator);
+            page.text.append(LINE_SEPARATOR);
         }
-        page.separator = separatorAfter;
         final int start = page.text.length();
         page.lineStarts.add(start);
         page.lineNumbers.add(lineNumber);

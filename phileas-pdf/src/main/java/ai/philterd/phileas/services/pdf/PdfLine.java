@@ -33,9 +33,6 @@ public class PdfLine {
     final int pageNumber;
     final List<TextPosition> textPositions;
 
-    // What follows this piece of text on the page: a space when the next piece is on the same line.
-    private String separatorAfter = "\n";
-
     // The lower-left corner of the page's crop box. PDFBox gives glyph positions from that corner, while the
     // bounding boxes are drawn in the page's user space.
     private final float originX;
@@ -214,18 +211,6 @@ public class PdfLine {
 
     public int getPageNumber() {
         return pageNumber;
-    }
-
-    /**
-     * What follows this text in the page's text: a space when the extractor read the next text as another word
-     * of the same line, as it does for words placed separately on the page, and otherwise a line break.
-     */
-    public String getSeparatorAfter() {
-        return separatorAfter;
-    }
-
-    void setSeparatorAfter(final String separatorAfter) {
-        this.separatorAfter = separatorAfter;
     }
 
     public String getLineHash() {
