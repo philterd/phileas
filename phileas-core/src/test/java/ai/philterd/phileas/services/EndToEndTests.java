@@ -1228,8 +1228,8 @@ public class EndToEndTests {
     @Test
     public void endToEndPassportWinsOverDriversLicenseForNextGenerationPassportNumber() throws Exception {
 
-        // A letter and eight digits is a next generation passport number and also a Missouri or Nebraska driver's
-        // license format. After a passport cue word, it is a passport number.
+        // A letter and eight digits is a next generation passport number and also an Arizona, Missouri, Nebraska, or
+        // Oklahoma driver's license format. After a passport cue word, it is a passport number.
 
         final PassportNumberFilterStrategy passportNumberFilterStrategy = new PassportNumberFilterStrategy();
         passportNumberFilterStrategy.setStrategy(AbstractFilterStrategy.REDACT);

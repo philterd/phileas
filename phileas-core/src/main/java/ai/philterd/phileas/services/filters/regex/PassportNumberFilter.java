@@ -72,12 +72,8 @@ public class PassportNumberFilter extends RegexFilter {
         final FilterPattern passportUS80 = new FilterPattern.FilterPatternBuilder(Pattern.compile("\\b(80)[A-Z0-9]{4,8}\\b", Pattern.CASE_INSENSITIVE), 0.90).withClassification("US").build();
         final FilterPattern passportUS90 = new FilterPattern.FilterPatternBuilder(Pattern.compile("\\b(90)[A-Z0-9]{4,8}\\b", Pattern.CASE_INSENSITIVE), 0.90).withClassification("US").build();
 
-        // Next generation U.S. passport book, issued since 2021: "a letter followed by 8 numbers".
-        // See https://travel.state.gov/en/passports/apply/help/security-design.html.
-        // A letter and eight digits is also the shape of many order and reference codes, so, like the prefix
-        // patterns, it counts only after a cue word (see accepts). Its confidence is above the driver's license
-        // patterns (0.50), which also match it, so after a cue word it is a passport number when both filters
-        // are enabled.
+        // Next generation passport book (2021+): a letter and eight digits. Needs a cue word, like the prefix
+        // patterns, and outranks the driver's license patterns (0.50) that also match it.
         final FilterPattern passportUSNextGeneration = new FilterPattern.FilterPatternBuilder(Pattern.compile("\\b[A-Z]\\d{8}\\b", Pattern.CASE_INSENSITIVE), 0.90).withClassification("US").build();
 
         // All-numeric 9-digit US passport book number. Its confidence (0.55) is set above the
@@ -135,11 +131,8 @@ public class PassportNumberFilter extends RegexFilter {
     protected boolean accepts(final String input, final int characterStart, final int characterEnd,
                               final FilterPattern filterPattern) {
 
-        // A prefix pattern matches any 6 to 10 character token starting with those digits, such as an order
-        // or invoice number, and the next generation pattern any letter and eight digits, so they count only
-        // after a cue word such as "passport" (issues #545 and #558). A value that is the whole input, such as a
-        // CSV field or a spreadsheet cell, has no text around it to hold a cue word, so it counts without one, as
-        // prefix numbers did before cue words were required: its column, which could, is not part of the input.
+        // The prefix and next generation patterns also match order and reference codes, so they need a cue word,
+        // unless the value is the whole input (a CSV field or cell), which has no text around it to hold one.
         return filterPattern == passportUSNumeric || isWholeInput(input, characterStart, characterEnd)
                 || cueWords.precede(input, characterStart, windowSize);
 
