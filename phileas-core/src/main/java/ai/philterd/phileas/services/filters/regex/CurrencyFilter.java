@@ -50,7 +50,8 @@ public class CurrencyFilter extends RegexFilter {
     );
     // A word in capitals next to an ambiguous code means the text is written in capitals, where "TRY" and "RUB" are
     // words, or that the number is a lab value ("BNP 1,200 CHF exacerbation").
-    private static final String CAPITALIZED_WORD = "(?-i:\\p{Lu}++)\\b";
+    // The pronoun "I" does not count, so "Paid 3,000 CHF I think" is an amount.
+    private static final String CAPITALIZED_WORD = "(?-i:(?!I\\b)\\p{Lu}++)\\b";
     private static final String CLINICAL_DOSAGE_GUARD = "(?!\\h*+(?:" + String.join("|", CLINICAL_DOSAGE_UNITS) + ")\\b)"
             + "(?!\\h*+" + CAPITALIZED_WORD + ")";
     // The amount starts at the start of the number and does not follow a word in capitals.
@@ -69,8 +70,8 @@ public class CurrencyFilter extends RegexFilter {
     );
 
     // Codes that are also abbreviations ("PLN" for plan, "CNY" for Chinese New Year, "DKK" for a gene). They are
-    // uppercase only and, before the amount, need a comma or period in the number, so "PLN 3,000" matches and
-    // "PLN 2 weeks" does not.
+    // uppercase only and, before the amount, follow the rules for the ambiguous codes below, so "PLN 3,000" matches
+    // and "PLN 2 weeks" does not.
     private static final List<String> ABBREVIATION_ISO_CODES = List.of("DKK", "PLN", "CNY");
 
     private static final String UNAMBIGUOUS_PREFIX_ISO_PATTERN = "(?:" + String.join("|", ISO_CODES)
@@ -126,12 +127,11 @@ public class CurrencyFilter extends RegexFilter {
 
     // Bare "pounds" and "crowns" commonly denote body weight or dental crowns in clinical notes,
     // so they require a nationality word in front ("British pounds", "Swedish crowns") or "pounds sterling".
-    // Without a nationality, a currency name in title case is read as a name ("50 Cent", "3 Rand"), so it has to be
-    // lowercase or in capitals.
+    // Without a nationality, "Cent" and "Rand" in title case are names ("50 Cent", "3 Rand").
     private static final String CURRENCY_NAME_PHRASE = "(?:"
             + POUND_OR_CROWN_NATIONALITY_PREFIX + "(?:pounds?(?:\\h++sterling)?|crowns?)"
             + "|" + NATIONALITY_PREFIX + STANDALONE_CURRENCY_NAME
-            + "|(?-i:(?!\\p{Lu}\\p{Ll}))" + STANDALONE_CURRENCY_NAME
+            + "|(?!(?-i:Cent|Rand)\\b)" + STANDALONE_CURRENCY_NAME
             + "|(?-i:German|Deutsche|Finnish|GERMAN|DEUTSCHE|FINNISH)\\h++marks?"
             + ")";
 
