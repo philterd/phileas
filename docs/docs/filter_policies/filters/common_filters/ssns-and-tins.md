@@ -61,6 +61,11 @@ digit, such as a box number that follows it on a Form W-2 (`5 1 2 4 8 7 3 2 9 1 
 comb field after one space, is not detected. The [ITIN filter](itin.md)
 detects nine such digits beginning with 9 the same way.
 
+In a PDF, the digits of a comb are read as one line of spaced digits when the space between each digit and the next is
+no more than 1.5 em, 1.5 times the digits' font size, so the SSN is detected and redacted across all nine boxes. Where
+the space is wider, as with small digits in wide boxes or extra space between groups of boxes, the digits are read as
+separate pieces (see [How a PDF's Text Is Read](../../pdf.md#how-a-pdfs-text-is-read)), so the SSN may not be detected.
+
 Any nine single digits written this way match, such as a row of scores in a table, so these spans
 have a confidence of `0.75` instead of the `0.9` of the other forms. A strategy condition can tell
 them apart: a strategy with the condition `confidence >= 0.9` applies only to the other forms. Words

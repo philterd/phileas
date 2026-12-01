@@ -112,31 +112,71 @@ public class PdfWordsPlacedByPositionTest {
     }
 
     @Test
-    public void digitsDrawnOneToABoxAreReadAsOneLine() throws Exception {
+    public void anSsnDrawnOneDigitToABoxIsReadAsOneLineAndRedacted() throws Exception {
 
-        // An SSN in a comb field, as on Form 1040: one digit to a 14.4 pt box.
+        // An SSN in a comb field: one 12 pt digit to a 14.4 pt box, about 0.6 em apart, with its label well to the left.
+        final byte[] input = comb(0);
+
+        final List<PdfLine> lines = new PdfTextExtractor().getLines(input);
+        Assertions.assertEquals(List.of("SSN", "5 1 2 4 8 7 3 2 9"), lines.stream().map(PdfLine::getText).toList());
+
+        final BinaryDocumentFilterResult result = service().filter(new Gson().fromJson(POLICY, Policy.class),
+                "context", input, MimeType.APPLICATION_PDF);
+        Assertions.assertEquals(List.of("5 1 2 4 8 7 3 2 9"),
+                result.getExplanation().appliedSpans().stream().map(Span::getText).toList());
+
+        // The box covers all nine boxes' digits; the label is left visible.
+        final List<TextPosition> glyphs = glyphs(input).stream().filter(g -> !g.getUnicode().isBlank()).toList();
+        final BufferedImage page = render(result.getDocument(), 0);
+        Assertions.assertEquals(1.0, darkFraction(page, area(glyphs.get(3), glyphs.get(11))), 0.0, "a digit is visible");
+        Assertions.assertTrue(darkFraction(page, area(glyphs.get(0), glyphs.get(2))) < 0.5, "the label is covered");
+
+    }
+
+    @Test
+    public void anSsnPrintedInWidelySpacedGroupsIsNotDetected() throws Exception {
+
+        // With 14.4 pt more between the groups of 3, 2, and 4 boxes, the gaps between groups are about 1.8 em, wider
+        // than 1.5 em, so the groups are read as separate lines and no SSN is found. The documentation lists this.
+        final List<PdfLine> lines = new PdfTextExtractor().getLines(comb(14.4f));
+        Assertions.assertEquals(List.of("SSN", "5 1 2", "4 8", "7 3 2 9"), lines.stream().map(PdfLine::getText).toList());
+
+        final BinaryDocumentFilterResult result = service().filter(new Gson().fromJson(POLICY, Policy.class),
+                "context", comb(14.4f), MimeType.APPLICATION_PDF);
+        Assertions.assertTrue(result.getExplanation().appliedSpans().isEmpty());
+
+    }
+
+    // "SSN" at x = 20, then 512487329 one digit to a 14.4 pt box from x = 72, with extra space after the third and
+    // fifth boxes, as a form that prints the boxes in groups of 3, 2, and 4.
+    private static byte[] comb(final float groupGap) throws Exception {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (PDDocument document = new PDDocument()) {
             final PDPage page = new PDPage();
             document.addPage(page);
             try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                content.beginText();
+                content.setFont(font(), FONT_SIZE);
+                content.newLineAtOffset(20, 700);
+                content.showText("SSN");
+                content.endText();
                 final String digits = "512487329";
+                float x = 72;
                 for (int i = 0; i < digits.length(); i++) {
+                    if (i == 3 || i == 5) {
+                        x += groupGap;
+                    }
                     content.beginText();
                     content.setFont(font(), FONT_SIZE);
-                    content.newLineAtOffset(72 + i * 14.4f + 4, 700);
+                    content.newLineAtOffset(x + 4, 700);
                     content.showText(digits.substring(i, i + 1));
                     content.endText();
+                    x += 14.4f;
                 }
             }
             document.save(out);
         }
-
-        final List<PdfLine> lines = new PdfTextExtractor().getLines(out.toByteArray());
-
-        Assertions.assertEquals(1, lines.size(), lines.toString());
-        Assertions.assertEquals("5 1 2 4 8 7 3 2 9", lines.get(0).getText());
-
+        return out.toByteArray();
     }
 
     @Test
