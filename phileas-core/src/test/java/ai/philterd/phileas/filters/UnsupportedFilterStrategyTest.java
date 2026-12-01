@@ -183,8 +183,8 @@ public class UnsupportedFilterStrategyTest extends AbstractFilterTest {
         Assertions.assertFalse(new DateFilterStrategy().getAcceptedStrategies().contains(AbstractFilterStrategy.LAST_4));
         Assertions.assertFalse(new SsnFilterStrategy().getAcceptedStrategies().contains(AbstractFilterStrategy.SHIFT));
 
-        // ZipCodeFilterStrategy declares TRUNCATE and ZERO_LEADING in lower case, and comparison is
-        // case-insensitive everywhere else, so a zip policy using either must not be warned about.
+        // ZipCodeFilterStrategy declares TRUNCATE in lower case, and comparison is case-insensitive
+        // everywhere else, so a zip policy using it or ZERO_LEADING must not be warned about.
         final Set<String> zipAccepted = new HashSet<>();
         for (final String strategy : new ZipCodeFilterStrategy().getAcceptedStrategies()) {
             zipAccepted.add(strategy.toUpperCase(Locale.ROOT));

@@ -641,16 +641,13 @@ public class SchemaConformanceTest {
      * Conformance gaps that exist today, with why. Each is asserted to still be a gap, so
      * implementing one fails this test until its entry is removed.
      */
-    private static final Map<String, String> EXPECTED_GAPS = Map.of(
-            "ZERO_LEADING", "the zip code strategy is not in the schema's strategy enum",
-            "SAFE_HARBOR", "the zip code strategy (philterd/phileas#455) is not in the schema's strategy enum");
+    private static final Map<String, String> EXPECTED_GAPS = Map.of();
 
     /**
      * Identifiers the schema still declares that Phileas has retired, with why. A policy setting one is refused
      * when it is loaded. Each is asserted to still be declared, so the entry goes once the schema drops it.
      */
-    private static final Map<String, String> RETIRED_IDENTIFIERS = Map.of(
-            "medicalCondition", "no filter was ever built for it; philterd/phisql#41 removes it from the schema");
+    private static final Map<String, String> RETIRED_IDENTIFIERS = Map.of();
 
     /**
      * Identifiers the schema declares that Phileas does not model yet, with why. Each is asserted to

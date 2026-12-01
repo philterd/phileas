@@ -9,8 +9,16 @@ number, ZIP code, or amount by their shape. A match that contains no letters is 
 contextual terms appears within `windowSize` words of it, ignoring case and punctuation: `license`, `licence`, `lic`,
 `driver`, `drivers`, or `driver's`. `DL`, `D.L.`, and `DLN` also count, but only in capitals, because lowercase `dl` or
 `dL` is usually the deciliter unit. For example, `194784357` is identified in
-`Driver's license 194784357` and `DL# 194784357` but not in `the number is 194784357`. A match that contains a letter,
-such as `D1234567`, is identified without a contextual term.
+`Driver's license 194784357` and `DL# 194784357` but not in `the number is 194784357`.
+
+A match of one letter followed by three to six digits, such as `B204`, `A1234`, or `A123456`, also needs a contextual
+term. The Nebraska, Missouri, and West Virginia formats accept that shape, but so do room, suite, model, and part
+numbers, and ICD-10 diagnosis codes written without their dot, such as `E1165` for `E11.65`, as they often are in
+claims and billing data. So `A1234` is identified in `Nebraska license A1234` but not in `Suite B204, Room A1234`.
+Any other match that contains a letter, such as `D1234567` or `AB123456`, is identified without a contextual term.
+
+A match must contain a digit. The Washington format accepts any 12 capital letters or digits, so this rule keeps a
+word such as `CONFIDENTIAL` or `PARTICIPANTS` from being identified as a license.
 
 The `%l` variable in a `redactionFormat` is replaced with an empty string for this filter, not with a state. Many states
 use the same number formats, so the state of the format that matched may not be the state that issued the license.

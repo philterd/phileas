@@ -47,8 +47,6 @@ public class ZipCodeFilterStrategy extends AbstractFilterStrategy {
 
     public static final String TRUNCATE = "truncate";
     public static final String POPULATION = "population";
-    public static final String ZERO_LEADING = "zero_leading";
-    public static final String SAFE_HARBOR = "SAFE_HARBOR";
 
     private static final int SAFE_HARBOR_POPULATION_THRESHOLD = 20_000;
 
