@@ -17,8 +17,8 @@ numbers, and ICD-10 diagnosis codes written without their dot, such as `E1165` f
 claims and billing data. So `A1234` is identified in `Nebraska license A1234` but not in `Suite B204, Room A1234`.
 Any other match that contains a letter, such as `D1234567` or `AB123456`, is identified without a contextual term.
 
-A match must contain a digit. The Washington format accepts any 12 capital letters or digits, so without this rule a
-word such as `CONFIDENTIAL` or `PARTICIPANTS` was identified as a license.
+A match must contain a digit. The Washington format accepts any 12 capital letters or digits, so this rule keeps a
+word such as `CONFIDENTIAL` or `PARTICIPANTS` from being identified as a license.
 
 The `%l` variable in a `redactionFormat` is replaced with an empty string for this filter, not with a state. Many states
 use the same number formats, so the state of the format that matched may not be the state that issued the license.
