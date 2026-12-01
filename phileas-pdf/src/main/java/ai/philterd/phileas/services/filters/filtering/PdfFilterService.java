@@ -53,8 +53,10 @@ import org.apache.logging.log4j.Logger;
 
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -281,38 +283,95 @@ public class PdfFilterService extends BinaryFilterService {
             }
         }
 
+        // Each line's result and spans, with offsets into the line; null for a line whose policy has no filters.
+        final List<TextFilterResult> lineResults = new ArrayList<>(pdfLines.size());
+        final List<List<Span>> lineSpans = new ArrayList<>(pdfLines.size());
+
         // Process each line looking for sensitive information in each line.
         for (final PdfLine pdfLine : pdfLines) {
 
-            // Line page numbers count from 0; page sets count from 1.
-            final PdfPagePolicies.Assignment assignment =
-                    pagePolicies == null ? null : pagePolicies.assignmentFor(pdfLine.getPageNumber() + 1);
+            final PdfPagePolicies.Assignment assignment = assignmentFor(pagePolicies, pdfLine);
             final Policy linePolicy = assignment == null ? policy : assignment.policy();
 
             final List<Filter> filters = filtersByAssignment.get(assignment);
 
             // A policy may have no filters, only bounding boxes, so there is nothing to look for in its text.
-            if (!filters.isEmpty()) {
+            if (filters.isEmpty()) {
+                lineResults.add(null);
+                lineSpans.add(null);
+                continue;
+            }
 
-                final int piece = 0;
-                tokens += tokenCounter.countTokens(pdfLine.getText());
+            final int piece = 0;
+            tokens += tokenCounter.countTokens(pdfLine.getText());
 
-                // Process the text.
-                final TextFilterResult textFilterResult = unstructuredDocumentProcessor.process(contextService, vectorService,
-                        linePolicy, filters, postFiltersByAssignment.get(assignment), context, piece, pdfLine.getText());
+            // Process the text.
+            final TextFilterResult textFilterResult = unstructuredDocumentProcessor.process(contextService, vectorService,
+                    linePolicy, filters, postFiltersByAssignment.get(assignment), context, piece, pdfLine.getText());
 
-                // Add the incremental redactions to the list.
-                incrementalRedactions.addAll(textFilterResult.getIncrementalRedactions());
+            // Add the incremental redactions to the list.
+            incrementalRedactions.addAll(textFilterResult.getIncrementalRedactions());
+
+            lineResults.add(textFilterResult);
+            lineSpans.add(new ArrayList<>(textFilterResult.getExplanation().appliedSpans()));
+
+        }
+
+        // A value that wraps onto the line below is found by filtering each line together with that line.
+        final boolean[] wrapped = new boolean[pdfLines.size()];
+        for (int above = 0; above < pdfLines.size(); above++) {
+
+            final int below = PdfLine.lineBelow(pdfLines, above);
+            if (below < 0 || lineResults.get(above) == null || lineResults.get(below) == null) {
+                continue;
+            }
+
+            final PdfPagePolicies.Assignment assignment = assignmentFor(pagePolicies, pdfLines.get(above));
+            final String aboveText = pdfLines.get(above).getText();
+            final String belowText = pdfLines.get(below).getText();
+
+            final TextFilterResult joined = unstructuredDocumentProcessor.process(contextService, vectorService,
+                    assignment == null ? policy : assignment.policy(), filtersByAssignment.get(assignment),
+                    postFiltersByAssignment.get(assignment), context, 0, aboveText + "\n" + belowText);
+
+            // Only a value with text on both lines is new; the rest was found line by line.
+            for (final Span span : joined.getExplanation().appliedSpans()) {
+                final int belowEnd = span.getCharacterEnd() - aboveText.length() - 1;
+                if (span.getCharacterStart() < aboveText.length() && belowEnd > 0
+                        && !aboveText.substring(span.getCharacterStart()).isBlank()
+                        && !belowText.substring(0, belowEnd).isBlank()) {
+                    addPart(lineSpans.get(above), aboveText, span, span.getCharacterStart(), aboveText.length(),
+                            span.getReplacement());
+                    addPart(lineSpans.get(below), belowText, span, 0, belowEnd, "");
+                    wrapped[above] = true;
+                    wrapped[below] = true;
+                }
+            }
+
+        }
+
+        for (int index = 0; index < pdfLines.size(); index++) {
+
+            final PdfLine pdfLine = pdfLines.get(index);
+            final PdfPagePolicies.Assignment assignment = assignmentFor(pagePolicies, pdfLine);
+            final TextFilterResult textFilterResult = lineResults.get(index);
+
+            if (textFilterResult != null) {
 
                 // Before the spans are moved to document offsets below. Text under a bounding box is left out.
                 if (textOutput) {
-                    redactedText.addLine(pdfLine.getPageNumber(), lineNumber, !pdfLine.getText().isBlank(),
-                            PdfRedactedText.redactLine(pdfLine.getText(), textFilterResult.getFilteredText(),
+                    final boolean[] covered = pdfLine.coveredBy(boxesByPage.getOrDefault(pdfLine.getPageNumber(), List.of()));
+                    // A line a wrapped value reaches is rebuilt from its spans, since its filtered text lacks the value.
+                    final PdfRedactedText.Line line = wrapped[index]
+                            ? PdfRedactedText.redactLine(pdfLine.getText(), null, List.of(), lineSpans.get(index),
+                                    covered == null ? new boolean[pdfLine.getText().length()] : covered)
+                            : PdfRedactedText.redactLine(pdfLine.getText(), textFilterResult.getFilteredText(),
                                     textFilterResult.getReplacedRanges(), textFilterResult.getExplanation().appliedSpans(),
-                                    pdfLine.coveredBy(boxesByPage.getOrDefault(pdfLine.getPageNumber(), List.of()))));
+                                    covered);
+                    redactedText.addLine(pdfLine.getPageNumber(), lineNumber, !pdfLine.getText().isBlank(), line);
                 }
 
-                for (final Span span : textFilterResult.getExplanation().appliedSpans()) {
+                for (final Span span : lineSpans.get(index)) {
 
                     final int characterStart = span.getCharacterStart() + offset;
                     final int characterEnd = span.getCharacterEnd() + offset;
@@ -515,6 +574,47 @@ public class PdfFilterService extends BinaryFilterService {
         }
 
         return LeftoverCheckResult.performed(findings);
+
+    }
+
+    // The page policy assigned to a line's page, or null for the default. Line pages count from 0; page sets from 1.
+    private static PdfPagePolicies.Assignment assignmentFor(final PdfPagePolicies pagePolicies, final PdfLine line) {
+        return pagePolicies == null ? null : pagePolicies.assignmentFor(line.getPageNumber() + 1);
+    }
+
+    /*
+     * Adds the part of a value that wraps across a line break that lies on one of the two lines. Any span already
+     * found on the line that overlaps the part is folded into it, so the part covers both and none is left visible.
+     */
+    private static void addPart(final List<Span> spans, final String line, final Span wrapped, final int start,
+                                final int end, final String replacement) {
+
+        int from = start;
+        int to = end;
+
+        boolean folded = true;
+        while (folded) {
+            folded = false;
+            final Iterator<Span> iterator = spans.iterator();
+            while (iterator.hasNext()) {
+                final Span span = iterator.next();
+                if (span.getCharacterStart() < to && span.getCharacterEnd() > from) {
+                    from = Math.min(from, span.getCharacterStart());
+                    to = Math.max(to, span.getCharacterEnd());
+                    iterator.remove();
+                    folded = true;
+                }
+            }
+        }
+
+        final Span part = wrapped.copy();
+        part.setCharacterStart(from);
+        part.setCharacterEnd(to);
+        part.setText(line.substring(from, to));
+        part.setReplacement(replacement);
+
+        spans.add(part);
+        spans.sort(Comparator.comparingInt(Span::getCharacterStart));
 
     }
 

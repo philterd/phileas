@@ -204,7 +204,8 @@ public class PdfTextOutputTest {
         filter(new PdfFilterService(new PhileasConfiguration(new Properties()), new DefaultContextService(),
                 new InMemoryVectorService(), phEyeFindingAnn(documentCalls)), policy(policy), input, FilterOptions.defaults());
 
-        Assertions.assertEquals(3, textCalls.get());
+        // One request for each of the three lines, and one for page 1's two lines together, for a value that wraps.
+        Assertions.assertEquals(4, textCalls.get());
         Assertions.assertEquals(documentCalls.get(), textCalls.get());
         Assertions.assertEquals("{{{REDACTED-pheye}}} was seen today.\n{{{REDACTED-pheye}}} called back.",
                 text.getText().getSegments().get(0).getText());

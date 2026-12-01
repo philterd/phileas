@@ -217,4 +217,63 @@ public class PdfLine {
         return lineHash(textPositions, pageNumber);
     }
 
+    /**
+     * The line text on a line can wrap onto: the next line below it in the same column, on the same page, with its
+     * baseline below the line's by more than a quarter of the line's em and by no more than two, and overlapping it
+     * across the page. A line beside it, as in another column, is not. Neither line may be blank.
+     * @param lines A document's lines, in reading order.
+     * @param above The index of a line.
+     * @return The index of the line below it, or -1 if there is none.
+     */
+    public static int lineBelow(final List<PdfLine> lines, final int above) {
+
+        final PdfLine line = lines.get(above);
+        if (line.getText().isBlank() || line.textPositions == null || line.textPositions.isEmpty()) {
+            return -1;
+        }
+
+        final float em = Math.abs(line.textPositions.get(0).getXScale());
+        final float baseline = line.textPositions.get(0).getYDirAdj();
+
+        for (int index = above + 1; index < lines.size(); index++) {
+
+            final PdfLine next = lines.get(index);
+            if (next.pageNumber != line.pageNumber) {
+                return -1;
+            }
+            if (next.textPositions == null || next.textPositions.isEmpty()) {
+                continue;
+            }
+
+            // In reading order, y grows down the page, so no line after one too far down is near enough.
+            final float drop = next.textPositions.get(0).getYDirAdj() - baseline;
+            if (drop > em * 2) {
+                return -1;
+            }
+            if (drop > em / 4 && next.left() < line.right() && next.right() > line.left()) {
+                return next.getText().isBlank() ? -1 : index;
+            }
+
+        }
+
+        return -1;
+
+    }
+
+    private float left() {
+        float left = Float.MAX_VALUE;
+        for (final TextPosition position : textPositions) {
+            left = Math.min(left, position.getXDirAdj());
+        }
+        return left;
+    }
+
+    private float right() {
+        float right = -Float.MAX_VALUE;
+        for (final TextPosition position : textPositions) {
+            right = Math.max(right, position.getXDirAdj() + position.getWidthDirAdj());
+        }
+        return right;
+    }
+
 }

@@ -85,8 +85,14 @@ name nor a 6-digit hex string renders black.
 Phileas reads each page's text one line at a time, and the filters look at each line on its own. Words a PDF places
 separately on one line, as many PDF writers do instead of writing space characters, are joined with a space, so a value
 that contains spaces, such as `123 45 6789` or `March 15, 2026`, is detected and redacted across all of its words.
-Text more than 1.5 em apart on one line, as in separate columns or table cells, is read as separate lines. A value is
-not matched across two lines, so the part of a value that wraps onto the next line may not be detected.
+Text more than 1.5 em apart on one line, as in separate columns or table cells, is read as separate lines.
+
+Each line is also filtered together with the line below it in the same column, so a value that wraps onto the next
+line, such as a date, a name, or an SSN broken after a hyphen, is detected and redacted on both lines. A line is not
+joined to a line beside it in another column, to a blank line, or to a line more than two ems below it, as across a
+paragraph break. A value that runs over more than two lines is not detected whole. The street address filter matches
+an address on one line only, so a street address that wraps onto the next line is not detected. Because most lines are
+filtered twice, a `pheyes` filter makes about twice as many requests for a PDF as for the same text on its own.
 
 ## Different Policies for Different Pages
 
