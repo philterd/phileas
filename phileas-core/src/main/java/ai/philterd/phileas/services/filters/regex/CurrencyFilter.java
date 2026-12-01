@@ -51,10 +51,12 @@ public class CurrencyFilter extends RegexFilter {
     // A word in capitals next to an ambiguous code means the text is written in capitals, where "TRY" and "RUB" are
     // words, or that the number is a lab value ("BNP 1,200 CHF exacerbation").
     // The pronoun "I" does not count, so "Paid 3,000 CHF I think" is an amount.
+    // The (?-i:) group is needed: under the filter's CASE_INSENSITIVE flag, \p{Lu} also matches lowercase.
     private static final String CAPITALIZED_WORD = "(?-i:(?!I\\b)\\p{Lu}++)\\b";
     private static final String CLINICAL_DOSAGE_GUARD = "(?!\\h*+(?:" + String.join("|", CLINICAL_DOSAGE_UNITS) + ")\\b)"
             + "(?!\\h*+" + CAPITALIZED_WORD + ")";
-    // The amount starts at the start of the number and does not follow a word in capitals.
+    // The amount starts at the start of the number and does not follow a word in capitals. The (?-i:) group is
+    // needed for the same reason as in CAPITALIZED_WORD.
     private static final String LAB_VALUE_GUARD = "(?<![0-9.,])(?<!\\b(?-i:\\p{Lu}{2,10})\\h)";
 
     // Codes identified in any case ("500 eur").
