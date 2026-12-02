@@ -144,7 +144,7 @@ public class FpeWiringTest {
 
     /**
      * The filters that were not given the FPE key, now format-preserving encrypting a value through a policy.
-     * Values outside FF3's 6 to 56 character range, and the date filter, which does not accept the strategy,
+     * Values outside the range FF3 can encrypt, and the date filter, which does not accept the strategy,
      * are redacted instead, as documented.
      */
     @ParameterizedTest(name = "{0}: {3}")
@@ -174,6 +174,29 @@ public class FpeWiringTest {
                 : expected;
 
         Assertions.assertEquals(text.replace(value, replacement), service.filter(policy, "context", text).getFilteredText());
+
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "vin      | vinFilterStrategies      | VIN 1HGCM82633A004352 on file. | 1HGCM82633A004352",
+            "ibanCode | ibanCodeFilterStrategies | IBAN GB82WEST12345698765432 x  | GB82WEST12345698765432"
+    })
+    public void aValueWithLettersIsEncryptedThroughThePolicyAndDecryptsToTheOriginal(final String key, final String strategiesKey,
+                                                                                    final String text, final String value) throws Exception {
+
+        final Policy policy = new Gson().fromJson("{ " + FPE + ", \"identifiers\": { \"" + key + "\": { \""
+                + strategiesKey + "\": " + STRATEGY + " } } }", Policy.class);
+
+        final PlainTextFilterService service = new PlainTextFilterService(new PhileasConfiguration(new Properties()),
+                new DefaultContextService(), new InMemoryVectorService(), null);
+
+        final String filtered = service.filter(policy, "context", text).getFilteredText();
+        final String replacement = filtered.substring(text.indexOf(value), text.indexOf(value) + value.length());
+
+        Assertions.assertEquals(text.replace(value, replacement), filtered);
+        Assertions.assertNotEquals(value, replacement);
+        Assertions.assertEquals(value, Encryption.formatPreservingDecrypt(FPE_KEY, replacement));
 
     }
 

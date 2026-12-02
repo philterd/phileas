@@ -20,10 +20,12 @@ import ai.philterd.phileas.policy.FPE;
 import com.privacylogistics.FF3Cipher;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.codec.binary.Hex;
+import org.apache.commons.lang3.StringUtils;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Arrays;
@@ -33,11 +35,9 @@ import java.util.Arrays;
  */
 public class Encryption {
 
-    // FF3 format-preserving encryption only supports a bounded input length: the domain must be
-    // large enough to be secure and within FF3's block limits. Values whose format-preservable
-    // content falls outside this range cannot be format-preserving encrypted.
-    private static final int FPE_MIN_LENGTH = 6;
-    private static final int FPE_MAX_LENGTH = 56;
+    // FF3 needs a domain of at least a million values (FF3Cipher.DOMAIN_MIN), and takes at most 56 radix-10 digits.
+    private static final BigInteger FPE_MIN_DOMAIN = BigInteger.valueOf(FF3Cipher.DOMAIN_MIN);
+    private static final int FPE_MAX_DIGITS = 56;
 
     // AES-GCM (authenticated encryption) with a fresh random nonce per value. The nonce is prepended
     // to the ciphertext so each encrypted value is self-contained and can be decrypted later.
@@ -50,37 +50,21 @@ public class Encryption {
         // Access the methods in this class through the static functions.
     }
 
+    /**
+     * Encrypts a value with format-preserving encryption. Digits stay digits and ASCII letters stay letters, each letter
+     * keeping its case, and every other character, such as a separator, is kept in place. The value's letters and digits
+     * are read as one number, in base 10 at each digit and base 26 at each letter, which FF3 encrypts in radix 10,
+     * repeating until the result is again a number that pattern can hold (cycle walking). For a value of digits and
+     * separators only, this is FF3 on its digits, as before letters were supported.
+     * @param fpe The FPE key and tweak.
+     * @param token The value to encrypt.
+     * @return The encrypted value, the same length as the token.
+     * @throws FormatPreservingEncryptionException If the value cannot be encrypted: it has a letter or digit outside
+     *         ASCII, or its letters and digits allow fewer than a million or more than 10^56 values.
+     *         The value is not included in the message.
+     */
     public static String formatPreservingEncrypt(final FPE fpe, final String token) {
-
-        final char[] nonDigits = new char[token.length()];
-        final StringBuilder tokenBuilder = new StringBuilder();
-
-        for(int i=0; i < token.length(); i++) {
-
-            if(!Character.isDigit(token.charAt(i)) && !Character.isAlphabetic(token.charAt(i))) {
-                nonDigits[i] = token.charAt(i);
-            } else {
-                tokenBuilder.append(token.charAt(i));
-            }
-
-        }
-
-        // Encrypt just the non-digit characters.
-        final String encryptedToken = doFormatPreservingEncryption(tokenBuilder.toString(), fpe);
-
-        // Put the non-digit characters back in the string.
-        int encryptedTokenIndex = 0;
-        for(int i=0; i < nonDigits.length; i++) {
-
-            if(nonDigits[i] == 0) {
-                nonDigits[i] = encryptedToken.charAt(encryptedTokenIndex++);
-            }
-
-        }
-
-        // Return the replacement string.
-        return new String(nonDigits);
-
+        return formatPreserving(fpe, token, true);
     }
 
     /**
@@ -146,84 +130,98 @@ public class Encryption {
 
     /**
      * Reverses a value produced by {@link #formatPreservingEncrypt(FPE, String)}. The same key and
-     * tweak used to encrypt must be provided. Non-alphanumeric characters are treated as structural
-     * and passed through unchanged, exactly as they were during encryption.
+     * tweak used to encrypt must be provided. Characters other than letters and digits are passed
+     * through unchanged, as they were during encryption.
      * @param fpe The FPE key and tweak.
      * @param encryptedToken The format-preserving-encrypted token to reverse.
      * @return The original plain text.
      * @throws FormatPreservingEncryptionException If the value cannot be decrypted.
      */
     public static String formatPreservingDecrypt(final FPE fpe, final String encryptedToken) {
-
-        final char[] structural = new char[encryptedToken.length()];
-        final StringBuilder alphanumeric = new StringBuilder();
-
-        for (int i = 0; i < encryptedToken.length(); i++) {
-            if (!Character.isDigit(encryptedToken.charAt(i)) && !Character.isAlphabetic(encryptedToken.charAt(i))) {
-                structural[i] = encryptedToken.charAt(i);
-            } else {
-                alphanumeric.append(encryptedToken.charAt(i));
-            }
-        }
-
-        final String decryptedPart = doFormatPreservingDecryption(alphanumeric.toString(), fpe);
-
-        int idx = 0;
-        for (int i = 0; i < structural.length; i++) {
-            if (structural[i] == 0) {
-                structural[i] = decryptedPart.charAt(idx++);
-            }
-        }
-
-        return new String(structural);
-
+        return formatPreserving(fpe, encryptedToken, false);
     }
 
-    /**
-     * Encrypts the <code>plainText</code> using format-preserving encryption.
-     * @param plainText The plain text.
-     * @return The encrypted text.
-     * @throws FormatPreservingEncryptionException If the value cannot be format-preserving encrypted,
-     *         for example because its length is outside the range FF3 supports. The plain text is not
-     *         included in the exception message.
-     */
-    private static String doFormatPreservingEncryption(final String plainText, final FPE fpe) {
+    private static String formatPreserving(final FPE fpe, final String value, final boolean encrypt) {
 
-        if(plainText.length() < FPE_MIN_LENGTH || plainText.length() > FPE_MAX_LENGTH) {
-            throw new FormatPreservingEncryptionException("The value's format-preservable content (" + plainText.length()
-                    + " characters) is outside the supported range of " + FPE_MIN_LENGTH + " to " + FPE_MAX_LENGTH + " characters.");
+        // Each letter or digit's base (10 or 26) and value, in order. Other characters stay where they are.
+        final int[] bases = new int[value.length()];
+        int count = 0;
+        BigInteger domain = BigInteger.ONE;
+        BigInteger number = BigInteger.ZERO;
+
+        for (int i = 0; i < value.length(); i++) {
+            final char c = value.charAt(i);
+            if (!Character.isDigit(c) && !Character.isAlphabetic(c)) {
+                continue;
+            }
+            final int base;
+            final int digit;
+            if (c >= '0' && c <= '9') {
+                base = 10;
+                digit = c - '0';
+            } else if (c >= 'a' && c <= 'z') {
+                base = 26;
+                digit = c - 'a';
+            } else if (c >= 'A' && c <= 'Z') {
+                base = 26;
+                digit = c - 'A';
+            } else {
+                throw new FormatPreservingEncryptionException("The value has a letter or digit outside ASCII, which "
+                        + "format-preserving encryption does not support.");
+            }
+            bases[count++] = base;
+            domain = domain.multiply(BigInteger.valueOf(base));
+            number = number.multiply(BigInteger.valueOf(base)).add(BigInteger.valueOf(digit));
+        }
+
+        // FF3 needs at least a million values, and its radix-10 input is at most 56 digits.
+        final int width = domain.subtract(BigInteger.ONE).toString().length();
+        if (domain.compareTo(FPE_MIN_DOMAIN) < 0 || width > FPE_MAX_DIGITS) {
+            throw new FormatPreservingEncryptionException("The value has too few or too many letters and digits for "
+                    + "format-preserving encryption, which needs at least a million possible values and at most 10^"
+                    + FPE_MAX_DIGITS + ".");
         }
 
         try {
 
-            final FF3Cipher c = new FF3Cipher(fpe.getKey(), fpe.getTweak());
+            final FF3Cipher cipher = new FF3Cipher(fpe.getKey(), fpe.getTweak());
 
-            return c.encrypt(plainText);
+            // Cycle walking: the domain is at least a tenth of 10^width, so this repeats fewer than ten times on
+            // average, and it is a permutation of the domain because FF3 is a permutation of 10^width.
+            do {
+                final String digits = StringUtils.leftPad(number.toString(), width, '0');
+                number = new BigInteger(encrypt ? cipher.encrypt(digits) : cipher.decrypt(digits));
+            } while (number.compareTo(domain) >= 0);
 
+        } catch (final FormatPreservingEncryptionException ex) {
+            throw ex;
         } catch (final Exception ex) {
             // Wrap any FF3 failure so callers can fall back for this token rather than failing the
-            // whole document. The plain text is intentionally not included in the message.
-            throw new FormatPreservingEncryptionException("The value could not be format-preserving encrypted.", ex);
+            // whole document. The value is intentionally not included in the message.
+            throw new FormatPreservingEncryptionException("The value could not be format-preserving "
+                    + (encrypt ? "encrypted." : "decrypted."), ex);
         }
 
-    }
-
-    private static String doFormatPreservingDecryption(final String cipherText, final FPE fpe) {
-
-        if (cipherText.length() < FPE_MIN_LENGTH || cipherText.length() > FPE_MAX_LENGTH) {
-            throw new FormatPreservingEncryptionException("The value's format-preservable content (" + cipherText.length()
-                    + " characters) is outside the supported range of " + FPE_MIN_LENGTH + " to " + FPE_MAX_LENGTH + " characters.");
+        // Write the number back with the same pattern of digits and letters, each letter in the case it had.
+        final char[] result = value.toCharArray();
+        for (int i = result.length - 1, k = count - 1; i >= 0; i--) {
+            final char c = result[i];
+            if (!Character.isDigit(c) && !Character.isAlphabetic(c)) {
+                continue;
+            }
+            final BigInteger[] qr = number.divideAndRemainder(BigInteger.valueOf(bases[k--]));
+            number = qr[0];
+            final int digit = qr[1].intValue();
+            if (c <= '9') {
+                result[i] = (char) ('0' + digit);
+            } else if (c <= 'Z') {
+                result[i] = (char) ('A' + digit);
+            } else {
+                result[i] = (char) ('a' + digit);
+            }
         }
 
-        try {
-
-            final FF3Cipher c = new FF3Cipher(fpe.getKey(), fpe.getTweak());
-
-            return c.decrypt(cipherText);
-
-        } catch (final Exception ex) {
-            throw new FormatPreservingEncryptionException("The value could not be format-preserving decrypted.", ex);
-        }
+        return new String(result);
 
     }
 

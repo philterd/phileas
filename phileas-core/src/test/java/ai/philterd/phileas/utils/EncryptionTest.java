@@ -17,11 +17,18 @@ package ai.philterd.phileas.utils;
 
 import ai.philterd.phileas.policy.Crypto;
 import ai.philterd.phileas.policy.FPE;
+import com.privacylogistics.FF3Cipher;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 public class EncryptionTest {
 
@@ -216,6 +223,149 @@ public class EncryptionTest {
 
         Assertions.assertThrows(FormatPreservingEncryptionException.class,
                 () -> Encryption.formatPreservingDecrypt(fpe, tooLong));
+
+    }
+
+    private static final FPE LETTERS_FPE = new FPE("EF4359D8D580AA4F7F036D6F04FC6A94", "D8E7920AFA330A73");
+
+    @Test
+    public void formatPreservingEncryptionGivesValuesThatDifferInTheirLettersDifferentReplacements() {
+
+        final List<String> values = List.of("AB1234567", "CD1234567", "XY1234567", "Zz1234567");
+        final Set<String> encrypted = values.stream()
+                .map(value -> Encryption.formatPreservingEncrypt(LETTERS_FPE, value)).collect(Collectors.toSet());
+        Assertions.assertEquals(values.size(), encrypted.size(), encrypted.toString());
+
+        Assertions.assertNotEquals(Encryption.formatPreservingEncrypt(LETTERS_FPE, "GB82WEST12345698765432"),
+                Encryption.formatPreservingEncrypt(LETTERS_FPE, "GB82EAST12345698765432"));
+        Assertions.assertNotEquals(Encryption.formatPreservingEncrypt(LETTERS_FPE, "Avery Example"),
+                Encryption.formatPreservingEncrypt(LETTERS_FPE, "Jordan Sample"));
+
+    }
+
+    @Test
+    public void formatPreservingEncryptionKeepsEachCharactersKindCaseAndPosition() {
+
+        for (final String value : List.of("AB1234567", "Zz1234567", "GB82WEST12345698765432", "Avery Example",
+                "O'Neil-Smith Jr.", "1HGCM82633A004352", "a1-B2-c3-D4")) {
+
+            final String encrypted = Encryption.formatPreservingEncrypt(LETTERS_FPE, value);
+            Assertions.assertEquals(value.length(), encrypted.length(), value);
+
+            for (int i = 0; i < value.length(); i++) {
+                final char p = value.charAt(i);
+                final char e = encrypted.charAt(i);
+                if (Character.isDigit(p)) {
+                    Assertions.assertTrue(e >= '0' && e <= '9', value + " -> " + encrypted);
+                } else if (Character.isUpperCase(p)) {
+                    Assertions.assertTrue(e >= 'A' && e <= 'Z', value + " -> " + encrypted);
+                } else if (Character.isLowerCase(p)) {
+                    Assertions.assertTrue(e >= 'a' && e <= 'z', value + " -> " + encrypted);
+                } else {
+                    Assertions.assertEquals(p, e, value + " -> " + encrypted);
+                }
+            }
+
+            Assertions.assertNotEquals(value, encrypted);
+
+        }
+
+    }
+
+    @Test
+    public void formatPreservingDecryptionRestoresLettersDigitsAndBoth() {
+
+        final Random random = new Random(577);
+        final String alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-. ";
+        final Set<String> encrypted = new HashSet<>();
+        final Set<String> values = new HashSet<>();
+
+        for (int i = 0; i < 3000; i++) {
+            final StringBuilder value = new StringBuilder();
+            final int length = 6 + random.nextInt(30);
+            for (int j = 0; j < length; j++) {
+                value.append(alphabet.charAt(random.nextInt(alphabet.length())));
+            }
+            if (!values.add(value.toString())) {
+                continue;
+            }
+            final String result;
+            try {
+                result = Encryption.formatPreservingEncrypt(LETTERS_FPE, value.toString());
+            } catch (final FormatPreservingEncryptionException e) {
+                continue;
+            }
+            Assertions.assertEquals(value.toString(), Encryption.formatPreservingDecrypt(LETTERS_FPE, result));
+            Assertions.assertTrue(encrypted.add(result), "two values encrypted to " + result);
+        }
+
+        Assertions.assertTrue(encrypted.size() > 2500, String.valueOf(encrypted.size()));
+
+        for (final String value : List.of("AB1234567", "Avery Example", "123-45-6789", "abcdefgh", "ABCDEFGH")) {
+            Assertions.assertEquals(value, Encryption.formatPreservingDecrypt(LETTERS_FPE,
+                    Encryption.formatPreservingEncrypt(LETTERS_FPE, value)));
+        }
+
+    }
+
+    @Test
+    public void formatPreservingEncryptionOfDigitsIsFf3OnTheDigits() throws Exception {
+
+        // Values of digits and separators get the replacements they got before letters were supported, so existing
+        // replacements can still be decrypted.
+        final Random random = new Random(60);
+        final FF3Cipher cipher = new FF3Cipher("EF4359D8D580AA4F7F036D6F04FC6A94", "D8E7920AFA330A73");
+
+        for (int i = 0; i < 500; i++) {
+            final StringBuilder value = new StringBuilder();
+            final StringBuilder digits = new StringBuilder();
+            final int length = 6 + random.nextInt(51);
+            for (int j = 0; j < length; j++) {
+                final char digit = (char) ('0' + random.nextInt(10));
+                value.append(digit);
+                digits.append(digit);
+                if (random.nextInt(4) == 0) {
+                    value.append("-. /()".charAt(random.nextInt(6)));
+                }
+            }
+            final String expectedDigits = cipher.encrypt(digits.toString());
+            final StringBuilder expected = new StringBuilder();
+            for (int j = 0, k = 0; j < value.length(); j++) {
+                expected.append(Character.isDigit(value.charAt(j)) ? expectedDigits.charAt(k++) : value.charAt(j));
+            }
+            Assertions.assertEquals(expected.toString(), Encryption.formatPreservingEncrypt(LETTERS_FPE, value.toString()));
+        }
+
+    }
+
+    @Test
+    public void formatPreservingEncryptionNeedsAMillionToTenToThe56Values() {
+
+        // 26 * 26 * 1,000 is fewer than a million values; 26 * 26 * 10,000 is enough.
+        Assertions.assertThrows(FormatPreservingEncryptionException.class,
+                () -> Encryption.formatPreservingEncrypt(LETTERS_FPE, "AB123"));
+        Assertions.assertEquals(6, Encryption.formatPreservingEncrypt(LETTERS_FPE, "AB1234").length());
+
+        // Five letters are 11,881,376 values, four are 456,976.
+        Assertions.assertEquals(5, Encryption.formatPreservingEncrypt(LETTERS_FPE, "Avery").length());
+        Assertions.assertThrows(FormatPreservingEncryptionException.class,
+                () -> Encryption.formatPreservingEncrypt(LETTERS_FPE, "Jo-An"));
+
+        // 26^39 is below 10^56, 26^40 above it.
+        Assertions.assertEquals(39, Encryption.formatPreservingEncrypt(LETTERS_FPE, "a".repeat(39)).length());
+        Assertions.assertThrows(FormatPreservingEncryptionException.class,
+                () -> Encryption.formatPreservingEncrypt(LETTERS_FPE, "a".repeat(40)));
+        Assertions.assertThrows(FormatPreservingEncryptionException.class,
+                () -> Encryption.formatPreservingDecrypt(LETTERS_FPE, "a".repeat(40)));
+
+    }
+
+    @Test
+    public void formatPreservingEncryptionRefusesLettersOutsideAscii() {
+
+        final FormatPreservingEncryptionException e = Assertions.assertThrows(FormatPreservingEncryptionException.class,
+                () -> Encryption.formatPreservingEncrypt(LETTERS_FPE, "Zoë Example"));
+        Assertions.assertFalse(e.getMessage().contains("Zo"), e.getMessage());
 
     }
 

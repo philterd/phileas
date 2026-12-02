@@ -16,8 +16,8 @@
 package ai.philterd.phileas.utils;
 
 /**
- * Thrown when a value cannot be format-preserving encrypted — for example when its
- * format-preservable content is outside the length range supported by FF3. Callers are expected to
+ * Thrown when a value cannot be format-preserving encrypted, for example when its letters and digits
+ * allow too few or too many values for FF3, or it has a letter or digit outside ASCII. Callers are expected to
  * fall back to another redaction method for the affected token rather than failing the whole
  * document.
  */

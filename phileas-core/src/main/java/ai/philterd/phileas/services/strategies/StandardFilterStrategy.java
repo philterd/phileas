@@ -126,7 +126,7 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
                 replacement = Encryption.formatPreservingEncrypt(fpe, token);
             } catch (final FormatPreservingEncryptionException e) {
                 // This token cannot be format-preserving encrypted (for example, its content is
-                // outside FF3's supported length range). Fall back to redaction so the token is
+                // outside the range FF3 can encrypt). Fall back to redaction so the token is
                 // still redacted - one such token must not abort redaction of the whole document,
                 // and the original value must never be emitted. The token is not logged.
                 LOGGER.warn("Could not format-preserving encrypt a {} value; falling back to redaction. Reason: {}",
