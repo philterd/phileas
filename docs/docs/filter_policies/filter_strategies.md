@@ -176,9 +176,10 @@ An example policy using the `HASH_SHA256_REPLACE` filter strategy:
 
 ### The FPE\_ENCRYPT\_REPLACE Filter Strategy {id="fpe"}
 
-The `FPE_ENCRYPT_REPLACE` filter strategy uses format-preserving encryption (FPE) to encrypt the sensitive information. Phileas uses the FF3-1 algorithm for format-preserving encryption. The FPE\_ENCRYPT\_REPLACE filter strategy requires a `key` and a `tweak` value. These values control the format-preserving encryption. For more information on these values and format-preserving encryption, refer to the resources below:
+The `FPE_ENCRYPT_REPLACE` filter strategy uses format-preserving encryption (FPE) to encrypt the sensitive information. Phileas uses FF3 for format-preserving encryption, as FF3-1 when the `tweak` is 56 bits (14 hexadecimal characters) and as the original FF3 when it is 64 bits (16 hexadecimal characters). Use a 56-bit tweak: FF3-1 revised FF3's tweak after a published attack on it. NIST's 2025 draft revision of SP 800-38G specifies only FF1, citing a later weakness that affects both FF3 and FF3-1. Changing the tweak changes every replacement, and a value decrypts only with the key and tweak that encrypted it. The FPE\_ENCRYPT\_REPLACE filter strategy requires a `key` and a `tweak` value. These values control the format-preserving encryption. For more information on these values and format-preserving encryption, refer to the resources below:
 
 * [https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-38Gr1-draft.pdf](https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-38Gr1-draft.pdf)
+* [https://csrc.nist.gov/pubs/sp/800/38/g/r1/2pd](https://csrc.nist.gov/pubs/sp/800/38/g/r1/2pd)
 * [https://nvlpubs.nist.gov/nistpubs/specialpublications/nist.sp.800-38g.pdf](https://nvlpubs.nist.gov/nistpubs/specialpublications/nist.sp.800-38g.pdf)
 
 > **Keep these secrets out of the policy file.** As with the [crypto key](#crypto), prefix either value with `env:` to read it from an environment variable at runtime, for example `"key": "env:FPE_KEY"` and `"tweak": "env:FPE_TWEAK"`. This is the recommended way to supply the `key` and `tweak`. As with the crypto key, an application can limit which variables a policy may name.
