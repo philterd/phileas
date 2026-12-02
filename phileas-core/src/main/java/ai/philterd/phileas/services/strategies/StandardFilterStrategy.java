@@ -146,6 +146,10 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
 
             replacement = DigestUtils.sha256Hex(token + salt);
 
+        } else if(Strings.CI.equals(effectiveStrategy, HMAC_SHA256_REPLACE)) {
+
+            replacement = getHmacReplacement(token, filterType);
+
         } else if(Strings.CI.equals(effectiveStrategy, ABBREVIATE)) {
 
             // Reduce the detected value to the uppercase initials of its words, e.g. "John Smith" (or

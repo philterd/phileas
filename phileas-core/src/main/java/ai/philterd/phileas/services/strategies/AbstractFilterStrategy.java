@@ -21,6 +21,7 @@ import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Replacement;
 import ai.philterd.phileas.policy.Crypto;
 import ai.philterd.phileas.policy.FPE;
+import ai.philterd.phileas.policy.Hmac;
 import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.services.anonymization.AnonymizationMethod;
 import ai.philterd.phileas.services.anonymization.AnonymizationService;
@@ -28,11 +29,16 @@ import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DocumentContextService;
 import ai.philterd.phileas.services.generators.ReplacementGenerator;
 import ai.philterd.phileas.services.generators.ReplacementValidator;
+import ai.philterd.phileas.services.strategies.rules.KeyedDateShift;
 import com.google.gson.annotations.Expose;
 import com.google.gson.annotations.SerializedName;
+import org.apache.commons.codec.binary.Hex;
+import org.apache.commons.codec.digest.HmacAlgorithms;
+import org.apache.commons.codec.digest.HmacUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,6 +62,7 @@ public abstract class AbstractFilterStrategy {
     public static final String CRYPTO_REPLACE = "CRYPTO_REPLACE";
     public static final String FPE_ENCRYPT_REPLACE = "FPE_ENCRYPT_REPLACE";
     public static final String HASH_SHA256_REPLACE = "HASH_SHA256_REPLACE";
+    public static final String HMAC_SHA256_REPLACE = "HMAC_SHA256_REPLACE";
     public static final String LAST_4 = "LAST_4";
     public static final String MASK = "MASK";
     public static final String SAME = "SAME";
@@ -104,8 +111,8 @@ public abstract class AbstractFilterStrategy {
     // filter falls back to REDACT, which fails closed, but Filter warns about it so that a typo in,
     // say, CRYPTO_REPLACE does not quietly produce irreversible redaction. See issue #344.
     protected static final Set<String> STANDARD_STRATEGIES = Set.of(REDACT, RANDOM_REPLACE, STATIC_REPLACE,
-            CRYPTO_REPLACE, FPE_ENCRYPT_REPLACE, HASH_SHA256_REPLACE, LAST_4, MASK, TRUNCATE, ABBREVIATE,
-            MAP_REPLACE);
+            CRYPTO_REPLACE, FPE_ENCRYPT_REPLACE, HASH_SHA256_REPLACE, HMAC_SHA256_REPLACE, LAST_4, MASK, TRUNCATE,
+            ABBREVIATE, MAP_REPLACE);
 
     @SerializedName("id")
     @Expose
@@ -201,7 +208,20 @@ public abstract class AbstractFilterStrategy {
     @Expose
     protected String fallbackStrategy = REDACT;
 
+    /** How many hex characters {@code HMAC_SHA256_REPLACE} keeps when the strategy does not set {@code hmacLength}. */
+    public static final int DEFAULT_HMAC_LENGTH = 64;
+    public static final int MIN_HMAC_LENGTH = 16;
+
+    @SerializedName("hmacLength")
+    @Expose
+    protected Integer hmacLength;
+
     protected transient AnonymizationService anonymizationService;
+
+    // HMAC_SHA256_REPLACE state, set when the filter is built: the policy's key, and whether a custom identifier's
+    // values are lowercased before they are hashed.
+    protected transient Hmac hmac;
+    protected transient boolean hmacCaseInsensitive;
 
     // MAP_REPLACE resolved state, populated when the filter is built (see Filter): the normalized
     // lookup table (inline mappings merged over any loaded from mappingFiles), the resolved generator
@@ -607,6 +627,53 @@ public abstract class AbstractFilterStrategy {
 
     public boolean isSalt() {
         return salt;
+    }
+
+    public int getHmacLength() {
+        return hmacLength == null ? DEFAULT_HMAC_LENGTH : hmacLength;
+    }
+
+    public void setHmacLength(final Integer hmacLength) {
+        this.hmacLength = hmacLength;
+    }
+
+    public Hmac getHmac() {
+        return hmac;
+    }
+
+    public void setHmac(final Hmac hmac) {
+        this.hmac = hmac;
+    }
+
+    public boolean isHmacCaseInsensitive() {
+        return hmacCaseInsensitive;
+    }
+
+    public void setHmacCaseInsensitive(final boolean hmacCaseInsensitive) {
+        this.hmacCaseInsensitive = hmacCaseInsensitive;
+    }
+
+    /**
+     * The {@code HMAC_SHA256_REPLACE} replacement: the lowercase hex HMAC-SHA256 of the token, normalized as a keyed
+     * date shift normalizes an identifier, under the policy's key, cut to {@code hmacLength} characters.
+     * @param token The value as found in the text.
+     * @param filterType The type of the filter that found it.
+     * @return The replacement.
+     */
+    protected String getHmacReplacement(final String token, final FilterType filterType) {
+
+        final String key = hmac == null ? null : hmac.getKey();
+        if (StringUtils.isEmpty(key)) {
+            // Checked when the filter is built, so this is reached only by a filter built without its configuration.
+            throw new IllegalStateException("HMAC_SHA256_REPLACE needs the policy's hmac key.");
+        }
+
+        final String normalized = KeyedDateShift.normalize(token, filterType, hmacCaseInsensitive);
+        final String hex = Hex.encodeHexString(new HmacUtils(HmacAlgorithms.HMAC_SHA_256,
+                key.getBytes(StandardCharsets.UTF_8)).hmac(normalized.getBytes(StandardCharsets.UTF_8)));
+
+        return hex.substring(0, getHmacLength());
+
     }
 
     public void setSalt(boolean salt) {

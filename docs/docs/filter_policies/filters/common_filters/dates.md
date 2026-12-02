@@ -50,6 +50,7 @@ See [Filter Strategies](#filter-strategies) for details.
 | `STATIC_REPLACE`      | Replace the sensitive text with a given value.                |
 | `CRYPTO_REPLACE`      | Replace the sensitive text with its encrypted value.          |
 | `HASH_SHA256_REPLACE` | Replace the sensitive text with its SHA256 hash value.        |
+| `HMAC_SHA256_REPLACE` | Replace the sensitive text with its keyed HMAC-SHA256 hash. See [HMAC_SHA256_REPLACE](../../filter_strategies.md#hmac). |
 | `TRUNCATE_TO_YEAR`    | Replace the date with just its year.                          |
 | `SHIFT`               | Shift the date by a number of days, months, and/or years, or by a random amount. |
 | `RELATIVE`            | Replace the date with words relative to the date.            |
@@ -137,6 +138,8 @@ def offset_days(normalized: str, key: str, min_days: int, max_days: int) -> int:
 With the key `test-key`, `minDays` 1, and `maxDays` 365, SSN `123-45-6789` (normalized `123456789`) gives an offset of 332 days, so `03/15/2020` becomes `02/10/2021`.
 
 Keep the key secret: anyone with it and a subject's identifier can compute that subject's offset and restore their dates.
+
+Use a different key for the policy's `hmac` section: an [`HMAC_SHA256_REPLACE`](../../filter_strategies.md#hmac) token under the same key would reveal the identifier's offset.
 
 ### Conditions
 

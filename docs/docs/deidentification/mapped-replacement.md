@@ -34,7 +34,7 @@ By default keys are matched case-insensitively. Set `caseSensitive` to `true` to
 
 ## Fallback strategy
 
-`fallbackStrategy` is a terminal strategy (`REDACT`, `RANDOM_REPLACE`, `STATIC_REPLACE`, `CRYPTO_REPLACE`, `FPE_ENCRYPT_REPLACE`, `HASH_SHA256_REPLACE`, `LAST_4`, `MASK`, `TRUNCATE`, or `ABBREVIATE`) applied to values that are absent from the lookup table. It defaults to `REDACT`. The fallback reuses the same strategy's other properties (for example `staticReplacement` for `STATIC_REPLACE`, or `maskCharacter` for `MASK`).
+`fallbackStrategy` is a terminal strategy (`REDACT`, `RANDOM_REPLACE`, `STATIC_REPLACE`, `CRYPTO_REPLACE`, `FPE_ENCRYPT_REPLACE`, `HASH_SHA256_REPLACE`, `HMAC_SHA256_REPLACE`, `LAST_4`, `MASK`, `TRUNCATE`, or `ABBREVIATE`) applied to values that are absent from the lookup table. It defaults to `REDACT`. The fallback reuses the same strategy's other properties (for example `staticReplacement` for `STATIC_REPLACE`, or `maskCharacter` for `MASK`).
 
 ## Generators
 

@@ -25,6 +25,7 @@ import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.SensitivityLevel;
 import ai.philterd.phileas.policy.Generator;
 import ai.philterd.phileas.policy.Policy;
+import ai.philterd.phileas.policy.Tabular;
 import ai.philterd.phileas.policy.filters.AbstractFilter;
 import ai.philterd.phileas.policy.filters.CustomDictionary;
 import ai.philterd.phileas.policy.filters.Identifier;
@@ -40,6 +41,7 @@ import ai.philterd.phileas.services.generators.ReplacementGenerator;
 import ai.philterd.phileas.services.generators.ReplacementValidator;
 import ai.philterd.phileas.services.split.SplitFactory;
 import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
+import ai.philterd.phileas.services.strategies.ColumnFilterStrategy;
 import ai.philterd.phileas.services.filters.regex.AgeFilter;
 import ai.philterd.phileas.services.filters.regex.BankRoutingNumberFilter;
 import ai.philterd.phileas.services.filters.regex.BitcoinAddressFilter;
@@ -87,6 +89,7 @@ import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletionException;
 
@@ -228,6 +231,19 @@ public class FilterPolicyLoader {
 
         if (policy.getTabular() != null) {
             policy.getTabular().validate(policy.getIdentifiers());
+            // Column filters are built when a document needs them, so check their HMAC keys now.
+            for (final Tabular.Sheet sheet : policy.getTabular().getSheets()) {
+                final List<ColumnFilterStrategy> columnStrategies = new LinkedList<>();
+                if (sheet.getUnlistedStrategies() != null) {
+                    columnStrategies.addAll(sheet.getUnlistedStrategies());
+                }
+                for (final Tabular.Column column : sheet.getColumns()) {
+                    if (column.getStrategies() != null) {
+                        columnStrategies.addAll(column.getStrategies());
+                    }
+                }
+                columnStrategies.forEach(strategy -> FilterConfiguration.validateHmac(strategy, policy.getHmac()));
+            }
         }
 
         KeyedDateShift.validate(policy);
@@ -890,6 +906,7 @@ public class FilterPolicyLoader {
                 .withStrategies(strategies)
                 .withCrypto(policy.getCrypto())
                 .withFPE(policy.getFpe())
+                .withHmac(policy.getHmac())
                 .withGenerators(buildReplacementGenerators(policy))
                 .withWindowSize(phileasConfiguration.spanWindowSize())
                 .build();
@@ -912,12 +929,22 @@ public class FilterPolicyLoader {
                 .withIgnoredPatterns(filter.getIgnoredPatterns())
                 .withCrypto(policy.getCrypto())
                 .withFPE(policy.getFpe())
+                .withHmac(policy.getHmac())
+                .withHmacCaseInsensitive(filter instanceof Identifier identifier && hmacCaseInsensitive(policy, identifier))
                 .withGenerators(replacementGenerators)
                 .withWindowSize(filter.getWindowSizeOrDefault(phileasConfiguration.spanWindowSize()))
                 .withPriority(filter.getPriority())
                 .withId(filter.getId())
                 .build();
 
+    }
+
+    // A custom identifier's values are lowercased before they are hashed when every custom identifier with its
+    // classification is case-insensitive, as for a keyed date shift.
+    private static boolean hmacCaseInsensitive(final Policy policy, final Identifier identifier) {
+        return policy.getIdentifiers().getIdentifiers().stream()
+                .filter(other -> Objects.equals(identifier.getClassification(), other.getClassification()))
+                .noneMatch(Identifier::isCaseSensitive);
     }
 
     private Filter createDictionaryFilter(final FilterType filterType, final FilterConfiguration filterConfiguration,

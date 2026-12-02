@@ -17,6 +17,7 @@ package ai.philterd.phileas.filters;
 
 import ai.philterd.phileas.policy.Crypto;
 import ai.philterd.phileas.policy.FPE;
+import ai.philterd.phileas.policy.Hmac;
 import ai.philterd.phileas.policy.IgnoredPattern;
 import ai.philterd.phileas.services.PolicyFiles;
 import ai.philterd.phileas.services.generators.ReplacementGenerator;
@@ -35,6 +36,8 @@ import java.util.Set;
 
 import static ai.philterd.phileas.services.strategies.AbstractFilterStrategy.CRYPTO_REPLACE;
 import static ai.philterd.phileas.services.strategies.AbstractFilterStrategy.FPE_ENCRYPT_REPLACE;
+import static ai.philterd.phileas.services.strategies.AbstractFilterStrategy.HMAC_SHA256_REPLACE;
+import static ai.philterd.phileas.services.strategies.AbstractFilterStrategy.MAP_REPLACE;
 
 public class FilterConfiguration {
 
@@ -45,6 +48,8 @@ public class FilterConfiguration {
     private final List<IgnoredPattern> ignoredPatterns;
     private final Crypto crypto;
     private final FPE fpe;
+    private final Hmac hmac;
+    private final boolean hmacCaseInsensitive;
     private final int windowSize;
     private final int priority;
     private final long regexTimeoutMs;
@@ -60,6 +65,8 @@ public class FilterConfiguration {
             final List<IgnoredPattern> ignoredPatterns,
             final Crypto crypto,
             final FPE fpe,
+            final Hmac hmac,
+            final boolean hmacCaseInsensitive,
             final int windowSize,
             final int priority,
             final long regexTimeoutMs,
@@ -75,12 +82,44 @@ public class FilterConfiguration {
         this.ignoredPatterns = ignoredPatterns;
         this.crypto = crypto;
         this.fpe = fpe;
+        this.hmac = hmac;
+        this.hmacCaseInsensitive = hmacCaseInsensitive;
         this.windowSize = windowSize;
         this.priority = priority;
         this.regexTimeoutMs = regexTimeoutMs;
         this.policyFiles = policyFiles;
         this.generators = generators != null ? generators : Collections.emptyMap();
         this.id = id;
+
+    }
+
+    // HMAC_SHA256_REPLACE, as the strategy or as MAP_REPLACE's fallback, needs a key; the key's value is never
+    // included in a message.
+    public static void validateHmac(final AbstractFilterStrategy strategy, final Hmac hmac) {
+
+        final boolean usesHmac = Strings.CI.equals(HMAC_SHA256_REPLACE, strategy.getStrategy())
+                || (Strings.CI.equals(MAP_REPLACE, strategy.getStrategy())
+                    && Strings.CI.equals(HMAC_SHA256_REPLACE, strategy.getFallbackStrategy()));
+
+        if (usesHmac) {
+            if (hmac == null || StringUtils.isEmpty(hmac.getKeyAsWritten())) {
+                throw new IllegalArgumentException("Invalid configuration for filter: HMAC_SHA256_REPLACE needs "
+                        + "the policy's hmac key.");
+            }
+            if (StringUtils.isEmpty(hmac.getKey())) {
+                throw new IllegalArgumentException("Invalid configuration for filter: The hmac key names the "
+                        + "environment variable " + hmac.getKeyAsWritten().substring(4)
+                        + ", which is not set or is empty.");
+            }
+        }
+
+        final int hmacLength = strategy.getHmacLength();
+        if (hmacLength < AbstractFilterStrategy.MIN_HMAC_LENGTH
+                || hmacLength > AbstractFilterStrategy.DEFAULT_HMAC_LENGTH) {
+            throw new IllegalArgumentException("Invalid configuration for filter: hmacLength is " + hmacLength
+                    + "; it must be from " + AbstractFilterStrategy.MIN_HMAC_LENGTH + " to "
+                    + AbstractFilterStrategy.DEFAULT_HMAC_LENGTH + ".");
+        }
 
     }
 
@@ -95,6 +134,8 @@ public class FilterConfiguration {
         private List<IgnoredPattern> ignoredPatterns;
         private Crypto crypto;
         private FPE fpe;
+        private Hmac hmac;
+        private boolean hmacCaseInsensitive;
         private int windowSize;
         private int priority;
         // Defaults so existing builders are protected without changes; a value <= 0 disables the guard.
@@ -116,6 +157,8 @@ public class FilterConfiguration {
                     ignoredPatterns,
                     crypto,
                     fpe,
+                    hmac,
+                    hmacCaseInsensitive,
                     windowSize,
                     priority,
                     regexTimeoutMs,
@@ -135,6 +178,8 @@ public class FilterConfiguration {
             if(CollectionUtils.isNotEmpty(strategies)) {
 
                 for (final AbstractFilterStrategy strategy : strategies) {
+
+                    validateHmac(strategy);
 
                     if (Strings.CI.equals(FPE_ENCRYPT_REPLACE, strategy.getStrategy())) {
 
@@ -191,6 +236,10 @@ public class FilterConfiguration {
 
         }
 
+        private void validateHmac(final AbstractFilterStrategy strategy) {
+            FilterConfiguration.validateHmac(strategy, this.hmac);
+        }
+
         public FilterConfigurationBuilder withStrategies(List<? extends AbstractFilterStrategy> strategies) {
             this.strategies = strategies;
             return this;
@@ -223,6 +272,17 @@ public class FilterConfiguration {
 
         public FilterConfigurationBuilder withFPE(FPE fpe) {
             this.fpe = fpe;
+            return this;
+        }
+
+        public FilterConfigurationBuilder withHmac(Hmac hmac) {
+            this.hmac = hmac;
+            return this;
+        }
+
+        /** Whether a custom identifier's values are lowercased before {@code HMAC_SHA256_REPLACE} hashes them. */
+        public FilterConfigurationBuilder withHmacCaseInsensitive(boolean hmacCaseInsensitive) {
+            this.hmacCaseInsensitive = hmacCaseInsensitive;
             return this;
         }
 
@@ -285,6 +345,14 @@ public class FilterConfiguration {
 
     public FPE getFPE() {
         return fpe;
+    }
+
+    public Hmac getHmac() {
+        return hmac;
+    }
+
+    public boolean isHmacCaseInsensitive() {
+        return hmacCaseInsensitive;
     }
 
     public int getWindowSize() {

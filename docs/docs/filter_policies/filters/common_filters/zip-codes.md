@@ -44,6 +44,7 @@ See [Filter Strategies](#filter-strategies) for details.
 | `STATIC_REPLACE`      | Replace the sensitive text with a given value.                                                                                                                                         |
 | `CRYPTO_REPLACE`      | Replace the sensitive text with its encrypted value.                                                                                                                                   |
 | `HASH_SHA256_REPLACE` | Replace the sensitive text with its SHA256 hash value.                                                                                                                                 |
+| `HMAC_SHA256_REPLACE` | Replace the sensitive text with its keyed HMAC-SHA256 hash. See [HMAC_SHA256_REPLACE](../../filter_strategies.md#hmac).                                                                |
 | `TRUNCATE`            | Replace the sensitive text by removing everything except `x` characters. (Set the number of characters to leave, from 1 to 4, using the `truncateLeaveCharacters` parameter of the filter strategy.) |
 | `ZERO_LEADING`        | Replace the sensitive text by zeroing the first 3 digits.                                                                                                                              |
 | `SAFE_HARBOR`         | Apply the HIPAA Safe Harbor zip code rule: keep the first 3 digits when the population for those 3 digits is greater than 20,000, and replace the zip code with `000` otherwise.       |

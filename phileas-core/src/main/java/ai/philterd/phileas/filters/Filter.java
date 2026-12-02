@@ -295,6 +295,9 @@ public abstract class Filter {
 
             strategy.setAnonymizationService(strategyAnonymizationService);
 
+            strategy.setHmac(filterConfiguration.getHmac());
+            strategy.setHmacCaseInsensitive(filterConfiguration.isHmacCaseInsensitive());
+
             // MAP_REPLACE wiring: build the strategy's lookup table (merging any TSV mapping files with
             // the inline mappings) and resolve its generator reference against the policy's generators.
             if(Strings.CI.equals(AbstractFilterStrategy.MAP_REPLACE, strategy.getStrategy())) {

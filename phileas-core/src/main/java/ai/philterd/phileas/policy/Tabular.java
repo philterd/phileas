@@ -423,7 +423,8 @@ public class Tabular {
         private static final Set<String> COLUMN_STRATEGIES = Set.of(AbstractFilterStrategy.REDACT,
                 AbstractFilterStrategy.RANDOM_REPLACE, AbstractFilterStrategy.STATIC_REPLACE,
                 AbstractFilterStrategy.CRYPTO_REPLACE, AbstractFilterStrategy.FPE_ENCRYPT_REPLACE,
-                AbstractFilterStrategy.HASH_SHA256_REPLACE, AbstractFilterStrategy.LAST_4, AbstractFilterStrategy.MASK,
+                AbstractFilterStrategy.HASH_SHA256_REPLACE, AbstractFilterStrategy.HMAC_SHA256_REPLACE,
+                AbstractFilterStrategy.LAST_4, AbstractFilterStrategy.MASK,
                 AbstractFilterStrategy.TRUNCATE, AbstractFilterStrategy.ABBREVIATE, AbstractFilterStrategy.MAP_REPLACE);
 
         @Override

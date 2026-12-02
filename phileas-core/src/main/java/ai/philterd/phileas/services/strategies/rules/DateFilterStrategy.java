@@ -110,8 +110,8 @@ public class DateFilterStrategy extends AbstractFilterStrategy {
      */
     @Override
     public Set<String> getAcceptedStrategies() {
-        return Set.of(REDACT, RANDOM_REPLACE, STATIC_REPLACE, CRYPTO_REPLACE, HASH_SHA256_REPLACE, MASK,
-                TRUNCATE, TRUNCATE_TO_YEAR, SHIFT, RELATIVE);
+        return Set.of(REDACT, RANDOM_REPLACE, STATIC_REPLACE, CRYPTO_REPLACE, HASH_SHA256_REPLACE,
+                HMAC_SHA256_REPLACE, MASK, TRUNCATE, TRUNCATE_TO_YEAR, SHIFT, RELATIVE);
     }
 
     @Override
@@ -237,6 +237,10 @@ public class DateFilterStrategy extends AbstractFilterStrategy {
             }
 
             replacement = DigestUtils.sha256Hex(token + salt);
+
+        } else if(Strings.CI.equals(strategy, HMAC_SHA256_REPLACE)) {
+
+            replacement = getHmacReplacement(token, filterType);
 
         } else if(Strings.CI.equals(strategy, TRUNCATE_TO_YEAR)) {
 

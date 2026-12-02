@@ -85,6 +85,10 @@ public class Policy {
     @Expose
     private FPE fpe;
 
+    @SerializedName("hmac")
+    @Expose
+    private Hmac hmac;
+
     @SerializedName("identifiers")
     @Expose
     private Identifiers identifiers = new Identifiers();
@@ -277,6 +281,14 @@ public class Policy {
 
     public void setFpe(FPE fpe) {
         this.fpe = fpe;
+    }
+
+    public Hmac getHmac() {
+        return hmac;
+    }
+
+    public void setHmac(Hmac hmac) {
+        this.hmac = hmac;
     }
 
     /**

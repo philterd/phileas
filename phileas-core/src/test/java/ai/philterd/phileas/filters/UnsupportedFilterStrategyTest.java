@@ -19,6 +19,7 @@ import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Filtered;
 import ai.philterd.phileas.policy.Crypto;
 import ai.philterd.phileas.policy.FPE;
+import ai.philterd.phileas.policy.Hmac;
 import ai.philterd.phileas.services.filters.regex.SsnFilter;
 import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.DateFilterStrategy;
@@ -45,8 +46,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public class UnsupportedFilterStrategyTest extends AbstractFilterTest {
 
-    // CRYPTO_REPLACE and FPE_ENCRYPT_REPLACE are rejected at construction without a key, so the
-    // filters built here are given both; this is the key used by FilterConfigurationTest.
+    // CRYPTO_REPLACE, FPE_ENCRYPT_REPLACE, and HMAC_SHA256_REPLACE are rejected at construction without a key, so the
+    // filters built here are given each; this is the key used by FilterConfigurationTest.
     private static final String VALID_AES_256_KEY = "9EE7A356FDFE43F069500B0086758346E66D8583E0CE1CFCA04E50F67ECCE5D1";
 
     /** Captures what Filter logs while a filter is built. */
@@ -88,6 +89,7 @@ public class UnsupportedFilterStrategyTest extends AbstractFilterTest {
                     .withWindowSize(windowSize)
                     .withFPE(new FPE("2DE79D232DF5585D68CE47882AE256D6", "CBD09280979564"))
                     .withCrypto(new Crypto(VALID_AES_256_KEY, null))
+                    .withHmac(new Hmac("test-key"))
                     .build());
 
             return appender.messages;

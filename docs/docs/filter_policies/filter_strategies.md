@@ -35,6 +35,7 @@ The filter strategies are described below. Each filter type can specify zero or 
 * [`MASK`](filter_strategies.md#mask)
 * [`CRYPTO_REPLACE`](filter_strategies.md#crypto)(AES-GCM authenticated encryption)
 * [`HASH_SHA256_REPLACE`](filter_strategies.md#hash)(SHA512 encryption)
+* [`HMAC_SHA256_REPLACE`](filter_strategies.md#hmac)(Keyed hash)
 * [`FPE_ENCRYPT_REPLACE`](filter_strategies.md#fpe)(Format-preserving encryption)
 * [`RANDOM_REPLACE`](filter_strategies.md#random)
 * [`STATIC_REPLACE`](filter_strategies.md#static)
@@ -51,10 +52,10 @@ adds strategies of its own and leaves out some of the common ones.
 
 | Filter | Accepted strategies |
 | ------ | ------------------- |
-| Every filter except those below | `REDACT`, `RANDOM_REPLACE`, `STATIC_REPLACE`, `MAP_REPLACE`, `CRYPTO_REPLACE`, `FPE_ENCRYPT_REPLACE`, `HASH_SHA256_REPLACE`, `LAST_4`, `MASK`, `TRUNCATE`, `ABBREVIATE` |
-| `date` | `REDACT`, `RANDOM_REPLACE`, `STATIC_REPLACE`, `CRYPTO_REPLACE`, `HASH_SHA256_REPLACE`, `MASK`, `TRUNCATE`, `TRUNCATE_TO_YEAR`, `SHIFT`, `RELATIVE` |
-| `zipCode` | `REDACT`, `RANDOM_REPLACE`, `STATIC_REPLACE`, `CRYPTO_REPLACE`, `HASH_SHA256_REPLACE`, `MASK`, `TRUNCATE`, `ZERO_LEADING`, `SAFE_HARBOR` |
-| `pheyes` | `REDACT`, `RANDOM_REPLACE`, `STATIC_REPLACE`, `CRYPTO_REPLACE`, `FPE_ENCRYPT_REPLACE`, `HASH_SHA256_REPLACE`, `MASK`, `TRUNCATE`, `ABBREVIATE` |
+| Every filter except those below | `REDACT`, `RANDOM_REPLACE`, `STATIC_REPLACE`, `MAP_REPLACE`, `CRYPTO_REPLACE`, `FPE_ENCRYPT_REPLACE`, `HASH_SHA256_REPLACE`, `HMAC_SHA256_REPLACE`, `LAST_4`, `MASK`, `TRUNCATE`, `ABBREVIATE` |
+| `date` | `REDACT`, `RANDOM_REPLACE`, `STATIC_REPLACE`, `CRYPTO_REPLACE`, `HASH_SHA256_REPLACE`, `HMAC_SHA256_REPLACE`, `MASK`, `TRUNCATE`, `TRUNCATE_TO_YEAR`, `SHIFT`, `RELATIVE` |
+| `zipCode` | `REDACT`, `RANDOM_REPLACE`, `STATIC_REPLACE`, `CRYPTO_REPLACE`, `HASH_SHA256_REPLACE`, `HMAC_SHA256_REPLACE`, `MASK`, `TRUNCATE`, `ZERO_LEADING`, `SAFE_HARBOR` |
+| `pheyes` | `REDACT`, `RANDOM_REPLACE`, `STATIC_REPLACE`, `CRYPTO_REPLACE`, `FPE_ENCRYPT_REPLACE`, `HASH_SHA256_REPLACE`, `HMAC_SHA256_REPLACE`, `MASK`, `TRUNCATE`, `ABBREVIATE` |
 
 Strategy names are not case-sensitive.
 
@@ -158,6 +159,8 @@ An example policy using the `CRYPTO_REPLACE` filter strategy:
 
 The `HASH_SHA256_REPLACE` filter strategy replaces sensitive information with the SHA256 hash value of the sensitive information. To append a random salt value to each value prior to hashing, set the `salt` property to `true`. The salt value used is returned in the redaction explanation that Phileas produces.
 
+Without `salt`, the same value always gets the same hash, but anyone can hash every possible SSN, phone number, or date and look a hash up. With `salt`, the same value gets a different hash each time. For a token that is the same everywhere and cannot be looked up without a key, use [`HMAC_SHA256_REPLACE`](#hmac).
+
 An example policy using the `HASH_SHA256_REPLACE` filter strategy:
 
 ```
@@ -173,6 +176,67 @@ An example policy using the `HASH_SHA256_REPLACE` filter strategy:
    }
 }
 ```
+
+### The `HMAC_SHA256_REPLACE` Filter Strategy {id="hmac"}
+
+The `HMAC_SHA256_REPLACE` filter strategy replaces sensitive information with the HMAC-SHA256 of it under a secret key set in the policy's `hmac` section. The same value and key give the same token in every document, filter call, and process, without storing a mapping, so records stay joinable across documents and data releases. Without the key, a token cannot be looked up by hashing candidate values. A token cannot be decrypted.
+
+| Setting | Default | Description |
+| ------- | ------- | ----------- |
+| `hmacLength` | `64` | The number of hex characters of the HMAC kept, from 16 to 64. Shorter tokens are more likely to collide: two different values can get the same token. |
+
+`HMAC_SHA256_REPLACE` can also be the `fallbackStrategy` of [`MAP_REPLACE`](#map).
+
+```
+{
+   "hmac": {
+      "key": "env:HMAC_KEY"
+   },
+   "identifiers": {
+      "ssn": {
+         "ssnFilterStrategies": [
+            {
+               "strategy": "HMAC_SHA256_REPLACE"
+            }
+         ]
+      }
+   }
+}
+```
+
+In PhiSQL:
+
+```
+CONFIGURE HMAC KEY FROM ENV 'HMAC_KEY';
+REDACT SSN WITH HMAC_SHA256;
+REDACT MEDICAL_RECORD_NUMBER WITH HMAC_SHA256(length=16);
+```
+
+The key is used as the UTF-8 bytes of its text, and can name an environment variable as `env:NAME`. A policy that uses `HMAC_SHA256_REPLACE` without an `hmac` key, or whose variable is not set or is empty, is refused when it is loaded, as is an `hmacLength` outside 16 to 64.
+
+The token is computed in three steps, so it can be reproduced outside Phileas:
+
+1. The value is normalized as the date filter's [`shiftKey`](filters/common_filters/dates.md#shifting-dates-by-an-identifier) normalizes an identifier. It is converted with Unicode NFKC. Then a value found by `ssn`, `itin`, or `canadaSin` keeps only its ASCII digits; a value found by `medicalRecordNumber`, `healthPlanMemberId`, `mbi`, `driversLicense`, or `passportNumber` is upper-cased, with spaces and hyphens removed; and any other value has surrounding whitespace removed, and a custom identifier's value is then lowercased when every custom identifier with its classification has `caseSensitive` set to `false`. So `123-45-6789` and `123456789`, found by the SSN filter, get the same token.
+2. HMAC-SHA256 is computed over the normalized value's UTF-8 bytes, with the key's UTF-8 bytes as the HMAC key.
+3. The result is written as lowercase hex, and its first `hmacLength` characters are the token.
+
+With the key `test-key`, the SSN `123-45-6789` becomes `e14a1195aad4a72f97667b742568d0ee633965278be016a958608e486e3dc662`, or `e14a1195aad4a72f` with `hmacLength` 16. In Python:
+
+```
+import hmac, hashlib
+hmac.new(b"test-key", b"123456789", hashlib.sha256).hexdigest()
+```
+
+Use a long random key and keep it secret: anyone with it can compute the token of a value they know. Do not use the key of a date filter's `shiftKey`: that offset is computed from the first 8 bytes of the same HMAC, so a token made under the same key reveals the identifier's date offset.
+
+Which strategy to use:
+
+| Strategy | Same value, same replacement | Reversible | Needs a key |
+| -------- | ---------------------------- | ---------- | ----------- |
+| `HASH_SHA256_REPLACE` | Without `salt`, but anyone can look a token up by hashing candidate values | No | No |
+| `HMAC_SHA256_REPLACE` | Yes, in every document and process | No | Yes |
+| `CRYPTO_REPLACE` | No: each encryption differs | Yes, with the key | Yes |
+| `FPE_ENCRYPT_REPLACE` | Yes, and keeps the value's format | Yes, with the key and tweak | Yes |
 
 ### The FPE\_ENCRYPT\_REPLACE Filter Strategy {id="fpe"}
 

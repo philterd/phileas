@@ -47,7 +47,7 @@ public class PhEyeFilterStrategy extends AbstractFilterStrategy {
     @Override
     public Set<String> getAcceptedStrategies() {
         return Set.of(REDACT, RANDOM_REPLACE, STATIC_REPLACE, CRYPTO_REPLACE, FPE_ENCRYPT_REPLACE,
-                HASH_SHA256_REPLACE, MASK, TRUNCATE, ABBREVIATE);
+                HASH_SHA256_REPLACE, HMAC_SHA256_REPLACE, MASK, TRUNCATE, ABBREVIATE);
     }
 
     @Override
@@ -175,6 +175,10 @@ public class PhEyeFilterStrategy extends AbstractFilterStrategy {
             }
 
             replacement = DigestUtils.sha256Hex(token + salt);
+
+        } else if(Strings.CI.equals(strategy, HMAC_SHA256_REPLACE)) {
+
+            replacement = getHmacReplacement(token, filterType);
 
         } else if(Strings.CI.equals(strategy, ABBREVIATE)) {
 
