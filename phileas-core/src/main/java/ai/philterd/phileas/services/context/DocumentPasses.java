@@ -16,6 +16,7 @@
 package ai.philterd.phileas.services.context;
 
 import ai.philterd.phileas.filters.Filter;
+import ai.philterd.phileas.services.filters.filtering.FilterOptions;
 import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -105,6 +106,22 @@ public final class DocumentPasses {
      */
     public static <T> T run(final ContextService callerContextService, final Collection<DocumentStep> steps,
                             final Pass<T> pass) throws Exception {
+        return run(callerContextService, steps, null, pass);
+    }
+
+    /**
+     * Runs a filter call as {@link #run(ContextService, Collection, Pass)} does, with the call's options. A key
+     * value for a keyed date shift in the options is kept for the whole call, nested calls included.
+     * @param callerContextService The caller's context service.
+     * @param steps The document steps of the call's policy.
+     * @param options The call's options, or {@code null}.
+     * @param pass The body of the call.
+     * @param <T> The call's result.
+     * @return The result of the last pass.
+     * @throws Exception Thrown if a pass or a step fails.
+     */
+    public static <T> T run(final ContextService callerContextService, final Collection<DocumentStep> steps,
+                            final FilterOptions options, final Pass<T> pass) throws Exception {
 
         // A nested call runs in its outer call's pass. One whose outer call is not running in passes, such as an
         // attachment of an email whose spans are being applied, cannot run its steps.
@@ -116,6 +133,9 @@ public final class DocumentPasses {
         }
 
         final DocumentContextService document = (DocumentContextService) DocumentContextService.forDocument(callerContextService);
+        if (options != null) {
+            document.setShiftKeyValue(options.getShiftKeyValue());
+        }
 
         if (steps.isEmpty()) {
             return pass.run(document);

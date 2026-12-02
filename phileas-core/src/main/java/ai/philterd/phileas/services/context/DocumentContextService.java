@@ -48,6 +48,8 @@ public final class DocumentContextService implements ContextService {
     // Each strategy's settings, worked out once per strategy object for this call.
     private final Map<AbstractFilterStrategy, String> settings = new ConcurrentHashMap<>();
     private Long dateShiftDays;
+    // A value the caller passed for a keyed date shift, used in place of one found in the document.
+    private volatile String shiftKeyValue;
 
     private record ReplacementKey(String settings, String filterType, String token) {
     }
@@ -413,6 +415,19 @@ public final class DocumentContextService implements ContextService {
      * @param shiftSupplier Computes the shift in days from the first date.
      * @return The shift in days.
      */
+    /**
+     * The value the caller passed for a keyed date shift (see
+     * {@link ai.philterd.phileas.services.filters.filtering.FilterOptions#withShiftKeyValue(String)}), or {@code null}.
+     * @return The value.
+     */
+    public String getShiftKeyValue() {
+        return shiftKeyValue;
+    }
+
+    void setShiftKeyValue(final String shiftKeyValue) {
+        this.shiftKeyValue = shiftKeyValue;
+    }
+
     public synchronized long documentDateShiftDays(final LongSupplier shiftSupplier) {
         if (dateShiftDays == null) {
             dateShiftDays = shiftSupplier.getAsLong();

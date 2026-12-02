@@ -174,7 +174,7 @@ public class EmailFilterService extends BinaryFilterService {
         // In two passes when the policy has a document step. The attachments are nested calls, so they are
         // detected in the first pass too, and the step runs once for the message and its attachments.
         return DocumentPasses.run(callerContextService,
-                DocumentPasses.stepsOf(filterPolicyLoader.getFiltersForPolicy(policy, filterCache)), contextService ->
+                DocumentPasses.stepsOf(filterPolicyLoader.getFiltersForPolicy(policy, filterCache)), options, contextService ->
                         filterOnce(policy, contextService, vectorService, context, input, outputMimeType, options));
 
     }

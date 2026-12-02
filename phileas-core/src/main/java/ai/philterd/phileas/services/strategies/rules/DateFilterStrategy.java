@@ -23,9 +23,11 @@ import ai.philterd.phileas.model.filtering.Replacement;
 import ai.philterd.phileas.policy.Crypto;
 import ai.philterd.phileas.policy.FPE;
 import ai.philterd.phileas.policy.Policy;
+import ai.philterd.phileas.policy.ShiftKey;
 import ai.philterd.phileas.services.anonymization.AnonymizationService;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DocumentContextService;
+import ai.philterd.phileas.services.context.DocumentStep;
 import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
 import ai.philterd.phileas.utils.Encryption;
 import com.google.gson.annotations.Expose;
@@ -51,6 +53,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -85,6 +88,13 @@ public class DateFilterStrategy extends AbstractFilterStrategy {
     @Expose
     private Integer shiftYears = 0;
 
+    @SerializedName("shiftKey")
+    @Expose
+    private ShiftKey shiftKey;
+
+    // The document step that finds the identifier a shift key names: one per strategy, as DocumentStep requires.
+    private transient volatile DocumentStep keyedShiftStep;
+
     @SerializedName("futureDates")
     @Expose
     private boolean futureDates = false;
@@ -107,6 +117,24 @@ public class DateFilterStrategy extends AbstractFilterStrategy {
     @Override
     public FilterType getFilterType() {
         return filterType;
+    }
+
+    @Override
+    public DocumentStep getDocumentStep() {
+        if (shiftKey == null || !Strings.CI.equals(strategy, SHIFT)) {
+            return super.getDocumentStep();
+        }
+        DocumentStep step = keyedShiftStep;
+        if (step == null) {
+            synchronized (this) {
+                step = keyedShiftStep;
+                if (step == null) {
+                    step = KeyedDateShift.step(shiftKey);
+                    keyedShiftStep = step;
+                }
+            }
+        }
+        return step;
     }
 
     @Override
@@ -219,11 +247,19 @@ public class DateFilterStrategy extends AbstractFilterStrategy {
 
         } else if(Strings.CI.equals(strategy, SHIFT)) {
 
-            // A month and year alone is redacted: shifting it by days alone would leave it unchanged.
-            replacement = readsFromText(filterPattern)
-                    ? read(token, filterPattern).filter(DateText::hasDay).map(date -> date.format(shift(date.date(), contextService)))
-                            .orElseGet(() -> unparsed(token, label, filterPattern))
-                    : shiftWithFormat(token, label, filterPattern, contextService);
+            // With a shift key and no offset for this date's unit, the date is redacted, as whenMissing and
+            // whenAmbiguous say.
+            final OptionalLong keyedDays = shiftKey != null ? KeyedDateShift.offset(shiftKey, contextService) : OptionalLong.empty();
+
+            if (shiftKey != null && keyedDays.isEmpty()) {
+                replacement = getRedactedToken(token, label, filterType);
+            } else {
+                // A month and year alone is redacted: shifting it by days alone would leave it unchanged.
+                replacement = readsFromText(filterPattern)
+                        ? read(token, filterPattern).filter(DateText::hasDay).map(date -> date.format(shift(date.date(), contextService, keyedDays)))
+                                .orElseGet(() -> unparsed(token, label, filterPattern))
+                        : shiftWithFormat(token, label, filterPattern, contextService, keyedDays);
+            }
 
         } else if(Strings.CI.equals(strategy, RELATIVE)) {
 
@@ -252,7 +288,11 @@ public class DateFilterStrategy extends AbstractFilterStrategy {
      * days and keeps its order and the days between it and the others. With the DOCUMENT scope the same holds for
      * the dates of one filter call.
      */
-    private LocalDate shift(final LocalDate date, final ContextService contextService) {
+    private LocalDate shift(final LocalDate date, final ContextService contextService, final OptionalLong keyedDays) {
+
+        if(keyedDays.isPresent()) {
+            return date.plusDays(keyedDays.getAsLong());
+        }
 
         if(!shiftRandom) {
             return date.plusDays(shiftDays).plusMonths(shiftMonths).plusYears(shiftYears);
@@ -356,12 +396,13 @@ public class DateFilterStrategy extends AbstractFilterStrategy {
 
     }
 
-    private String shiftWithFormat(final String token, final String label, final FilterPattern filterPattern, final ContextService contextService) {
+    private String shiftWithFormat(final String token, final String label, final FilterPattern filterPattern,
+                                   final ContextService contextService, final OptionalLong keyedDays) {
 
         try {
 
             final DateTimeFormatter dtf = DateTimeFormatter.ofPattern(filterPattern.getFormat(), Locale.US).withResolverStyle(ResolverStyle.STRICT);
-            return shift(LocalDate.parse(token, dtf), contextService).atStartOfDay().format(dtf);
+            return shift(LocalDate.parse(token, dtf), contextService, keyedDays).atStartOfDay().format(dtf);
 
         } catch (DateTimeParseException ex) {
 
@@ -498,6 +539,15 @@ public class DateFilterStrategy extends AbstractFilterStrategy {
 
     public boolean isShiftRandom() {
         return this.shiftRandom;
+    }
+
+    public ShiftKey getShiftKey() {
+        return shiftKey;
+    }
+
+    public void setShiftKey(final ShiftKey shiftKey) {
+        this.shiftKey = shiftKey;
+        this.keyedShiftStep = null;
     }
 
 }

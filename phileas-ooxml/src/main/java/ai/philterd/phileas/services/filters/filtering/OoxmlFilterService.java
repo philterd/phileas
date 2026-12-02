@@ -175,7 +175,7 @@ public class OoxmlFilterService extends BinaryFilterService {
 
         // In two passes when the policy has a document step.
         return DocumentPasses.run(callerContextService,
-                DocumentPasses.stepsOf(filterPolicyLoader.getFiltersForPolicy(policy, filterCache)), contextService ->
+                DocumentPasses.stepsOf(filterPolicyLoader.getFiltersForPolicy(policy, filterCache)), filterOptions, contextService ->
                         filterOnce(policy, contextService, vectorService, context, input, outputMimeType, filterOptions));
 
     }

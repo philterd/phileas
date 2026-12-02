@@ -190,7 +190,7 @@ public class CsvFilterService extends BinaryFilterService {
 
         // In two passes when the policy has a document step; each row is a unit of its own.
         return DocumentPasses.run(callerContextService,
-                DocumentPasses.stepsOf(filterPolicyLoader.getFiltersForPolicy(policy, filterCache)), contextService ->
+                DocumentPasses.stepsOf(filterPolicyLoader.getFiltersForPolicy(policy, filterCache)), filterOptions, contextService ->
                         filterOnce(policy, contextService, vectorService, context, input, outputMimeType, filterOptions, charset));
 
     }

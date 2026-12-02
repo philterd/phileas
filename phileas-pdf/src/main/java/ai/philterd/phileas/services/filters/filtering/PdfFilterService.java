@@ -236,7 +236,7 @@ public class PdfFilterService extends BinaryFilterService {
             }
         }
 
-        return DocumentPasses.run(callerContextService, DocumentPasses.stepsOf(allFilters), contextService ->
+        return DocumentPasses.run(callerContextService, DocumentPasses.stepsOf(allFilters), options, contextService ->
                 filterOnce(policy, contextService, vectorService, context, input, outputMimeType, pagePolicies, options));
 
     }

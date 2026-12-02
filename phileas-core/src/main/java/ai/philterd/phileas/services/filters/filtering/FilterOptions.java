@@ -31,19 +31,21 @@ public final class FilterOptions {
 
     }
 
-    private static final FilterOptions DEFAULTS = new FilterOptions(false, false, Output.DOCUMENT, false);
+    private static final FilterOptions DEFAULTS = new FilterOptions(false, false, Output.DOCUMENT, false, null);
 
     private final boolean leftoverCheckRequested;
     private final boolean leftoverCheckMatchedText;
     private final Output output;
     private final boolean textMetadata;
+    private final String shiftKeyValue;
 
     private FilterOptions(final boolean leftoverCheckRequested, final boolean leftoverCheckMatchedText,
-                          final Output output, final boolean textMetadata) {
+                          final Output output, final boolean textMetadata, final String shiftKeyValue) {
         this.leftoverCheckRequested = leftoverCheckRequested;
         this.leftoverCheckMatchedText = leftoverCheckMatchedText;
         this.output = output;
         this.textMetadata = textMetadata;
+        this.shiftKeyValue = shiftKeyValue;
     }
 
     /**
@@ -62,7 +64,7 @@ public final class FilterOptions {
      * @return Options with the request set.
      */
     public FilterOptions withLeftoverCheck(final boolean requested) {
-        return new FilterOptions(requested, leftoverCheckMatchedText, output, textMetadata);
+        return new FilterOptions(requested, leftoverCheckMatchedText, output, textMetadata, shiftKeyValue);
     }
 
     /**
@@ -72,7 +74,7 @@ public final class FilterOptions {
      * @return Options with the setting.
      */
     public FilterOptions withLeftoverCheckMatchedText(final boolean matchedText) {
-        return new FilterOptions(leftoverCheckRequested, matchedText, output, textMetadata);
+        return new FilterOptions(leftoverCheckRequested, matchedText, output, textMetadata, shiftKeyValue);
     }
 
     /**
@@ -86,7 +88,7 @@ public final class FilterOptions {
         if (output == null) {
             throw new IllegalArgumentException("The output must not be null.");
         }
-        return new FilterOptions(leftoverCheckRequested, leftoverCheckMatchedText, output, textMetadata);
+        return new FilterOptions(leftoverCheckRequested, leftoverCheckMatchedText, output, textMetadata, shiftKeyValue);
     }
 
     /**
@@ -96,7 +98,18 @@ public final class FilterOptions {
      * @return Options with the setting.
      */
     public FilterOptions withTextMetadata(final boolean include) {
-        return new FilterOptions(leftoverCheckRequested, leftoverCheckMatchedText, output, include);
+        return new FilterOptions(leftoverCheckRequested, leftoverCheckMatchedText, output, include, shiftKeyValue);
+    }
+
+    /**
+     * The value a date filter's {@code SHIFT} with a {@code shiftKey} computes its offset from, in place of an
+     * identifier found in the document, such as a subject's ID from a database row. It is used as given, with
+     * surrounding whitespace removed, and is not normalized by type. A blank value is ignored.
+     * @param value The value, or {@code null} for none.
+     * @return Options with the value set.
+     */
+    public FilterOptions withShiftKeyValue(final String value) {
+        return new FilterOptions(leftoverCheckRequested, leftoverCheckMatchedText, output, textMetadata, value);
     }
 
     public boolean isLeftoverCheckRequested() {
@@ -117,6 +130,10 @@ public final class FilterOptions {
 
     public boolean isTextMetadata() {
         return textMetadata;
+    }
+
+    public String getShiftKeyValue() {
+        return shiftKeyValue;
     }
 
 }

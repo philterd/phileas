@@ -70,6 +70,7 @@ import ai.philterd.phileas.services.filters.regex.TrackingNumberFilter;
 import ai.philterd.phileas.services.filters.regex.UrlFilter;
 import ai.philterd.phileas.services.filters.regex.VinFilter;
 import ai.philterd.phileas.services.filters.regex.ZipCodeFilter;
+import ai.philterd.phileas.services.strategies.rules.KeyedDateShift;
 import ai.philterd.phileas.services.validators.DateSpanValidator;
 import ai.philterd.phileas.services.validators.IdentifierValidators;
 import ai.philterd.phileas.services.validators.SpanValidator;
@@ -228,6 +229,8 @@ public class FilterPolicyLoader {
         if (policy.getTabular() != null) {
             policy.getTabular().validate(policy.getIdentifiers());
         }
+
+        KeyedDateShift.validate(policy);
 
         // Refuse a file the policy may not read here, before any filter is built, including the top-level
         // ignored files that are otherwise read only when a document is filtered.

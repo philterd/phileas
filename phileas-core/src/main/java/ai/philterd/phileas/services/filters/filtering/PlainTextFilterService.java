@@ -180,7 +180,7 @@ public class PlainTextFilterService extends TextFilterService {
                                     final String input, final FilterOptions options) throws Exception {
 
         // In two passes when the policy has a document step.
-        return DocumentPasses.run(callerContextService, DocumentPasses.stepsOf(filters), contextService ->
+        return DocumentPasses.run(callerContextService, DocumentPasses.stepsOf(filters), options, contextService ->
                 filterOnce(policy, contextService, vectorService, filters, postFilters, context, input, options));
 
     }
