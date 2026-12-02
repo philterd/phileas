@@ -574,8 +574,12 @@ public class SsnFilterTest extends AbstractFilterTest {
         // https://github.com/philterd/phileas/issues/544
         final SsnFilter filter = new SsnFilter(getSsnFilterConfiguration());
 
-        Assertions.assertEquals(0.75, filter.filter(contextService, getPolicy(), "context", PIECE, "ssn 5 1 2 4 8 7 3 2 9").getSpans().get(0).getConfidence(), 0.0001);
-        Assertions.assertEquals(0.90, filter.filter(contextService, getPolicy(), "context", PIECE, "ssn 512-48-7329").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.75, filter.filter(contextService, getPolicy(), "context", PIECE, "the number 5 1 2 4 8 7 3 2 9").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.90, filter.filter(contextService, getPolicy(), "context", PIECE, "the number 512-48-7329").getSpans().get(0).getConfidence(), 0.0001);
+
+        // A contextual term raises both, and the spaced form stays below the others.
+        Assertions.assertEquals(0.80, filter.filter(contextService, getPolicy(), "context", PIECE, "ssn 5 1 2 4 8 7 3 2 9").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.95, filter.filter(contextService, getPolicy(), "context", PIECE, "ssn 512-48-7329").getSpans().get(0).getConfidence(), 0.0001);
 
         final SsnFilterStrategy strategy = new SsnFilterStrategy();
         strategy.setConditions("confidence >= 0.9");

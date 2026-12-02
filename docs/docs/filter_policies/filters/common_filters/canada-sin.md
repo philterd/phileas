@@ -10,7 +10,9 @@ Every match must pass the Luhn (mod 10) check. There is no option to turn the ch
 
 CRA business numbers pass the Luhn check on their nine-digit root, so in the default mode they are detected as SINs. Set `onlyValidPrefixes` to `true` to drop values beginning with 0 or 8.
 
-If both the `canadaSin` and `ssn` filters are enabled, an unformatted nine-digit value can match both. The existing span disambiguation decides which type it is reported as; there is no SIN-specific rule. Hyphenated forms never collide (`NNN-NNN-NNN` and `NNN-NN-NNNN`).
+The filter's contextual terms are `sin`, `social insurance`, `nas`, and `assurance sociale`. A value with one of them nearby has a confidence `0.05` higher (see [Filters](../../filters.md)).
+
+If both the `canadaSin` and `ssn` filters are enabled, an unformatted nine-digit value that passes the Luhn check can match both. The two spans are otherwise identical, so the contextual terms decide it: `SIN 123456782` is reported as `canada-sin` and `SSN 123456782` as `ssn`. With a term for both or for neither, the value is reported as `ssn`, whatever the order of the filters in the policy. A filter's `priority` decides only where the confidences are equal, that is, with a term for both or for neither. The value is redacted either way, but with the reporting filter's strategies. Hyphenated forms never collide (`NNN-NNN-NNN` and `NNN-NN-NNNN`).
 
 ### Required Parameters
 

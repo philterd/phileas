@@ -58,7 +58,8 @@ public class SsnFilter extends RegexFilter {
 
         this.contextualTerms = new HashSet<>();
         this.contextualTerms.add("ssn");
-        this.contextualTerms.add("social");
+        // Two words, so "social insurance", a Canadian SIN term, does not also raise an SSN.
+        this.contextualTerms.add("social security");
         this.contextualTerms.add("ssid");
 
         this.analyzer = new Analyzer(contextualTerms, ssn1, ssn2);

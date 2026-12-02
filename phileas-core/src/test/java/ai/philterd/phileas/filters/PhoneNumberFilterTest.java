@@ -303,7 +303,8 @@ public class PhoneNumberFilterTest extends AbstractFilterTest {
         showSpans(filtered.getSpans());
 
         Assertions.assertEquals(1, filtered.getSpans().size());
-        Assertions.assertEquals(0.95, filtered.getSpans().get(0).getConfidence());
+        // 0.95, raised by "phone" nearby and capped.
+        Assertions.assertEquals(1.0, filtered.getSpans().get(0).getConfidence());
         Assertions.assertEquals(82, filtered.getSpans().get(0).getCharacterStart());
         Assertions.assertEquals(96, filtered.getSpans().get(0).getCharacterEnd());
 

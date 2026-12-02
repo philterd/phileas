@@ -178,6 +178,8 @@ public class PhoneNumberRulesFilter extends RulesFilter {
                     }
                 }
 
+                confidence = applyContextualTerms(contextualTerms, confidence, input, match.start(), match.end());
+
                 final double finalConfidence = confidence;
                 final String[] window = getWindow(input, match.start(), match.end());
                 final String classification = "";

@@ -446,6 +446,17 @@ public class FilterPolicyLoader {
 
         }
 
+        // Before the Canadian SIN filter: an unformatted number both find, with no contextual term near it for
+        // either, is an SSN, as in phileas-dotnet.
+        if(policy.getIdentifiers().hasFilter(FilterType.SSN) && policy.getIdentifiers().getSsn().isEnabled()) {
+
+            final FilterConfiguration filterConfiguration = configuration(policy, policy.getIdentifiers().getSsn(), policy.getIdentifiers().getSsn().getSsnFilterStrategies(), replacementGenerators);
+
+            final Filter filter = new SsnFilter(filterConfiguration);
+            enabledFilters.add(filter);
+
+        }
+
         if(policy.getIdentifiers().hasFilter(FilterType.CANADA_SIN) && policy.getIdentifiers().getCanadaSin().isEnabled()) {
 
             final FilterConfiguration filterConfiguration = configuration(policy, policy.getIdentifiers().getCanadaSin(), policy.getIdentifiers().getCanadaSin().getCanadaSinFilterStrategies(), replacementGenerators);
@@ -514,15 +525,6 @@ public class FilterPolicyLoader {
                     policy.getIdentifiers().getDeviceIdentifier().getPatterns(),
                     policy.getIdentifiers().getDeviceIdentifier().getCueWords(),
                     policy.getIdentifiers().getDeviceIdentifier().isDefaultCueWords());
-            enabledFilters.add(filter);
-
-        }
-
-        if(policy.getIdentifiers().hasFilter(FilterType.SSN) && policy.getIdentifiers().getSsn().isEnabled()) {
-
-            final FilterConfiguration filterConfiguration = configuration(policy, policy.getIdentifiers().getSsn(), policy.getIdentifiers().getSsn().getSsnFilterStrategies(), replacementGenerators);
-
-            final Filter filter = new SsnFilter(filterConfiguration);
             enabledFilters.add(filter);
 
         }

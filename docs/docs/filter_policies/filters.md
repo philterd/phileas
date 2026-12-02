@@ -107,6 +107,14 @@ from the text it covers, so with `CRYPTO_REPLACE` the currency span decrypts to 
 or the spans come from the same filter, one span is kept: the longest, then the one with the highest confidence, then
 the one with the highest priority.
 
+Most rules-based filters have contextual terms, words that often label their values, such as `ssn` for the SSN filter
+and `sin` for the Canadian SIN filter. When one of a filter's terms appears within its window (`windowSize`, by default
+`5` words) before or after a value, the span's confidence is raised by `0.05`, up to `1.0`, so where two filters find
+the same text, the one whose term is near it is kept. A term of several words, such as `social security`, matches those words in a row. Terms are matched without regard to case, and punctuation at
+either end of a word is ignored, so `SSN:` matches `ssn`. The raised confidence is the span's confidence everywhere,
+including in strategy conditions. A term is a hint, not a rule: a label can be missing, abbreviated, or belong to a
+different value.
+
 A span that is ignored, or whose condition is not met, changes no text, so it does not hide a span from another filter
 that overlaps it. With `ignored` set to `90210 USD` on the currency filter, a zip code filter still redacts `90210` in
 `Zip 90210 USD`. It does hide a shorter span from its own filter. The policy's top-level `ignored` terms apply to spans

@@ -268,7 +268,8 @@ public class PassportNumberFilterTest extends AbstractFilterTest {
         Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 13, 22, FilterType.PASSPORT_NUMBER));
         Assertions.assertEquals("A12345678", filtered.getSpans().get(0).getText());
         Assertions.assertEquals("US", filtered.getSpans().get(0).getClassification());
-        Assertions.assertEquals(0.90, filtered.getSpans().get(0).getConfidence(), 0.0001);
+        // 0.90 for the cue word, and the contextual term boost.
+        Assertions.assertEquals(0.95, filtered.getSpans().get(0).getConfidence(), 0.0001);
 
         final Map<String, String> inputs = Map.of(
                 "passport number Z98765432 issued 2024", "Z98765432",

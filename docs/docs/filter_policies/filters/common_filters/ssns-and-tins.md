@@ -8,6 +8,8 @@ A value in the form `NN-NNNNNNN` (two digits, a hyphen, then seven digits) is an
 
 An SSN-shaped value beginning with 9 is never reported by this filter. Those values are Individual Taxpayer Identification Numbers; use the [ITIN filter](itin.md) to detect them.
 
+The filter's contextual terms are `ssn`, `social security`, and `ssid`. A value with one of them nearby has a confidence `0.05` higher (see [Filters](../../filters.md)). For how a value that the [Canadian SIN filter](canada-sin.md) also matches is reported, see that page.
+
 ### Separators
 
 Between the digit groups of an SSN the filter accepts a hyphen, a single horizontal whitespace
@@ -68,9 +70,10 @@ separate pieces (see [How a PDF's Text Is Read](../../pdf.md#how-a-pdfs-text-is-
 
 Any nine single digits written this way match, such as a row of scores in a table, so these spans
 have a confidence of `0.75` instead of the `0.9` of the other forms. A strategy condition can tell
-them apart: a strategy with the condition `confidence >= 0.9` applies only to the other forms. Words
-near a value, such as an `SSN` label, do not raise its confidence, so such a condition also leaves
-an SSN written one digit to a box in a form field unredacted.
+them apart: a strategy with the condition `confidence >= 0.9` applies only to the other forms. A
+contextual term near a value, such as an `SSN` label, raises its confidence by `0.05` (see
+[Filters](../../filters.md)), to `0.8` for this form, so such a condition still leaves an SSN written
+one digit to a box in a form field unredacted.
 
 `LAST_4` and `TRUNCATE` count the spaces as characters, so they leave fewer digits of a spaced value
 visible: `LAST_4` keeps only the last two digits.

@@ -31,13 +31,18 @@ import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.utils.CollectionUtils;
 import org.apache.commons.lang3.Strings;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -47,6 +52,16 @@ import java.util.regex.Pattern;
 public abstract class RulesFilter extends Filter {
 
     protected Set<String> contextualTerms;
+
+    /** The confidence added when one of a filter's contextual terms is near a match. The result is capped at 1.0. */
+    public static final double CONTEXTUAL_TERM_BOOST = 0.05;
+
+    // No term is anywhere near this long. A longer word ends the search in that direction, so each match scans a
+    // bounded distance, even in a long line with no whitespace, such as a CSV row of identifiers.
+    private static final int MAX_CONTEXT_WORD_LENGTH = 64;
+
+    // Each term split into normalized words, made once per term rather than once per match.
+    private static final Map<String, List<String>> TERM_PHRASES = new ConcurrentHashMap<>();
 
     /**
      * Creates a new rule-based filter.
@@ -216,6 +231,9 @@ public abstract class RulesFilter extends Filter {
 
                         }
 
+                        initialConfidence = applyContextualTerms(analyzer.getContextualTerms(), initialConfidence,
+                                input, characterStart, characterEnd);
+
                         // Get the window of words around the token.
                         final String[] window = getWindow(input, characterStart, characterEnd);
 
@@ -255,6 +273,131 @@ public abstract class RulesFilter extends Filter {
 
         return postFilter(spans);
         
+    }
+
+    /**
+     * Raises a match's confidence by {@link #CONTEXTUAL_TERM_BOOST} when any of the terms appears within the filter's
+     * window size in words before or after the match, capped at 1.0, so where two filters find the same text, the one
+     * whose term is nearby ranks first. Words are split on whitespace and never include the match itself. A word
+     * matches a term case-insensitively once punctuation at either end is trimmed from both, so {@code SIN:} matches
+     * {@code sin}. A term of several words matches the same words in a row on one side of the match. The boost is
+     * applied once, however many terms appear. A word longer than 64 characters ends the search on its side.
+     * @param terms The filter's contextual terms, or {@code null}.
+     * @param confidence The match's confidence.
+     * @param input The text the match is in.
+     * @param start The start of the match in the text.
+     * @param end The end of the match in the text.
+     * @return The confidence, raised when a term is near.
+     */
+    protected double applyContextualTerms(final Set<String> terms, final double confidence, final String input,
+                                          final int start, final int end) {
+
+        if (terms == null || terms.isEmpty() || windowSize <= 0) {
+            return confidence;
+        }
+
+        final List<String> before = wordsBefore(input, start, windowSize);
+        final List<String> after = wordsAfter(input, end, windowSize);
+
+        for (final String term : terms) {
+            final List<String> phrase = TERM_PHRASES.computeIfAbsent(term, RulesFilter::toPhrase);
+            if (!phrase.isEmpty() && (containsPhrase(before, phrase) || containsPhrase(after, phrase))) {
+                // Rounded so the sum is the decimal it reads as: 0.90 + 0.05 is otherwise 0.9500000000000001,
+                // which would outrank a 0.95 span and fail a "confidence == 0.95" condition.
+                return Math.min(1.0, BigDecimal.valueOf(confidence + CONTEXTUAL_TERM_BOOST)
+                        .setScale(6, RoundingMode.HALF_EVEN).doubleValue());
+            }
+        }
+
+        return confidence;
+
+    }
+
+    // Whitespace as .NET's char.IsWhiteSpace has it, so the words match phileas-dotnet's: Unicode space separators
+    // (including the no-break space), tab through carriage return, and next line.
+    private static boolean isContextWhitespace(final char c) {
+        return Character.isSpaceChar(c) || (c >= '\t' && c <= '\r') || c == '\u0085';
+    }
+
+    // Up to count words ending at start, nearest last. Characters between the previous whitespace and the match count
+    // as a word, so the "SIN:" of "SIN:046454286" is seen.
+    private static List<String> wordsBefore(final String input, final int start, final int count) {
+        final List<String> words = new ArrayList<>();
+        int i = start;
+        while (words.size() < count) {
+            while (i > 0 && isContextWhitespace(input.charAt(i - 1))) {
+                i--;
+            }
+            if (i == 0) {
+                break;
+            }
+            final int wordEnd = i;
+            while (i > 0 && !isContextWhitespace(input.charAt(i - 1)) && wordEnd - i < MAX_CONTEXT_WORD_LENGTH) {
+                i--;
+            }
+            if (i > 0 && !isContextWhitespace(input.charAt(i - 1))) {
+                break;
+            }
+            words.add(normalizeContextWord(input.substring(i, wordEnd)));
+        }
+        Collections.reverse(words);
+        return words;
+    }
+
+    private static List<String> wordsAfter(final String input, final int end, final int count) {
+        final List<String> words = new ArrayList<>();
+        int i = end;
+        while (words.size() < count) {
+            while (i < input.length() && isContextWhitespace(input.charAt(i))) {
+                i++;
+            }
+            if (i == input.length()) {
+                break;
+            }
+            final int wordStart = i;
+            while (i < input.length() && !isContextWhitespace(input.charAt(i)) && i - wordStart < MAX_CONTEXT_WORD_LENGTH) {
+                i++;
+            }
+            if (i < input.length() && !isContextWhitespace(input.charAt(i))) {
+                break;
+            }
+            words.add(normalizeContextWord(input.substring(wordStart, i)));
+        }
+        return words;
+    }
+
+    // A word that is only punctuation, such as a dash between two clauses, still counts toward the window, so the
+    // window is the same number of words wherever punctuation falls; it can never match a term.
+    private static String normalizeContextWord(final String word) {
+        int first = 0;
+        int last = word.length() - 1;
+        while (first <= last && !Character.isLetterOrDigit(word.charAt(first))) {
+            first++;
+        }
+        while (last >= first && !Character.isLetterOrDigit(word.charAt(last))) {
+            last--;
+        }
+        return word.substring(first, last + 1).toLowerCase(Locale.ROOT);
+    }
+
+    private static List<String> toPhrase(final String term) {
+        final List<String> phrase = new ArrayList<>();
+        for (final String word : term.split("\\s+")) {
+            final String normalized = normalizeContextWord(word);
+            if (!normalized.isEmpty()) {
+                phrase.add(normalized);
+            }
+        }
+        return List.copyOf(phrase);
+    }
+
+    private static boolean containsPhrase(final List<String> words, final List<String> phrase) {
+        for (int i = 0; i + phrase.size() <= words.size(); i++) {
+            if (words.subList(i, i + phrase.size()).equals(phrase)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
