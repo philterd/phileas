@@ -34,7 +34,7 @@ The filter strategies are described below. Each filter type can specify zero or 
 * [`REDACT`](filter_strategies.md#the-redact-filter-strategy)
 * [`MASK`](filter_strategies.md#mask)
 * [`CRYPTO_REPLACE`](filter_strategies.md#crypto)(AES-GCM authenticated encryption)
-* [`HASH_SHA256_REPLACE`](filter_strategies.md#hash)(SHA512 encryption)
+* [`HASH_SHA256_REPLACE`](filter_strategies.md#hash)(SHA-256 hash)
 * [`HMAC_SHA256_REPLACE`](filter_strategies.md#hmac)(Keyed hash)
 * [`FPE_ENCRYPT_REPLACE`](filter_strategies.md#fpe)(Format-preserving encryption)
 * [`RANDOM_REPLACE`](filter_strategies.md#random)
@@ -62,7 +62,7 @@ Strategy names are not case-sensitive.
 A strategy a filter does not accept is not an error: the filter falls back to `REDACT`, so a policy
 whose strategy name is misspelled still removes the sensitive value rather than leaving it in the
 clear. Phileas logs a warning at `WARN` when it loads such a policy, naming the strategy and the
-filter, because the fallback is otherwise invisible — a misspelled `CRYPTO_REPLACE` or
+filter, because the fallback is otherwise invisible: a misspelled `CRYPTO_REPLACE` or
 `FPE_ENCRYPT_REPLACE` produces irreversible redaction, and re-identification then fails against data
 that can no longer be recovered.
 
