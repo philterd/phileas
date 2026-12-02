@@ -22,6 +22,7 @@ import ai.philterd.phileas.model.filtering.FilterPattern;
 import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Position;
 import ai.philterd.phileas.model.filtering.Replacement;
+import ai.philterd.phileas.model.filtering.Replacer;
 import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.policy.RegexMatchFailedException;
@@ -221,17 +222,17 @@ public abstract class RulesFilter extends Filter {
                         // Get the span's replacement.
                         final String[] strategyWindow = getStrategyWindow(input, characterStart, characterEnd, window);
                         final double confidence = initialConfidence;
-                        final Replacement replacement = getReplacement(contextService, policy, context, token,
-                                strategyWindow, confidence, getLabel(filterPattern), filterPattern);
+                        final Replacer replacer = replacer(contextService, policy, context, strategyWindow,
+                                confidence, getLabel(filterPattern), filterPattern);
+                        final Replacement replacement = initialReplacement(contextService, replacer, token);
 
                         // Create the span.
-                        final Span span = Span.make(characterStart, characterEnd, getFilterType(), context,
+                        final Span span = pend(Span.make(characterStart, characterEnd, getFilterType(), context,
                                 initialConfidence, token, replacement.getReplacement(), replacement.getSalt(),
-                                ignored, replacement.isApplied(), window, priority);
+                                ignored, replacement.isApplied(), window, priority), contextService);
 
                         span.setColor(replacement.getColor());
-                        span.setReplacer(t -> getReplacement(contextService, policy, context, t, strategyWindow,
-                                confidence, getLabel(filterPattern), filterPattern));
+                        span.setReplacer(replacer);
 
                         // TODO: Add "format" to Span.make() so we don't have to make a separate call here.
                         span.setPattern(filterPattern.getFormat());

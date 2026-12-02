@@ -20,6 +20,7 @@ import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Filtered;
 import ai.philterd.phileas.model.filtering.Position;
 import ai.philterd.phileas.model.filtering.Replacement;
+import ai.philterd.phileas.model.filtering.Replacer;
 import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.services.context.ContextService;
@@ -147,16 +148,16 @@ public class SetDictionaryFilter extends DictionaryFilter {
                 final double confidence = 1.0;
                 final String[] window = getWindow(text, characterStart, characterEnd);
 
-                final Replacement replacement = getReplacement(contextService, policy, context,
-                        originalToken, window, confidence, classification, null);
+                final Replacer replacer = replacer(contextService, policy, context, window, confidence, classification, null);
+                final Replacement replacement = initialReplacement(contextService, replacer, originalToken);
 
-                final Span span = Span.make(characterStart, characterEnd, getFilterType(), context,
+                final Span span = pend(Span.make(characterStart, characterEnd, getFilterType(), context,
                         confidence, originalToken, replacement.getReplacement(), replacement.getSalt(),
-                        isIgnored, replacement.isApplied(), window, priority);
+                        isIgnored, replacement.isApplied(), window, priority), contextService);
 
                 span.setColor(replacement.getColor());
                 span.setClassification(classification);
-                span.setReplacer(t -> getReplacement(contextService, policy, context, t, window, confidence, classification, null));
+                span.setReplacer(replacer);
                 spans.add(span);
 
             }

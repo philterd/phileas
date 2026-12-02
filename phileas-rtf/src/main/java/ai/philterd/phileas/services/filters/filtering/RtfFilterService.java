@@ -33,6 +33,7 @@ import ai.philterd.phileas.services.LeftoverChecker;
 import ai.philterd.phileas.services.ReviewSampler;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DocumentContextService;
+import ai.philterd.phileas.services.context.DocumentPasses;
 import ai.philterd.phileas.services.disambiguation.SpanDisambiguationServiceFactory;
 import ai.philterd.phileas.services.disambiguation.vector.VectorService;
 import ai.philterd.phileas.services.documentprocessors.DocumentProcessor;
@@ -130,8 +131,23 @@ public class RtfFilterService extends BinaryFilterService {
                                              final byte[] input, final MimeType outputMimeType,
                                              final FilterOptions filterOptions) throws Exception {
 
+        // In two passes when the policy has a document step.
+        return DocumentPasses.run(callerContextService,
+                DocumentPasses.stepsOf(filterPolicyLoader.getFiltersForPolicy(policy, filterCache)), contextService ->
+                        filterOnce(policy, contextService, vectorService, context, input, outputMimeType, filterOptions));
+
+    }
+
+    private BinaryDocumentFilterResult filterOnce(final Policy policy, final ContextService callerContextService,
+                                                  final VectorService vectorService, final String context,
+                                                  final byte[] input, final MimeType outputMimeType,
+                                                  final FilterOptions filterOptions) throws Exception {
+
         // One map of DOCUMENT-scoped replacements for the whole call, apart from the caller's context.
         final ContextService contextService = DocumentContextService.forDocument(callerContextService);
+        // The first pass of a call with a document step only detects: it walks the document as the second does,
+        // so the parts match, and stops before the leftover check.
+        final boolean recording = DocumentContextService.isRecording(contextService);
 
         // A call for text has no output document, so its type is not checked.
         if (filterOptions == null || !filterOptions.isTextOutput()) {
@@ -147,6 +163,9 @@ public class RtfFilterService extends BinaryFilterService {
             final RtfRedactor.TextResult result = RtfRedactor.redactToText(input,
                     textFilter(policy, contextService, vectorService, context, incrementalRedactions, tokens), word,
                     filterOptions.isTextMetadata());
+            if (recording) {
+                return BinaryDocumentFilterResult.detectedOnly(input, context);
+            }
             final LeftoverCheckResult leftoverCheck = LeftoverChecker.isDue(policy, filterOptions)
                     ? runLeftoverCheck(() -> textLeftoverCheck(policy, result.text().parts(), filterOptions)) : null;
             return new BinaryDocumentFilterResult(null, result.text().build(), context,
@@ -156,6 +175,10 @@ public class RtfFilterService extends BinaryFilterService {
 
         final RtfRedactor.Result result = RtfRedactor.redact(input,
                 textFilter(policy, contextService, vectorService, context, incrementalRedactions, tokens), word);
+
+        if (recording) {
+            return BinaryDocumentFilterResult.detectedOnly(input, context);
+        }
 
         final LeftoverCheckResult leftoverCheck = LeftoverChecker.isDue(policy, filterOptions)
                 ? runLeftoverCheck(() -> leftoverCheck(policy, word, result, filterOptions)) : null;

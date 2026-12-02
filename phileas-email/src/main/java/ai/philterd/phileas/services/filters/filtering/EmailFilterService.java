@@ -36,6 +36,7 @@ import ai.philterd.phileas.services.LeftoverChecker;
 import ai.philterd.phileas.services.ReviewSampler;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DocumentContextService;
+import ai.philterd.phileas.services.context.DocumentPasses;
 import ai.philterd.phileas.services.context.DefaultContextService;
 import ai.philterd.phileas.services.csv.CsvRedactionOptions;
 import ai.philterd.phileas.services.disambiguation.SpanDisambiguationServiceFactory;
@@ -170,6 +171,19 @@ public class EmailFilterService extends BinaryFilterService {
                                              final byte[] input, final MimeType outputMimeType,
                                              final FilterOptions options) throws Exception {
 
+        // In two passes when the policy has a document step. The attachments are nested calls, so they are
+        // detected in the first pass too, and the step runs once for the message and its attachments.
+        return DocumentPasses.run(callerContextService,
+                DocumentPasses.stepsOf(filterPolicyLoader.getFiltersForPolicy(policy, filterCache)), contextService ->
+                        filterOnce(policy, contextService, vectorService, context, input, outputMimeType, options));
+
+    }
+
+    private BinaryDocumentFilterResult filterOnce(final Policy policy, final ContextService callerContextService,
+                                                  final VectorService vectorService, final String context,
+                                                  final byte[] input, final MimeType outputMimeType,
+                                                  final FilterOptions options) throws Exception {
+
         // One map of DOCUMENT-scoped replacements for the whole call, apart from the caller's context.
         final ContextService contextService = DocumentContextService.forDocument(callerContextService);
 
@@ -213,6 +227,12 @@ public class EmailFilterService extends BinaryFilterService {
 
         final EmailRedactor.Result result = EmailRedactor.redact(input, policy.getConfig().getEmail(),
                 fieldRedactor, attachmentRedactor);
+
+        // The first pass of a call with a document step only detects: it walks the message as the second does, so
+        // the parts match, and stops before the leftover check.
+        if (DocumentContextService.isRecording(contextService)) {
+            return BinaryDocumentFilterResult.detectedOnly(input, context);
+        }
 
         final List<Span> spans = new ArrayList<>();
         for (final EmailRedactor.Field field : result.fields()) {
@@ -501,6 +521,9 @@ public class EmailFilterService extends BinaryFilterService {
         final ContextService contextService = DocumentContextService.forDocument(
                 defaultContextService != null ? defaultContextService : new DefaultContextService());
         final VectorService vectorService = defaultVectorService != null ? defaultVectorService : new InMemoryVectorService();
+
+        DocumentPasses.warnStepsNotRun(contextService,
+                DocumentPasses.stepsOf(filterPolicyLoader.getFiltersForPolicy(policy, filterCache)));
 
         final EmailRedactor.FieldRedactor fieldRedactor = (index, text, html) -> {
             final List<Span> fieldSpans = new ArrayList<>();

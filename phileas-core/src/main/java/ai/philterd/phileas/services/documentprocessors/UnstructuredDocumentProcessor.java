@@ -26,11 +26,15 @@ import ai.philterd.phileas.model.filtering.TextFilterResult;
 import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.policy.config.Analysis;
 import ai.philterd.phileas.services.context.ContextService;
+import ai.philterd.phileas.services.context.DocumentContextService;
 import ai.philterd.phileas.services.disambiguation.SpanDisambiguationService;
 import ai.philterd.phileas.services.disambiguation.vector.VectorService;
 import ai.philterd.phileas.services.filters.postfilters.PostFilter;
 import ai.philterd.phileas.services.tokens.TokenCounter;
 import ai.philterd.phileas.services.tokens.WhitespaceTokenCounter;
+import org.apache.commons.lang3.Strings;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.apache.commons.codec.digest.DigestUtils;
 
 import java.util.ArrayList;
@@ -45,6 +49,8 @@ import static java.util.stream.Collectors.toList;
  * Processes and filters unstructured text documents.
  */
 public class UnstructuredDocumentProcessor implements DocumentProcessor {
+
+    private static final Logger LOGGER = LogManager.getLogger(UnstructuredDocumentProcessor.class);
 
     private final SpanDisambiguationService spanDisambiguationService;
     private final boolean incrementalRedactionsEnabled;
@@ -72,6 +78,11 @@ public class UnstructuredDocumentProcessor implements DocumentProcessor {
 
         final List<Span> identifiedSpans = detect(contextService, policy, filters, context, piece, input);
 
+        // The first pass of a call with a document step only detects: the text is returned as it is.
+        if(DocumentContextService.isRecording(contextService)) {
+            return unchanged(context, piece, input);
+        }
+
         return apply(vectorService, policy, postFilters, context, piece, input, identifiedSpans);
 
     }
@@ -84,13 +95,31 @@ public class UnstructuredDocumentProcessor implements DocumentProcessor {
     public List<Span> detect(final ContextService contextService, final Policy policy, final List<Filter> filters,
                              final String context, final int piece, final String input) throws Exception {
 
+        // The second pass of a call with a document step reuses what the first found in this part.
+        final DocumentContextService document = DocumentContextService.of(contextService);
+        if(document != null) {
+            final List<Span> recorded = document.recorded(filters, context, piece, input);
+            if(recorded != null) {
+                return recorded;
+            }
+            // Filtered correctly, but the document step did not see this part's spans.
+            if(document.isReplaying()) {
+                LOGGER.warn("A part of the document was not detected in the first pass, so the document step did not see it.");
+            }
+        }
+
         final List<Span> identifiedSpans = new LinkedList<>();
 
         for(final Filter filter : filters) {
 
-            final Filtered filtered = filter.filter(contextService, policy, context, piece, input);
+            // Spans are found without a strategy chosen or a replacement made; apply(...) does both.
+            final Filtered filtered = filter.detect(contextService, policy, context, piece, input);
             identifiedSpans.addAll(filtered.getSpans());
 
+        }
+
+        if(document != null) {
+            document.record(filters, context, piece, input, identifiedSpans);
         }
 
         return identifiedSpans;
@@ -105,9 +134,13 @@ public class UnstructuredDocumentProcessor implements DocumentProcessor {
                                   final List<PostFilter> postFilters, final String context, final int piece,
                                   final String input, final List<Span> spans) throws Exception {
 
+        // Choose each pending span's strategy, which decides whether it changes the text. Resolving overlaps
+        // depends on that, so it comes first; the replacement is made only for the spans that remain, below.
+        List<Span> identifiedSpans = select(spans);
+
         // Drop spans that yield to another first. Disambiguation gives spans covering the same text a single
         // filter type, which could otherwise be the type of the span that yields.
-        List<Span> identifiedSpans = Span.dropYieldingSpans(spans);
+        identifiedSpans = Span.dropYieldingSpans(identifiedSpans);
 
         // A policy can turn this off but not on: the service is a no-op when off globally.
         if(disambiguationAllowed(policy)) {
@@ -116,13 +149,6 @@ public class UnstructuredDocumentProcessor implements DocumentProcessor {
 
         // Resolve overlapping spans.
         identifiedSpans = Span.resolveOverlappingSpans(identifiedSpans, input);
-
-        // A span trimmed to the text another span does not cover is replaced by what its filter makes of that text.
-        for(final Span span : identifiedSpans) {
-            if(span.getMatchedText() != null) {
-                span.replaceTrimmedText();
-            }
-        }
 
         // Sort the spans based on the confidence.
         identifiedSpans.sort(Comparator.comparing(Span::getConfidence));
@@ -133,6 +159,10 @@ public class UnstructuredDocumentProcessor implements DocumentProcessor {
                 identifiedSpans = postFilter.filter(input, identifiedSpans);
             }
         }
+
+        // Make the replacements, from the text each span covers now that overlaps are resolved and post-filters
+        // have trimmed it.
+        identifiedSpans = replace(identifiedSpans);
 
         // The spans that will be persisted. Has to be a deep copy because the shift
         // below will change the indexes. Doing this to save the original locations of the spans.
@@ -192,6 +222,58 @@ public class UnstructuredDocumentProcessor implements DocumentProcessor {
         result.setReplacedRanges(replacedRanges);
         return result;
 
+    }
+
+    /**
+     * Chooses the strategy of each pending span, and removes a span that is kept only when it changes the text
+     * if no strategy applies to it.
+     */
+    private static List<Span> select(final List<Span> spans) throws Exception {
+
+        final List<Span> selected = new ArrayList<>(spans.size());
+
+        for(final Span span : spans) {
+            span.select();
+            if(!(span.isKeptOnlyWhenChanged() && span.isPending() && !span.isApplied())) {
+                selected.add(span);
+            }
+        }
+
+        return selected;
+
+    }
+
+    /**
+     * Makes the replacement of each pending span, and removes a span that is kept only when it changes the text
+     * if its replacement equals its text ignoring case. An ignored span is not replaced, so it is kept.
+     */
+    private static List<Span> replace(final List<Span> spans) throws Exception {
+
+        final List<Span> replaced = new ArrayList<>(spans.size());
+
+        for(final Span span : spans) {
+            final boolean keptOnlyWhenChanged = span.isKeptOnlyWhenChanged() && span.isPending()
+                    && span.isApplied() && !span.isIgnored();
+            span.replace();
+            if(!(keptOnlyWhenChanged && Strings.CI.equals(span.getReplacement(), span.getText()))) {
+                replaced.add(span);
+            }
+        }
+
+        return replaced;
+
+    }
+
+    /**
+     * The result for a part in the first pass of a call with a document step: the text as it is, with no spans.
+     * @param context The context.
+     * @param piece The piece number.
+     * @param input The part's text.
+     * @return The result.
+     */
+    public TextFilterResult unchanged(final String context, final int piece, final String input) {
+        return new TextFilterResult(input, context, piece, new Explanation(new ArrayList<>(), new ArrayList<>()),
+                new ArrayList<>(), tokenCounter.countTokens(input));
     }
 
 }

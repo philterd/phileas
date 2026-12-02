@@ -34,6 +34,7 @@ import ai.philterd.phileas.services.LeftoverChecker;
 import ai.philterd.phileas.services.ReviewSampler;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DocumentContextService;
+import ai.philterd.phileas.services.context.DocumentPasses;
 import ai.philterd.phileas.services.disambiguation.SpanDisambiguationServiceFactory;
 import ai.philterd.phileas.services.disambiguation.vector.VectorService;
 import ai.philterd.phileas.services.documentprocessors.DocumentProcessor;
@@ -51,6 +52,7 @@ import org.apache.hc.client5.http.classic.HttpClient;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -226,17 +228,45 @@ public class PdfFilterService extends BinaryFilterService {
                                              final byte[] input, final MimeType outputMimeType,
                                              final PdfPagePolicies pagePolicies, final FilterOptions options) throws Exception {
 
+        // In two passes when a policy of the call has a document step.
+        final List<Filter> allFilters = new ArrayList<>(filterPolicyLoader.getFiltersForPolicy(policy, filterCache));
+        if (pagePolicies != null) {
+            for (final PdfPagePolicies.Assignment assignment : pagePolicies.getAssignments()) {
+                allFilters.addAll(filterPolicyLoader.getFiltersForPolicy(assignment.policy(), filterCache));
+            }
+        }
+
+        return DocumentPasses.run(callerContextService, DocumentPasses.stepsOf(allFilters), contextService ->
+                filterOnce(policy, contextService, vectorService, context, input, outputMimeType, pagePolicies, options));
+
+    }
+
+    // The text extracted from a document, and the extractor, which knows its page count.
+    private record Extracted(PdfTextExtractor extractor, List<PdfLine> lines) {
+    }
+
+    private BinaryDocumentFilterResult filterOnce(final Policy policy, final ContextService callerContextService,
+                                                  final VectorService vectorService, final String context,
+                                                  final byte[] input, final MimeType outputMimeType,
+                                                  final PdfPagePolicies pagePolicies, final FilterOptions options) throws Exception {
+
         // One map of DOCUMENT-scoped replacements for the whole call, apart from the caller's context.
         final ContextService contextService = DocumentContextService.forDocument(callerContextService);
+        // The first pass of a call with a document step only detects, and renders nothing.
+        final boolean recording = DocumentContextService.isRecording(contextService);
 
         // One draw for the document, with the policy that also sets its rendering, not one per page or page policy.
         final boolean reviewSampled = ReviewSampler.isSelected(policy);
 
         final List<IncrementalRedaction> incrementalRedactions = new ArrayList<>();
 
-        // Get the lines of text from the PDF file.
-        final PdfTextExtractor pdfTextExtractor = new PdfTextExtractor(maxPages, maxPixelsPerPage, maxStreamBytes);
-        final List<PdfLine> pdfLines = pdfTextExtractor.getLines(input);
+        // Get the lines of text from the PDF file, once for both passes of a call with a document step.
+        final Extracted extracted = DocumentContextService.reuseAcrossPasses(contextService, ByteBuffer.wrap(input), () -> {
+            final PdfTextExtractor extractor = new PdfTextExtractor(maxPages, maxPixelsPerPage, maxStreamBytes);
+            return new Extracted(extractor, extractor.getLines(input));
+        });
+        final PdfTextExtractor pdfTextExtractor = extracted.extractor();
+        final List<PdfLine> pdfLines = extracted.lines();
 
         if (pagePolicies != null) {
             pagePolicies.validate(pdfTextExtractor.getPageCount());
@@ -287,67 +317,86 @@ public class PdfFilterService extends BinaryFilterService {
         final List<TextFilterResult> lineResults = new ArrayList<>(pdfLines.size());
         final List<List<Span>> lineSpans = new ArrayList<>(pdfLines.size());
 
-        // Process each line looking for sensitive information in each line.
-        for (final PdfLine pdfLine : pdfLines) {
+        // Lines a wrapped value reaches, set by the pairs.
+        final boolean[] wrapped = new boolean[pdfLines.size()];
 
-            final PdfPagePolicies.Assignment assignment = assignmentFor(pagePolicies, pdfLine);
-            final Policy linePolicy = assignment == null ? policy : assignment.policy();
+        // Lines, and lines detected in pairs, are cut from the page's text, so a value can be cut at their edges.
+        DocumentContextService.beginCutParts(contextService);
+        try {
 
-            final List<Filter> filters = filtersByAssignment.get(assignment);
+            // Process each line looking for sensitive information in each line.
+            for (final PdfLine pdfLine : pdfLines) {
 
-            // A policy may have no filters, only bounding boxes, so there is nothing to look for in its text.
-            if (filters.isEmpty()) {
-                lineResults.add(null);
-                lineSpans.add(null);
-                continue;
+                final PdfPagePolicies.Assignment assignment = assignmentFor(pagePolicies, pdfLine);
+                final Policy linePolicy = assignment == null ? policy : assignment.policy();
+
+                final List<Filter> filters = filtersByAssignment.get(assignment);
+
+                // A policy may have no filters, only bounding boxes, so there is nothing to look for in its text.
+                if (filters.isEmpty()) {
+                    lineResults.add(null);
+                    lineSpans.add(null);
+                    continue;
+                }
+
+                final int piece = 0;
+                tokens += tokenCounter.countTokens(pdfLine.getText());
+
+                // Process the text.
+                final TextFilterResult textFilterResult = unstructuredDocumentProcessor.process(contextService, vectorService,
+                        linePolicy, filters, postFiltersByAssignment.get(assignment), context, piece, pdfLine.getText());
+
+                // Add the incremental redactions to the list.
+                incrementalRedactions.addAll(textFilterResult.getIncrementalRedactions());
+
+                lineResults.add(textFilterResult);
+                lineSpans.add(new ArrayList<>(textFilterResult.getExplanation().appliedSpans()));
+
             }
 
-            final int piece = 0;
-            tokens += tokenCounter.countTokens(pdfLine.getText());
+            // A value that wraps onto the line below is found by filtering each line together with that line.
+            for (int above = 0; above < pdfLines.size(); above++) {
 
-            // Process the text.
-            final TextFilterResult textFilterResult = unstructuredDocumentProcessor.process(contextService, vectorService,
-                    linePolicy, filters, postFiltersByAssignment.get(assignment), context, piece, pdfLine.getText());
+                final int below = PdfLine.lineBelow(pdfLines, above);
+                if (below < 0 || lineResults.get(above) == null || lineResults.get(below) == null) {
+                    continue;
+                }
 
-            // Add the incremental redactions to the list.
-            incrementalRedactions.addAll(textFilterResult.getIncrementalRedactions());
+                final PdfPagePolicies.Assignment assignment = assignmentFor(pagePolicies, pdfLines.get(above));
+                final String aboveText = pdfLines.get(above).getText();
+                final String belowText = pdfLines.get(below).getText();
 
-            lineResults.add(textFilterResult);
-            lineSpans.add(new ArrayList<>(textFilterResult.getExplanation().appliedSpans()));
+                final TextFilterResult joined = unstructuredDocumentProcessor.process(contextService, vectorService,
+                        assignment == null ? policy : assignment.policy(), filtersByAssignment.get(assignment),
+                        postFiltersByAssignment.get(assignment), context, 0, aboveText + "\n" + belowText);
 
+                // Only a value with text on both lines is new; the rest was found line by line.
+                for (final Span span : joined.getExplanation().appliedSpans()) {
+                    final int belowEnd = span.getCharacterEnd() - aboveText.length() - 1;
+                    if (span.getCharacterStart() < aboveText.length() && belowEnd > 0
+                            && !aboveText.substring(span.getCharacterStart()).isBlank()
+                            && !belowText.substring(0, belowEnd).isBlank()) {
+                        addPart(lineSpans.get(above), aboveText, span, span.getCharacterStart(), aboveText.length(),
+                                span.getReplacement());
+                        addPart(lineSpans.get(below), belowText, span, 0, belowEnd, "");
+                        wrapped[above] = true;
+                        wrapped[below] = true;
+                    }
+                }
+
+            }
+
+        } finally {
+            DocumentContextService.endCutParts(contextService);
         }
 
-        // A value that wraps onto the line below is found by filtering each line together with that line.
-        final boolean[] wrapped = new boolean[pdfLines.size()];
-        for (int above = 0; above < pdfLines.size(); above++) {
-
-            final int below = PdfLine.lineBelow(pdfLines, above);
-            if (below < 0 || lineResults.get(above) == null || lineResults.get(below) == null) {
-                continue;
+        if (recording) {
+            // The metadata is filtered as text output does, so its parts are detected too.
+            if (textOutput && options.isTextMetadata()) {
+                redactMetadata(policy, filtersByAssignment.get(null), postFiltersByAssignment.get(null),
+                        contextService, vectorService, context, pdfTextExtractor, redactedText, incrementalRedactions);
             }
-
-            final PdfPagePolicies.Assignment assignment = assignmentFor(pagePolicies, pdfLines.get(above));
-            final String aboveText = pdfLines.get(above).getText();
-            final String belowText = pdfLines.get(below).getText();
-
-            final TextFilterResult joined = unstructuredDocumentProcessor.process(contextService, vectorService,
-                    assignment == null ? policy : assignment.policy(), filtersByAssignment.get(assignment),
-                    postFiltersByAssignment.get(assignment), context, 0, aboveText + "\n" + belowText);
-
-            // Only a value with text on both lines is new; the rest was found line by line.
-            for (final Span span : joined.getExplanation().appliedSpans()) {
-                final int belowEnd = span.getCharacterEnd() - aboveText.length() - 1;
-                if (span.getCharacterStart() < aboveText.length() && belowEnd > 0
-                        && !aboveText.substring(span.getCharacterStart()).isBlank()
-                        && !belowText.substring(0, belowEnd).isBlank()) {
-                    addPart(lineSpans.get(above), aboveText, span, span.getCharacterStart(), aboveText.length(),
-                            span.getReplacement());
-                    addPart(lineSpans.get(below), belowText, span, 0, belowEnd, "");
-                    wrapped[above] = true;
-                    wrapped[below] = true;
-                }
-            }
-
+            return BinaryDocumentFilterResult.detectedOnly(input, context);
         }
 
         for (int index = 0; index < pdfLines.size(); index++) {

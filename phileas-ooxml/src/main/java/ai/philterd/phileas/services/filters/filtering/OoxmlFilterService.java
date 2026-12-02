@@ -35,6 +35,7 @@ import ai.philterd.phileas.services.LeftoverChecker;
 import ai.philterd.phileas.services.ReviewSampler;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DocumentContextService;
+import ai.philterd.phileas.services.context.DocumentPasses;
 import ai.philterd.phileas.services.context.DefaultContextService;
 import ai.philterd.phileas.services.disambiguation.SpanDisambiguationServiceFactory;
 import ai.philterd.phileas.services.disambiguation.vector.InMemoryVectorService;
@@ -172,8 +173,23 @@ public class OoxmlFilterService extends BinaryFilterService {
                                              final byte[] input, final MimeType outputMimeType,
                                              final FilterOptions filterOptions) throws Exception {
 
+        // In two passes when the policy has a document step.
+        return DocumentPasses.run(callerContextService,
+                DocumentPasses.stepsOf(filterPolicyLoader.getFiltersForPolicy(policy, filterCache)), contextService ->
+                        filterOnce(policy, contextService, vectorService, context, input, outputMimeType, filterOptions));
+
+    }
+
+    private BinaryDocumentFilterResult filterOnce(final Policy policy, final ContextService callerContextService,
+                                                  final VectorService vectorService, final String context,
+                                                  final byte[] input, final MimeType outputMimeType,
+                                                  final FilterOptions filterOptions) throws Exception {
+
         // One map of DOCUMENT-scoped replacements for the whole call, apart from the caller's context.
         final ContextService contextService = DocumentContextService.forDocument(callerContextService);
+        // The first pass of a call with a document step only detects: it walks the document as the second does,
+        // so the parts match, and stops before the leftover check.
+        final boolean recording = DocumentContextService.isRecording(contextService);
 
         // One draw for the document, not one per paragraph or cell.
         final boolean reviewSampled = ReviewSampler.isSelected(policy);
@@ -191,11 +207,16 @@ public class OoxmlFilterService extends BinaryFilterService {
                 tokens, embeddedWarnings);
 
         if (textOutput) {
-            return filterToText(policy, type, input, textFilter, columnRules, context, incrementalRedactions, tokens,
-                    reviewSampled, filterOptions);
+            final BinaryDocumentFilterResult result = filterToText(policy, type, input, textFilter, columnRules, context,
+                    incrementalRedactions, tokens, reviewSampled, filterOptions, recording);
+            return recording ? BinaryDocumentFilterResult.detectedOnly(input, context) : result;
         }
 
         final OoxmlRedactionResult result = redactDocument(type, input, textFilter, callOptions(policy), columnRules);
+
+        if (recording) {
+            return BinaryDocumentFilterResult.detectedOnly(input, context);
+        }
         final List<RedactionWarning> warnings = warnings(result.warnings(), embeddedWarnings);
 
         final List<Span> spans = new ArrayList<>();
@@ -321,7 +342,8 @@ public class OoxmlFilterService extends BinaryFilterService {
                                                     final TextFilter textFilter, final ColumnRules columnRules,
                                                     final String context, final List<IncrementalRedaction> incrementalRedactions,
                                                     final long[] tokens, final boolean reviewSampled,
-                                                    final FilterOptions filterOptions) throws Exception {
+                                                    final FilterOptions filterOptions,
+                                                    final boolean recording) throws Exception {
 
         final boolean metadata = filterOptions.isTextMetadata();
         final OoxmlTextResult result = type == OoxmlDocumentType.DOCX
@@ -338,7 +360,7 @@ public class OoxmlFilterService extends BinaryFilterService {
             }
         }
 
-        final LeftoverCheckResult leftoverCheck = LeftoverChecker.isDue(policy, filterOptions)
+        final LeftoverCheckResult leftoverCheck = !recording && LeftoverChecker.isDue(policy, filterOptions)
                 ? runLeftoverCheck(() -> textLeftoverCheck(policy, result.text().parts(), filterOptions)) : null;
 
         return new BinaryDocumentFilterResult(null, result.text().build(), context, new Explanation(spans, spans),
@@ -407,6 +429,10 @@ public class OoxmlFilterService extends BinaryFilterService {
         // One map of DOCUMENT-scoped replacements for the whole call, apart from the caller's context.
         final ContextService contextService = DocumentContextService.forDocument(callerContextService);
 
+        // Text that is not a paragraph or cell is filtered again here, without the policy's document steps.
+        DocumentPasses.warnStepsNotRun(contextService,
+                DocumentPasses.stepsOf(filterPolicyLoader.getFiltersForPolicy(policy, filterCache)));
+
         final OoxmlDocumentType type = documentType(input, outputMimeType);
 
         final List<OfficeRedactionSpan> officeSpans = new ArrayList<>();
@@ -431,16 +457,43 @@ public class OoxmlFilterService extends BinaryFilterService {
                                   final long[] tokens) throws Exception {
         final List<Filter> filters = filterPolicyLoader.getFiltersForPolicy(policy, filterCache);
         final List<PostFilter> postFilters = getPostFiltersForPolicy(policy);
-        return text -> {
-            tokens[0] += tokenCounter.countTokens(text);
-            try {
-                final TextFilterResult result = unstructuredDocumentProcessor.process(contextService, vectorService,
-                        policy, filters, postFilters, context, 0, text);
-                incrementalRedactions.addAll(result.getIncrementalRedactions());
-                return result;
-            } catch (final Exception e) {
-                throw new IllegalStateException("Unable to filter document text.", e);
+        return new TextFilter() {
+
+            @Override
+            public TextFilterResult apply(final String text) {
+                tokens[0] += tokenCounter.countTokens(text);
+                try {
+                    final TextFilterResult result = unstructuredDocumentProcessor.process(contextService, vectorService,
+                            policy, filters, postFilters, context, 0, text);
+                    incrementalRedactions.addAll(result.getIncrementalRedactions());
+                    return result;
+                } catch (final Exception e) {
+                    throw new IllegalStateException("Unable to filter document text.", e);
+                }
             }
+
+            // Each worksheet row is a unit of its own for a document step, and a workbook's content outside its rows
+            // belongs to none.
+            @Override
+            public void beginWorkbook() {
+                DocumentContextService.beginNoUnit(contextService);
+            }
+
+            @Override
+            public void endWorkbook() {
+                DocumentContextService.endNoUnit(contextService);
+            }
+
+            @Override
+            public void beginRow() {
+                DocumentContextService.beginUnit(contextService);
+            }
+
+            @Override
+            public void endRow() {
+                DocumentContextService.endUnit(contextService);
+            }
+
         };
     }
 
@@ -488,6 +541,11 @@ public class OoxmlFilterService extends BinaryFilterService {
 
             @Override
             public String replace(final List<ColumnFilterStrategy> strategies, final String value) {
+                // A whole-column replacement is not detected, so the first pass of a call with a document step
+                // leaves the cell as it is.
+                if (DocumentContextService.isRecording(contextService)) {
+                    return value;
+                }
                 final ColumnFilter columnFilter = columnFilterCache.computeIfAbsent(
                         policy.getCacheKey() + "\n" + GSON.toJson(strategies),
                         key -> filterPolicyLoader.getColumnFilter(policy, strategies));

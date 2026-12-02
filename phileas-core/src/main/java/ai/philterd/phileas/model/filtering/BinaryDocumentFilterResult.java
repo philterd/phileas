@@ -20,6 +20,7 @@ import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
 
 import java.util.LinkedHashSet;
+import java.util.ArrayList;
 import java.util.List;
 
 public final class BinaryDocumentFilterResult extends AbstractFilterResult {
@@ -34,6 +35,19 @@ public final class BinaryDocumentFilterResult extends AbstractFilterResult {
 
     // Null when there are none, so a result without warnings serializes as before.
     private final List<RedactionWarning> warnings;
+
+    /**
+     * The result of the first pass of a call with a document step, which only detects: the document as it was
+     * given, with no spans. The call returns the second pass's result, so this is seen only by an outer call, such
+     * as an email whose attachment this is, during its own first pass.
+     * @param document The input document.
+     * @param context The context.
+     * @return The result.
+     */
+    public static BinaryDocumentFilterResult detectedOnly(final byte[] document, final String context) {
+        return new BinaryDocumentFilterResult(document, context,
+                new Explanation(new ArrayList<>(), new ArrayList<>()), 0, new ArrayList<>());
+    }
 
     public BinaryDocumentFilterResult(byte[] document, String context, Explanation explanation, long tokens, List<IncrementalRedaction> incrementalRedactions) {
         this(document, context, explanation, tokens, incrementalRedactions, false);

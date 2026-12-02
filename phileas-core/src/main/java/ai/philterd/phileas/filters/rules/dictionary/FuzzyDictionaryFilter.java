@@ -20,6 +20,7 @@ import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Filtered;
 import ai.philterd.phileas.model.filtering.Position;
 import ai.philterd.phileas.model.filtering.Replacement;
+import ai.philterd.phileas.model.filtering.Replacer;
 import ai.philterd.phileas.model.filtering.SensitivityLevel;
 import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.policy.Policy;
@@ -284,17 +285,17 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
         final String[] window = getWindow(text, characterStart, characterEnd);
 
         // Get the replacement token or the original token if no filter strategy conditions are met.
-        final Replacement replacement = getReplacement(contextService, policy, context, token,
-                window, confidence, classification, null);
+        final Replacer replacer = replacer(contextService, policy, context, window, confidence, classification, null);
+        final Replacement replacement = initialReplacement(contextService, replacer, token);
 
         // Add the span to the list.
-        final Span span = Span.make(characterStart, characterEnd, getFilterType(), context,
+        final Span span = pend(Span.make(characterStart, characterEnd, getFilterType(), context,
                 confidence, token, replacement.getReplacement(),
-                replacement.getSalt(), ignored, replacement.isApplied(), window, priority);
+                replacement.getSalt(), ignored, replacement.isApplied(), window, priority), contextService);
 
         span.setColor(replacement.getColor());
         span.setClassification(classification);
-        span.setReplacer(t -> getReplacement(contextService, policy, context, t, window, confidence, classification, null));
+        span.setReplacer(replacer);
 
         return span;
 

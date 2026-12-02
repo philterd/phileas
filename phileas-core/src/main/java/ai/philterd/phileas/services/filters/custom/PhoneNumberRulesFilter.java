@@ -20,6 +20,7 @@ import ai.philterd.phileas.filters.rules.RulesFilter;
 import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Filtered;
 import ai.philterd.phileas.model.filtering.Replacement;
+import ai.philterd.phileas.model.filtering.Replacer;
 import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.policy.filters.PhoneNumber;
@@ -180,16 +181,17 @@ public class PhoneNumberRulesFilter extends RulesFilter {
                 final double finalConfidence = confidence;
                 final String[] window = getWindow(input, match.start(), match.end());
                 final String classification = "";
-                final Replacement replacement = getReplacement(contextService, policy, context, text, window, confidence,
+                final Replacer replacer = replacer(contextService, policy, context, window, finalConfidence,
                         classification, null);
+                final Replacement replacement = initialReplacement(contextService, replacer, text);
                 final boolean isIgnored = isIgnored(text);
 
-                final Span span = Span.make(match.start(), match.end(), getFilterType(), context, confidence,
-                        text, replacement.getReplacement(), replacement.getSalt(), isIgnored, replacement.isApplied(), window, priority);
+                final Span span = pend(Span.make(match.start(), match.end(), getFilterType(), context, confidence,
+                        text, replacement.getReplacement(), replacement.getSalt(), isIgnored, replacement.isApplied(), window, priority),
+                        contextService);
 
                 span.setColor(replacement.getColor());
-                span.setReplacer(t -> getReplacement(contextService, policy, context, t, window, finalConfidence,
-                        classification, null));
+                span.setReplacer(replacer);
                 spans.add(span);
 
             }

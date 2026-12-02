@@ -89,6 +89,7 @@ public final class XlsxRedactor {
      */
     public static OoxmlRedactionResult redact(final byte[] input, final TextFilter filter,
                                               final OoxmlRedactionOptions options, final ColumnRules rules) throws IOException {
+        filter.beginWorkbook();
         try (OoxmlPackage pkg = new OoxmlPackage(input)) {
             final List<RedactionWarning> warnings = new ArrayList<>();
             final List<OfficeRedactionSpan> captured = redactOpen(pkg, filter, options, rules, warnings);
@@ -96,6 +97,8 @@ public final class XlsxRedactor {
             scanChartEmbeddings(pkg, options.getWorksheet(), filter, rules, options, true, captured, order);
             EmbeddedObjectRedactor.process(pkg, filter, rules, options, options.excelRemovesUninspectableObjects(), true, captured, order);
             return new OoxmlRedactionResult(pkg.save(), captured, warnings);
+        } finally {
+            filter.endWorkbook();
         }
     }
 
@@ -297,6 +300,9 @@ public final class XlsxRedactor {
         PackagePart currentPart = null;
         int cellIndex = 0;
         boolean anyCellRedacted = false;
+        // The row the cells being filtered are in, so the filter can treat each row as a unit.
+        PackagePart rowPart = null;
+        int row = -1;
 
         if (cellText != null) {
             for (final Worksheet sheet : worksheets(pkg, worksheet)) {
@@ -304,87 +310,101 @@ public final class XlsxRedactor {
             }
         }
 
-        for (final CellRef c : enumerateCells(pkg, worksheet)) {
-            final int currentIndex = cellIndex++;
-            final Element cell = c.cell();
-            if (c.part() != currentPart) {
-                currentPart = c.part();
-                columnHeaders.clear();
-            }
-            final SheetPlan plan = plans.computeIfAbsent(c.part(),
-                    part -> SheetPlan.of(pkg, part, c.sheet(), rules, headerStrings, warnings));
-            final boolean header = plan.isHeader(c);
-            // A formula cell's cached value can copy a now-redacted value. With the option off, formula
-            // cells are left alone; with it on, the cached value is scanned like any other cell.
-            if (hasFormula(cell) && !options.excelRedactsFormulaCaches()) {
-                continue;
-            }
-            final String original = getCellText(cell, sharedStrings);
-            if (original.isEmpty()) {
-                continue;
-            }
-            if (options.isUseHeaderContext() && plan.isLastHeaderRow(c)) {
-                columnHeaders.put(c.column(), original);
-            }
-            if (fullColumns.contains(c.column())) {
-                if (header) {
-                    emit(cellText, c, plan, original, List.of());
-                    continue; // the column's header label is kept
+        try {
+            for (final CellRef c : enumerateCells(pkg, worksheet)) {
+                final int currentIndex = cellIndex++;
+                final Element cell = c.cell();
+                if (c.part() != rowPart || c.row() != row) {
+                    if (rowPart != null) {
+                        filter.endRow();
+                    }
+                    rowPart = c.part();
+                    row = c.row();
+                    filter.beginRow();
                 }
-                emit(cellText, c, plan, COLUMN_REPLACEMENT, whole(COLUMN_REPLACEMENT));
-                setCellText(cell, COLUMN_REPLACEMENT);
-                pkg.markDirty(c.part());
-                anyCellRedacted = true;
-                captured.add(new OfficeRedactionSpan(order.next(), currentIndex, 0, original.length(), original,
-                        COLUMN_REPLACEMENT, COLUMN_CLASSIFICATION));
-                continue;
-            }
-            TextFilter cellFilter = filter;
-            if (plan.hasRules()) {
-                if (header) {
-                    emit(cellText, c, plan, original, List.of());
-                    continue; // header rows are never redacted under column rules
+                if (c.part() != currentPart) {
+                    currentPart = c.part();
+                    columnHeaders.clear();
                 }
-                final Handling handling = plan.handling(c.column());
-                if (handling.kind() == Handling.Kind.IGNORE) {
+                final SheetPlan plan = plans.computeIfAbsent(c.part(),
+                        part -> SheetPlan.of(pkg, part, c.sheet(), rules, headerStrings, warnings));
+                final boolean header = plan.isHeader(c);
+                // A formula cell's cached value can copy a now-redacted value. With the option off, formula
+                // cells are left alone; with it on, the cached value is scanned like any other cell.
+                if (hasFormula(cell) && !options.excelRedactsFormulaCaches()) {
                     continue;
                 }
-                if (handling.kind() == Handling.Kind.REDACT) {
-                    final String replacement = rules.replace(handling.strategies(), original);
-                    emit(cellText, c, plan, replacement, whole(replacement));
-                    setCellText(cell, replacement);
+                final String original = getCellText(cell, sharedStrings);
+                if (original.isEmpty()) {
+                    continue;
+                }
+                if (options.isUseHeaderContext() && plan.isLastHeaderRow(c)) {
+                    columnHeaders.put(c.column(), original);
+                }
+                if (fullColumns.contains(c.column())) {
+                    if (header) {
+                        emit(cellText, c, plan, original, List.of());
+                        continue; // the column's header label is kept
+                    }
+                    emit(cellText, c, plan, COLUMN_REPLACEMENT, whole(COLUMN_REPLACEMENT));
+                    setCellText(cell, COLUMN_REPLACEMENT);
                     pkg.markDirty(c.part());
                     anyCellRedacted = true;
                     captured.add(new OfficeRedactionSpan(order.next(), currentIndex, 0, original.length(), original,
-                            replacement, COLUMN_CLASSIFICATION));
+                            COLUMN_REPLACEMENT, COLUMN_CLASSIFICATION));
                     continue;
                 }
-                if (handling.kind() == Handling.Kind.FILTER) {
-                    cellFilter = plan.filter(handling.filters());
+                TextFilter cellFilter = filter;
+                if (plan.hasRules()) {
+                    if (header) {
+                        emit(cellText, c, plan, original, List.of());
+                        continue; // header rows are never redacted under column rules
+                    }
+                    final Handling handling = plan.handling(c.column());
+                    if (handling.kind() == Handling.Kind.IGNORE) {
+                        continue;
+                    }
+                    if (handling.kind() == Handling.Kind.REDACT) {
+                        final String replacement = rules.replace(handling.strategies(), original);
+                        emit(cellText, c, plan, replacement, whole(replacement));
+                        setCellText(cell, replacement);
+                        pkg.markDirty(c.part());
+                        anyCellRedacted = true;
+                        captured.add(new OfficeRedactionSpan(order.next(), currentIndex, 0, original.length(), original,
+                                replacement, COLUMN_CLASSIFICATION));
+                        continue;
+                    }
+                    if (handling.kind() == Handling.Kind.FILTER) {
+                        cellFilter = plan.filter(handling.filters());
+                    }
+                }
+                if (!isScannableCell(cell)) {
+                    continue; // boolean and error cells carry no free text
+                }
+                final String contextHeader = options.isUseHeaderContext() && !header ? columnHeaders.get(c.column()) : null;
+                final DetectedCell detected = detectCell(original, contextHeader, cellFilter);
+                if (detected.filteredText().equals(original)) {
+                    emit(cellText, c, plan, original, List.of());
+                    continue;
+                }
+                if (cellText != null) {
+                    final OfficeSpanMath.Applied applied = OfficeSpanMath.applyRangesTracked(original,
+                            OfficeSpanMath.ranges(detected.spans()));
+                    emit(cellText, c, plan, detected.filteredText(),
+                            applied.text().equals(detected.filteredText()) ? applied.replacedRanges() : List.of());
+                }
+                setCellText(cell, detected.filteredText());
+                pkg.markDirty(c.part());
+                anyCellRedacted = true;
+                final List<Span> sorted = new ArrayList<>(detected.spans());
+                sorted.sort(Comparator.comparingInt(Span::getCharacterStart));
+                for (final Span s : sorted) {
+                    captured.add(OfficeSpanMath.entity(s, original, currentIndex, null, order));
                 }
             }
-            if (!isScannableCell(cell)) {
-                continue; // boolean and error cells carry no free text
-            }
-            final String contextHeader = options.isUseHeaderContext() && !header ? columnHeaders.get(c.column()) : null;
-            final DetectedCell detected = detectCell(original, contextHeader, cellFilter);
-            if (detected.filteredText().equals(original)) {
-                emit(cellText, c, plan, original, List.of());
-                continue;
-            }
-            if (cellText != null) {
-                final OfficeSpanMath.Applied applied = OfficeSpanMath.applyRangesTracked(original,
-                        OfficeSpanMath.ranges(detected.spans()));
-                emit(cellText, c, plan, detected.filteredText(),
-                        applied.text().equals(detected.filteredText()) ? applied.replacedRanges() : List.of());
-            }
-            setCellText(cell, detected.filteredText());
-            pkg.markDirty(c.part());
-            anyCellRedacted = true;
-            final List<Span> sorted = new ArrayList<>(detected.spans());
-            sorted.sort(Comparator.comparingInt(Span::getCharacterStart));
-            for (final Span s : sorted) {
-                captured.add(OfficeSpanMath.entity(s, original, currentIndex, null, order));
+        } finally {
+            if (rowPart != null) {
+                filter.endRow();
             }
         }
 
@@ -442,6 +462,7 @@ public final class XlsxRedactor {
     public static OoxmlTextResult redactToText(final byte[] input, final TextFilter filter,
                                                final OoxmlRedactionOptions options, final ColumnRules rules,
                                                final boolean metadata) throws IOException {
+        filter.beginWorkbook();
         try (OoxmlPackage pkg = new OoxmlPackage(input)) {
             final OfficeRedactedText text = new OfficeRedactedText();
             final Map<String, String> properties = metadata && !options.excelRemovesDocumentProperties()
@@ -456,6 +477,8 @@ public final class XlsxRedactor {
                 }
             }
             return new OoxmlTextResult(text, captured, warnings);
+        } finally {
+            filter.endWorkbook();
         }
     }
 
@@ -1229,7 +1252,13 @@ public final class XlsxRedactor {
             // The column rules apply as they do to the outer workbook. A header that matches no column here is
             // passed to the call marked as embedded, since an embedded workbook often holds only some of the columns.
             final List<RedactionWarning> warnings = new ArrayList<>();
-            final List<OfficeRedactionSpan> redacted = redactOpen(pkg, filter, options.forEmbedded(), rules, warnings);
+            final List<OfficeRedactionSpan> redacted;
+            filter.beginWorkbook();
+            try {
+                redacted = redactOpen(pkg, filter, options.forEmbedded(), rules, warnings);
+            } finally {
+                filter.endWorkbook();
+            }
             if (rules != null) {
                 for (final RedactionWarning warning : warnings) {
                     rules.warn(warning.asEmbedded());

@@ -20,9 +20,11 @@ import ai.philterd.phileas.filters.dynamic.NerFilter;
 import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Filtered;
 import ai.philterd.phileas.model.filtering.Replacement;
+import ai.philterd.phileas.model.filtering.Replacer;
 import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.services.context.ContextService;
+import ai.philterd.phileas.services.context.DetectionContextService;
 import ai.philterd.phileas.utils.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -262,9 +264,11 @@ public class PhEyeFilter extends NerFilter {
                             final FilterType filterType, final String text, final  String[] window,
                             final String classification, final int start, final int end, final double confidence) throws Exception {
 
-        final Replacement replacement = getReplacement(contextService, policy, context, text, window, confidence, classification, null);
+        final Replacer replacer = replacer(contextService, policy, context, window, confidence, classification, null);
+        final Replacement replacement = initialReplacement(contextService, replacer, text);
+        final boolean detecting = DetectionContextService.isDetecting(contextService);
 
-        if(Strings.CI.equals(replacement.getReplacement(), text)) {
+        if(!detecting && Strings.CI.equals(replacement.getReplacement(), text)) {
 
             // If the replacement is the same as the token then there is no span.
             // A condition in the strategy excluded it.
@@ -276,14 +280,19 @@ public class PhEyeFilter extends NerFilter {
             // Is this term ignored?
             final boolean ignored = isIgnored(text);
 
-            final Span span = Span.make(start, end, filterType, context, confidence, text,
-                    replacement.getReplacement(), replacement.getSalt(), ignored, replacement.isApplied(), window, priority);
+            final Span span = pend(Span.make(start, end, filterType, context, confidence, text,
+                    replacement.getReplacement(), replacement.getSalt(), ignored, replacement.isApplied(), window, priority),
+                    contextService);
+
+            // Detected without a replacement, the span is removed later if no strategy applies or its
+            // replacement equals its text, as it would have been here.
+            span.setKeptOnlyWhenChanged(detecting);
 
             // The span's classification is the model's label, as the model returned it, so a caller can tell
             // what the model found even when the label has no filter type of its own.
             span.setClassification(classification);
             span.setColor(replacement.getColor());
-            span.setReplacer(t -> getReplacement(contextService, policy, context, t, window, confidence, classification, null));
+            span.setReplacer(replacer);
 
             return span;
 

@@ -492,6 +492,20 @@ public abstract class AbstractFilterStrategy {
         return STANDARD_STRATEGIES;
     }
 
+    /**
+     * The work this strategy needs done once per unit of a document before strategies are chosen, such as finding
+     * the identifier a keyed date shift uses. A policy with any strategy that has one is filtered in two passes (see
+     * {@link ai.philterd.phileas.services.context.DocumentPasses}). The same step object should be returned each
+     * time, so it runs once however many strategies share it. The step runs for the policy's own strategies; a
+     * copy of the strategy, such as one a CSV or Excel column rule filters with, reads what it stored by key, so
+     * the key must not depend on the strategy or step object. Calls running at the same time share the step, so it
+     * must keep what it finds in the unit, not in its own fields.
+     * @return The step, or {@code null}, the default, if the strategy needs none.
+     */
+    public ai.philterd.phileas.services.context.DocumentStep getDocumentStep() {
+        return null;
+    }
+
     public String getColor() {
         return color;
     }

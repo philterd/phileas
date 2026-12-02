@@ -93,11 +93,29 @@ public class VectorBasedSpanDisambiguationService extends AbstractSpanDisambigua
                 // The "ambiguous span" is any of the spans in the list since they only differ by filter type.
                 final FilterType disambiguatedFilterType = disambiguate(vectorService, context, filterTypes, span);
 
-                // Update the filter type on the span.
-                span.setFilterType(disambiguatedFilterType);
+                // Keep the span of the winning filter type, which carries that type's strategies, rather than
+                // giving this span the winning type and keeping a replacement its own strategies chose. A span
+                // the winning type has no span for (not expected) is relabelled, as before.
+                final Span winner = span.getFilterType() == disambiguatedFilterType ? span
+                        : identicalSpans.stream().filter(other -> other.getFilterType() == disambiguatedFilterType)
+                                .findFirst().orElse(null);
 
-                // Add the span to the disambiguated list.
-                disambiguatedSpans.add(span);
+                if(winner != null) {
+                    disambiguatedSpans.add(winner);
+                    // A winner that changes no text, because no strategy of its type applies or it is ignored,
+                    // would otherwise leave the text unredacted: the spans of the other types that do change it
+                    // are kept too, and resolving overlaps chooses among them.
+                    if(!winner.isApplied() || winner.isIgnored()) {
+                        if(span.isApplied() && !span.isIgnored()) {
+                            disambiguatedSpans.add(span);
+                        }
+                        identicalSpans.stream().filter(other -> other.isApplied() && !other.isIgnored())
+                                .forEach(disambiguatedSpans::add);
+                    }
+                } else {
+                    span.setFilterType(disambiguatedFilterType);
+                    disambiguatedSpans.add(span);
+                }
 
             } else {
 

@@ -99,8 +99,19 @@ public final class Span {
     // The cue word the span's value was found after, or null if it was not found by a cue word.
     private transient Cue cue;
 
-    // Makes the replacement again when the span's text is trimmed, or null if the span's filter did not set one.
+    // Chooses the span's strategy and makes its replacement as its filter would, or null if the filter set none.
     private transient Replacer replacer;
+
+    // Whether the span was detected without a strategy chosen or a replacement made, which select() and
+    // replace() then do.
+    private transient boolean pending;
+
+    // The strategy select() chose for a pending span, or null before it runs.
+    private transient Selection selection;
+
+    // Whether the span is removed when no strategy applies, or its replacement equals its text ignoring case,
+    // as a PhEye span is.
+    private transient boolean keptOnlyWhenChanged;
 
     // What the span's filter matched, when the span was trimmed to less than that; otherwise null.
     private transient String matchedText;
@@ -199,6 +210,9 @@ public final class Span {
         copy.setCue(cue);
         copy.setReplacer(replacer);
         copy.setMatchedText(matchedText);
+        copy.pending = pending;
+        copy.selection = selection;
+        copy.keptOnlyWhenChanged = keptOnlyWhenChanged;
 
         return copy;
 
@@ -956,26 +970,91 @@ public final class Span {
     }
 
     /**
-     * Makes this span's replacement again from its current text, after resolving overlapping spans trimmed
-     * it, so the replacement corresponds to the text the span reports. The replacement is kept if the
-     * span was not trimmed, its filter set no {@link Replacer}, or a strategy's condition is not met by the
-     * trimmed text, so the text the span covers is still replaced.
-     * @throws Exception Thrown if the replacement cannot be made.
+     * Chooses a pending span's strategy from its text, and sets whether it applies and its color. A span already
+     * marked as not applied stays so. Does nothing for a span that is not pending or has no {@link Replacer}.
+     * @throws Exception Thrown if a condition cannot be evaluated.
      */
-    public void replaceTrimmedText() throws Exception {
+    public void select() throws Exception {
 
-        if (matchedText == null || replacer == null) {
+        if (!pending || replacer == null) {
             return;
         }
 
-        final Replacement remade = replacer.replace(text);
+        // A span its filter marked as not applied after finding it, such as a zip code that does not exist,
+        // stays that way.
+        selection = replacer.select(text);
+        applied = applied && selection.isApplied();
+        color = selection.getColor();
 
-        if (remade.isApplied()) {
-            replacement = remade.getReplacement();
-            salt = remade.getSalt();
-            color = remade.getColor();
+    }
+
+    /**
+     * Makes a pending span's replacement from its current text, with the strategy {@link #select()} chose, and
+     * marks it no longer pending. A span that is not applied, or is ignored, is not replaced: its replacement is
+     * its text, and nothing is computed for it, so nothing is stored for it in a context. Does nothing for a span
+     * that is not pending.
+     * @throws IllegalStateException Thrown for a pending span that is applied and not ignored but has no
+     *         {@link Replacer}, which would otherwise be left unreplaced.
+     * @throws Exception Thrown if the replacement cannot be made.
+     */
+    public void replace() throws Exception {
+
+        if (!pending) {
+            return;
         }
 
+        // Without a replacer a span that should be replaced would be left as it is, so it is refused instead.
+        if (replacer == null && applied && !ignored) {
+            throw new IllegalStateException("A pending " + filterType + " span has no Replacer, so it cannot be replaced.");
+        }
+
+        if (replacer != null && selection == null) {
+            select();
+        }
+
+        if (replacer != null && applied && !ignored) {
+            final Replacement made = replacer.replace(selection, text);
+            replacement = made.getReplacement();
+            salt = made.getSalt();
+            if (made.getColor() != null) {
+                color = made.getColor();
+            }
+        } else {
+            replacement = text;
+        }
+
+        pending = false;
+
+    }
+
+    /**
+     * @return Whether the span was detected without a strategy chosen or a replacement made.
+     */
+    public boolean isPending() {
+        return pending;
+    }
+
+    /**
+     * Marks the span as detected without a strategy chosen or a replacement made.
+     * @param pending Whether the span is pending.
+     */
+    public void setPending(final boolean pending) {
+        this.pending = pending;
+    }
+
+    /**
+     * @return Whether the span is removed when no strategy applies or its replacement equals its text ignoring case.
+     */
+    public boolean isKeptOnlyWhenChanged() {
+        return keptOnlyWhenChanged;
+    }
+
+    /**
+     * Sets whether the span is removed when no strategy applies or its replacement equals its text ignoring case.
+     * @param keptOnlyWhenChanged Whether the span is kept only when it changes the text.
+     */
+    public void setKeptOnlyWhenChanged(final boolean keptOnlyWhenChanged) {
+        this.keptOnlyWhenChanged = keptOnlyWhenChanged;
     }
 
     public void setReplacer(final Replacer replacer) {

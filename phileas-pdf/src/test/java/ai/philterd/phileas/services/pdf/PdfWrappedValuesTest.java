@@ -22,9 +22,11 @@ import ai.philterd.phileas.model.filtering.MimeType;
 import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.services.context.DefaultContextService;
+import ai.philterd.phileas.services.context.DocumentStep;
 import ai.philterd.phileas.services.disambiguation.vector.InMemoryVectorService;
 import ai.philterd.phileas.services.filters.filtering.FilterOptions;
 import ai.philterd.phileas.services.filters.filtering.PdfFilterService;
+import ai.philterd.phileas.services.strategies.rules.DateFilterStrategy;
 import com.google.gson.Gson;
 import com.google.gson.JsonParser;
 import org.apache.hc.client5.http.classic.HttpClient;
@@ -146,6 +148,36 @@ public class PdfWrappedValuesTest {
                 "context", input, MimeType.APPLICATION_PDF, null, FilterOptions.defaults().withOutput(FilterOptions.Output.TEXT));
 
         Assertions.assertEquals("Born on {{{REDACTED-date}}}\n, in town.", result.getText().getSegments().get(0).getText());
+
+    }
+
+    @Test
+    public void aDocumentStepSeesAWrappedValueOnceAmongItsDistinctSpans() throws Exception {
+
+        // The first line alone finds part of the date; the two lines together find all of it.
+        final byte[] input = document(new Object[][]{{72f, 700f, "Born on March 3,"}, {72f, 700 - LEADING, "1961, in town."}});
+
+        final List<List<String>> all = new ArrayList<>();
+        final List<List<String>> distinct = new ArrayList<>();
+        final DocumentStep step = unit -> {
+            all.add(unit.spans().stream().map(Span::getText).toList());
+            distinct.add(unit.distinctSpans().stream().map(Span::getText).toList());
+        };
+        final DateFilterStrategy strategy = new DateFilterStrategy() {
+            @Override
+            public DocumentStep getDocumentStep() {
+                return step;
+            }
+        };
+        strategy.setStrategy(DateFilterStrategy.REDACT);
+        final Policy policy = new Gson().fromJson("{\"identifiers\": {\"date\": {}}}", Policy.class);
+        policy.getIdentifiers().getDate().setDateFilterStrategies(List.of(strategy));
+
+        service(null).filter(policy, "context", input, MimeType.APPLICATION_PDF);
+
+        Assertions.assertEquals(1, distinct.size());
+        Assertions.assertTrue(all.get(0).contains("March 3"), all.toString());
+        Assertions.assertEquals(List.of("March 3,\n1961"), distinct.get(0));
 
     }
 

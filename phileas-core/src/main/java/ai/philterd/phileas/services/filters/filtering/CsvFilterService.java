@@ -38,6 +38,7 @@ import ai.philterd.phileas.services.LeftoverChecker;
 import ai.philterd.phileas.services.ReviewSampler;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DocumentContextService;
+import ai.philterd.phileas.services.context.DocumentPasses;
 import ai.philterd.phileas.services.csv.CsvDocument;
 import ai.philterd.phileas.services.csv.CsvRedactionOptions;
 import ai.philterd.phileas.services.disambiguation.SpanDisambiguationServiceFactory;
@@ -187,8 +188,22 @@ public class CsvFilterService extends BinaryFilterService {
                                              final byte[] input, final MimeType outputMimeType,
                                              final FilterOptions filterOptions, final Charset charset) throws Exception {
 
+        // In two passes when the policy has a document step; each row is a unit of its own.
+        return DocumentPasses.run(callerContextService,
+                DocumentPasses.stepsOf(filterPolicyLoader.getFiltersForPolicy(policy, filterCache)), contextService ->
+                        filterOnce(policy, contextService, vectorService, context, input, outputMimeType, filterOptions, charset));
+
+    }
+
+    private BinaryDocumentFilterResult filterOnce(final Policy policy, final ContextService callerContextService,
+                                                  final VectorService vectorService, final String context,
+                                                  final byte[] input, final MimeType outputMimeType,
+                                                  final FilterOptions filterOptions, final Charset charset) throws Exception {
+
         // One map of DOCUMENT-scoped replacements for the whole call, apart from the caller's context.
         final ContextService contextService = DocumentContextService.forDocument(callerContextService);
+        // The first pass of a call with a document step only detects.
+        final boolean recording = DocumentContextService.isRecording(contextService);
 
         final boolean textOutput = filterOptions != null && filterOptions.isTextOutput();
 
@@ -224,70 +239,83 @@ public class CsvFilterService extends BinaryFilterService {
 
             final List<CsvDocument.Field> row = rows.get(r);
 
-            for (int c = 0; c < row.size(); c++) {
+            DocumentContextService.beginUnit(contextService);
+            try {
+                for (int c = 0; c < row.size(); c++) {
 
-                final CsvDocument.Field field = row.get(c);
-                final String original = field.value();
-                final int column = c + 1;
-                if (original.isEmpty()) {
-                    continue;
-                }
-
-                final boolean header = r < plan.headerRows();
-
-                if (options.getFullyRedactedColumns().contains(column)) {
-                    if (!header) {
-                        replaceWhole(field, r, column, COLUMN_REPLACEMENT, context, values, replaced, spans);
-                    }
-                    continue;
-                }
-
-                Function<String, TextFilterResult> filter = identifiers;
-                if (plan.rules() != null) {
-                    if (header) {
+                    final CsvDocument.Field field = row.get(c);
+                    final String original = field.value();
+                    final int column = c + 1;
+                    if (original.isEmpty()) {
                         continue;
                     }
-                    final Tabular.Column rule = plan.rules().ruleFor(column);
-                    final Tabular.Action action = rule != null ? rule.getAction() : unlistedAction(plan.rules().sheet());
-                    if (action == Tabular.Action.IGNORE) {
-                        unscanned.add(field);
+
+                    final boolean header = r < plan.headerRows();
+
+                    if (options.getFullyRedactedColumns().contains(column)) {
+                        if (!header && !recording) {
+                            replaceWhole(field, r, column, COLUMN_REPLACEMENT, context, values, replaced, spans);
+                        }
                         continue;
                     }
-                    if (action == Tabular.Action.REDACT) {
-                        final List<ColumnFilterStrategy> strategies = rule != null ? rule.getStrategies()
-                                : plan.rules().sheet().getEffectiveUnlistedStrategies();
-                        final String replacement = columnFilter(policy, strategies)
-                                .replace(contextService, policy, context, original).getReplacement();
-                        replaceWhole(field, r, column, replacement, context, values, replaced, spans);
+
+                    Function<String, TextFilterResult> filter = identifiers;
+                    if (plan.rules() != null) {
+                        if (header) {
+                            continue;
+                        }
+                        final Tabular.Column rule = plan.rules().ruleFor(column);
+                        final Tabular.Action action = rule != null ? rule.getAction() : unlistedAction(plan.rules().sheet());
+                        if (action == Tabular.Action.IGNORE) {
+                            unscanned.add(field);
+                            continue;
+                        }
+                        if (action == Tabular.Action.REDACT) {
+                            // A whole-column replacement is not detected, so the first pass leaves it out.
+                            if (recording) {
+                                continue;
+                            }
+                            final List<ColumnFilterStrategy> strategies = rule != null ? rule.getStrategies()
+                                    : plan.rules().sheet().getEffectiveUnlistedStrategies();
+                            final String replacement = columnFilter(policy, strategies)
+                                    .replace(contextService, policy, context, original).getReplacement();
+                            replaceWhole(field, r, column, replacement, context, values, replaced, spans);
+                            continue;
+                        }
+                        if (action == Tabular.Action.FILTER) {
+                            filter = keyFilters.computeIfAbsent(rule.getFilters(), keys -> keyFilter(policy, keys,
+                                    contextService, vectorService, context, incrementalRedactions, tokens));
+                        }
+                    }
+
+                    final String contextHeader = options.isUseHeaderContext() && !header ? plan.header(column) : null;
+                    final List<Span> found = detect(original, contextHeader, filter);
+                    if (found.isEmpty()) {
                         continue;
                     }
-                    if (action == Tabular.Action.FILTER) {
-                        filter = keyFilters.computeIfAbsent(rule.getFilters(), keys -> keyFilter(policy, keys,
-                                contextService, vectorService, context, incrementalRedactions, tokens));
+
+                    final List<ReplacedRange> ranges = new ArrayList<>();
+                    final String redacted = applySpans(original, found, ranges);
+                    if (redacted.equals(original)) {
+                        continue;
                     }
-                }
+                    values.put(field, redacted);
+                    replaced.put(field, ranges);
+                    for (final Span span : found) {
+                        span.setRow(r + 1);
+                        span.setColumn(column);
+                        spans.add(span);
+                    }
 
-                final String contextHeader = options.isUseHeaderContext() && !header ? plan.header(column) : null;
-                final List<Span> found = detect(original, contextHeader, filter);
-                if (found.isEmpty()) {
-                    continue;
                 }
-
-                final List<ReplacedRange> ranges = new ArrayList<>();
-                final String redacted = applySpans(original, found, ranges);
-                if (redacted.equals(original)) {
-                    continue;
-                }
-                values.put(field, redacted);
-                replaced.put(field, ranges);
-                for (final Span span : found) {
-                    span.setRow(r + 1);
-                    span.setColumn(column);
-                    spans.add(span);
-                }
-
+            } finally {
+                DocumentContextService.endUnit(contextService);
             }
 
+        }
+
+        if (recording) {
+            return BinaryDocumentFilterResult.detectedOnly(input, context);
         }
 
         if (textOutput) {

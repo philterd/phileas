@@ -24,6 +24,8 @@ import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Filtered;
 import ai.philterd.phileas.model.filtering.Position;
 import ai.philterd.phileas.model.filtering.Replacement;
+import ai.philterd.phileas.model.filtering.Replacer;
+import ai.philterd.phileas.model.filtering.Selection;
 import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.policy.Crypto;
 import ai.philterd.phileas.policy.FPE;
@@ -64,6 +66,7 @@ import ai.philterd.phileas.services.anonymization.UrlAnonymizationService;
 import ai.philterd.phileas.services.anonymization.VinAnonymizationService;
 import ai.philterd.phileas.services.anonymization.ZipCodeAnonymizationService;
 import ai.philterd.phileas.services.context.ContextService;
+import ai.philterd.phileas.services.context.DetectionContextService;
 import ai.philterd.phileas.services.generators.ReplacementGenerator;
 import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
 import ai.philterd.phileas.utils.CollectionUtils;
@@ -160,6 +163,49 @@ public abstract class Filter {
      * @return A {@link Filtered} containing the identified {@link Span spans}.
      */
     public abstract Filtered filter(ContextService contextService, Policy policy, String context, int piece, String input) throws Exception;
+
+    /**
+     * Finds spans in the input text without choosing a strategy or making a replacement for them. Each span is
+     * pending: {@link Span#select()} and {@link Span#replace()} do both later, as {@link #filter} would have,
+     * which lets overlapping spans be resolved before any replacement is made.
+     * @param contextService The {@link ContextService} of the call, which the spans' replacements use when they are
+     *                       made. It is not used while the spans are found.
+     * @param policy The {@link Policy} to use.
+     * @param context The name of the context.
+     * @param piece A numbered piece of the document. Pass <code>0</code> if only one piece of a document.
+     * @param input The input text.
+     * @return A {@link Filtered} containing the identified, pending {@link Span spans}.
+     */
+    public Filtered detect(final ContextService contextService, final Policy policy, final String context,
+                           final int piece, final String input) throws Exception {
+        return filter(DetectionContextService.wrap(contextService), policy, context, piece, input);
+    }
+
+    /**
+     * The replacement a span starts with. When the filter call is detection only (see {@link #detect}) nothing
+     * is chosen or made: the span is marked pending by {@link #pend(Span, ContextService)}, and the replacement is
+     * the token, applied for now. Otherwise the strategy is chosen and the replacement made, as before.
+     * @param contextService The context service the filter was given.
+     * @param replacer The span's {@link Replacer}.
+     * @param token The span's text.
+     * @return The replacement.
+     * @throws Exception Thrown if the replacement cannot be made.
+     */
+    protected static Replacement initialReplacement(final ContextService contextService, final Replacer replacer,
+                                                    final String token) throws Exception {
+        return DetectionContextService.isDetecting(contextService) ? new Replacement(token) : replacer.replace(token);
+    }
+
+    /**
+     * Marks a span pending when the filter call is detection only (see {@link #detect}).
+     * @param span The span.
+     * @param contextService The context service the filter was given.
+     * @return The span.
+     */
+    protected static Span pend(final Span span, final ContextService contextService) {
+        span.setPending(DetectionContextService.isDetecting(contextService));
+        return span;
+    }
 
     /**
      * Creates a new filter.
@@ -552,6 +598,120 @@ public abstract class Filter {
         return replacement;
     }
 
+    /** The strategy a filter chose for a span. */
+    private record StrategySelection(AbstractFilterStrategy strategy) implements Selection {
+
+        @Override
+        public boolean isApplied() {
+            return true;
+        }
+
+        @Override
+        public String getColor() {
+            return strategy == null ? null : strategy.getColor();
+        }
+
+    }
+
+    /**
+     * Chooses the strategy for a token: the first strategy without a condition, or whose condition the token
+     * meets. A filter with no strategies redacts.
+     * @param policy The policy that's being applied.
+     * @param context The context.
+     * @param token The token.
+     * @param window The window surrounding the token.
+     * @param confidence The confidence of the item.
+     * @return The {@link Selection}, which is {@link Selection#NONE} if no strategy applies.
+     */
+    public Selection select(final Policy policy, final String context, final String token, final String[] window,
+                            final double confidence) {
+
+        if(strategies == null || strategies.isEmpty()) {
+
+            // PHL-68: When there are no strategies just redact.
+            return new StrategySelection(null);
+
+        }
+
+        // Loop through the strategies. The first strategy without a condition or a satisfied condition will provide the replacement.
+        for (final AbstractFilterStrategy strategy : strategies) {
+
+            // Get the condition. (There might not be one.)
+            final String condition = strategy.getCondition();
+
+            if(StringUtils.isEmpty(condition) || strategy.evaluateCondition(policy, context, token, window, condition, confidence)) {
+                return new StrategySelection(strategy);
+            }
+
+        }
+
+        // This token didn't meet any condition so don't do anything with it.
+        return Selection.NONE;
+
+    }
+
+    /**
+     * Makes the replacement for a token with a strategy chosen by {@link #select}.
+     * @param selection The selection, which must apply.
+     * @param contextService The context service.
+     * @param context The context.
+     * @param token The token to replace.
+     * @param window The window surrounding the token.
+     * @param classification The classification of the item.
+     * @param filterPattern The pattern that found the token, or {@code null}.
+     * @return The replacement.
+     * @throws Exception Thrown if the replacement cannot be made.
+     */
+    public Replacement replace(final Selection selection, final ContextService contextService, final String context,
+                               final String token, final String[] window, final String classification,
+                               final FilterPattern filterPattern) throws Exception {
+
+        final AbstractFilterStrategy strategy = ((StrategySelection) selection).strategy();
+
+        if(strategy == null) {
+            LOGGER.warn("No filter strategies found for filter {}. Defaulting to redaction.", describe());
+            return new Replacement(AbstractFilterStrategy.DEFAULT_REDACTION.replace("%t", filterType.getType()));
+        }
+
+        return withColor(strategy, strategy.getReplacement(contextService, classification, context, token, window,
+                crypto, fpe, strategy.getAnonymizationService(), filterPattern));
+
+    }
+
+    /**
+     * A {@link Replacer} that chooses strategies and makes replacements as this filter does, for a span found
+     * with these settings.
+     * @param contextService The context service the filter was given; a detection-only marker is unwrapped.
+     * @param policy The policy that's being applied.
+     * @param context The context.
+     * @param window The window surrounding the token, as the strategies see it.
+     * @param confidence The confidence of the item.
+     * @param classification The classification of the item.
+     * @param filterPattern The pattern that found the token, or {@code null}.
+     * @return The {@link Replacer}.
+     */
+    protected Replacer replacer(final ContextService contextService, final Policy policy, final String context,
+                                final String[] window, final double confidence, final String classification,
+                                final FilterPattern filterPattern) {
+
+        final ContextService unwrapped = DetectionContextService.unwrap(contextService);
+
+        return new Replacer() {
+
+            @Override
+            public Selection select(final String token) {
+                return Filter.this.select(policy, context, token, window, confidence);
+            }
+
+            @Override
+            public Replacement replace(final Selection selection, final String token) throws Exception {
+                return Filter.this.replace(selection, unwrapped, context, token, window, classification, filterPattern);
+            }
+
+        };
+
+    }
+
     /**
      * Gets the string to be used as a replacement.
      * @param policy The policy that's being applied.
@@ -567,48 +727,7 @@ public abstract class Filter {
                                       final String classification,
                                       final FilterPattern filterPattern) throws Exception {
 
-        if(strategies != null && !strategies.isEmpty()) {
-
-            // Loop through the strategies. The first strategy without a condition or a satisfied condition will provide the replacement.
-            for (AbstractFilterStrategy strategy : strategies) {
-
-                // Get the condition. (There might not be one.)
-                final String condition = strategy.getCondition();
-
-                // Is there a condition for this strategy?
-                final boolean hasCondition = StringUtils.isNotEmpty(condition);
-
-                if(hasCondition) {
-
-                    // If there is a condition, does it evaluate?
-                    final boolean evaluates = strategy.evaluateCondition(policy, context, token, window, condition, confidence);
-
-                    if(evaluates) {
-
-                        // Break early since we met the strategy's condition.
-                        return withColor(strategy, strategy.getReplacement(contextService, classification, context, token, window, crypto, fpe, strategy.getAnonymizationService(), filterPattern));
-
-                    }
-
-                } else {
-
-                    // Break early since there is no condition.
-                    return withColor(strategy, strategy.getReplacement(contextService, classification, context, token, window, crypto, fpe, strategy.getAnonymizationService(), filterPattern));
-
-                }
-
-            }
-
-        } else {
-
-            // PHL-68: When there are no strategies just redact.
-            LOGGER.warn("No filter strategies found for filter {}. Defaulting to redaction.", describe());
-            return new Replacement(AbstractFilterStrategy.DEFAULT_REDACTION.replace("%t", filterType.getType()));
-
-        }
-
-        // This token didn't meet any condition so don't do anything with it.
-        return new Replacement(token, false);
+        return replacer(contextService, policy, context, window, confidence, classification, filterPattern).replace(token);
 
     }
 

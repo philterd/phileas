@@ -27,6 +27,8 @@ import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DefaultContextService;
 import ai.philterd.phileas.services.disambiguation.vector.InMemoryVectorService;
 import ai.philterd.phileas.services.filters.filtering.PlainTextFilterService;
+import ai.philterd.phileas.model.filtering.Replacer;
+import ai.philterd.phileas.model.filtering.Selection;
 import ai.philterd.phileas.utils.Encryption;
 import ai.philterd.phileas.utils.FormatPreservingEncryptionException;
 import com.google.gson.Gson;
@@ -44,6 +46,20 @@ import java.util.Properties;
 class TrimmedSpanReplacementTest {
 
     private static final String INPUT = "DOB 1/2/20 CAD stable.";
+
+    private static final Selection APPLIES = new Selection() {
+
+        @Override
+        public boolean isApplied() {
+            return true;
+        }
+
+        @Override
+        public String getColor() {
+            return null;
+        }
+
+    };
 
     private static final String CRYPTO_KEY = "9EE7A356FDFE43F069500B0086758346E66D8583E0CE1CFCA04E50F67ECCE5D1";
     private static final String CRYPTO_IV = "B674D3B8F1C025AEFF8F6D5FA1AEAD3A";
@@ -129,7 +145,7 @@ class TrimmedSpanReplacementTest {
 
         final List<Span> resolved = Span.resolveOverlappingSpans(List.of(earlier, later), input);
         for (final Span span : resolved) {
-            span.replaceTrimmedText();
+            span.replace();
         }
 
         Assertions.assertEquals("87654321", resolved.get(1).getText());
@@ -139,9 +155,22 @@ class TrimmedSpanReplacementTest {
 
     private static Span fpeSpan(final int start, final int end, final FilterType filterType, final String input, final FPE fpe) {
         final String text = input.substring(start, end);
-        final Span span = Span.make(start, end, filterType, "context", 0.9, text,
-                Encryption.formatPreservingEncrypt(fpe, text), "", false, true, new String[0], 0);
-        span.setReplacer(token -> new Replacement(Encryption.formatPreservingEncrypt(fpe, token)));
+        // Pending, as a span detected without a replacement is: the replacement is made after overlaps are resolved.
+        final Span span = Span.make(start, end, filterType, "context", 0.9, text, text, "", false, true, new String[0], 0);
+        span.setReplacer(new Replacer() {
+
+            @Override
+            public Selection select(final String token) {
+                return APPLIES;
+            }
+
+            @Override
+            public Replacement replace(final Selection selection, final String token) {
+                return new Replacement(Encryption.formatPreservingEncrypt(fpe, token));
+            }
+
+        });
+        span.setPending(true);
         return span;
     }
 
@@ -233,6 +262,32 @@ class TrimmedSpanReplacementTest {
                 + "\"identifiers\": {\"date\": {}, \"currency\": {}}}";
 
         Assertions.assertEquals("DOB {{{REDACTED-date}}} CAD stable.", filter(policy, INPUT).getFilteredText());
+
+    }
+
+    @Test
+    void aPendingSpanToReplaceWithoutAReplacerIsRefused() {
+
+        final Span span = Span.make(0, 3, FilterType.SSN, "context", 1.0, "abc", "abc", "", false, true, new String[0], 0);
+        span.setPending(true);
+
+        Assertions.assertThrows(IllegalStateException.class, span::replace);
+
+    }
+
+    @Test
+    void aPendingSpanNotToReplaceWithoutAReplacerKeepsItsText() throws Exception {
+
+        final Span notApplied = Span.make(0, 3, FilterType.SSN, "context", 1.0, "abc", "abc", "", false, false, new String[0], 0);
+        notApplied.setPending(true);
+        notApplied.replace();
+
+        final Span ignored = Span.make(0, 3, FilterType.SSN, "context", 1.0, "abc", "abc", "", true, true, new String[0], 0);
+        ignored.setPending(true);
+        ignored.replace();
+
+        Assertions.assertEquals("abc", notApplied.getReplacement());
+        Assertions.assertEquals("abc", ignored.getReplacement());
 
     }
 

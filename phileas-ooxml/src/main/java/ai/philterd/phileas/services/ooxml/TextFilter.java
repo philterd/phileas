@@ -22,4 +22,24 @@ import java.util.function.Function;
 /** Filters one unit of document text (a paragraph, a cell, a comment) with a Phileas policy. */
 @FunctionalInterface
 public interface TextFilter extends Function<String, TextFilterResult> {
+
+    /**
+     * Called before a workbook is filtered, and {@link #endWorkbook()} after, so its content outside rows (comments,
+     * shapes, charts, and the like) can belong to no unit. Its rows are begun inside with {@link #beginRow()}.
+     */
+    default void beginWorkbook() {
+    }
+
+    /** Called after a workbook is filtered. */
+    default void endWorkbook() {
+    }
+
+    /** Called before the cells of a worksheet row are filtered, so a row can be a unit of its own. */
+    default void beginRow() {
+    }
+
+    /** Called after the cells of a worksheet row are filtered. */
+    default void endRow() {
+    }
+
 }

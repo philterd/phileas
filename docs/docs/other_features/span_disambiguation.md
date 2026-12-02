@@ -10,7 +10,7 @@ However, sometimes a piece of text can be identified by multiple spans, each hav
 
 When we read the sentence `My SSN is 123456789.` we can tell the span in question should be identified as an SSN because we can look at the text surrounding the span. We use the surrounding words to deduce the correct type of sensitive information for `123456789`.
 
-That is exactly how Phileas' span disambiguation works. When presented with identical spans differing only by the type of sensitive information, Phileas looks at the text surrounding the span in question in combination with the previous spans it has seen in the same context to determine which type of sensitive information is most likely to be correct. Phileas then removes the ambiguous spans from the results and replaces them with a single span.
+That is exactly how Phileas' span disambiguation works. When presented with identical spans differing only by the type of sensitive information, Phileas looks at the text surrounding the span in question in combination with the previous spans it has seen in the same context to determine which type of sensitive information is most likely to be correct. Phileas then removes the ambiguous spans from the results and keeps a single span: the one of the most likely type, which is replaced by that type's filter strategies. If none of that type's strategies applies to the span, because no strategy's condition is met, or the span is ignored, the spans of the other types are kept, so the text is still replaced by one of them.
 
 ### Improves Over Time
 
@@ -20,7 +20,7 @@ Because Phileas is able to consider previously seen text to make its decision co
 
 #### Span Disambiguation and Confidence Values
 
-Span disambiguation is only invoked for spans that differ only by the type of sensitive information. This means the span's location (start and end positions), confidence, and all other values must match. If two spans have identical locations but have different confidence values, span disambiguation will not be applied and the span having the highest confidence will be used.
+Span disambiguation is invoked for spans of different types of sensitive information at the same location: the same start and end positions and, in a binary document, the same page, line, paragraph, and position on the page. Their confidence values are not compared, since filters often give the same text different confidences. The span of the type disambiguation chooses is kept, whatever its confidence.
 
 #### Cache Service
 

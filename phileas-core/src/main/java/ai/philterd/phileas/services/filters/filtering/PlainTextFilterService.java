@@ -26,6 +26,7 @@ import ai.philterd.phileas.services.LeftoverChecker;
 import ai.philterd.phileas.services.ReviewSampler;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DocumentContextService;
+import ai.philterd.phileas.services.context.DocumentPasses;
 import ai.philterd.phileas.services.disambiguation.SpanDisambiguationServiceFactory;
 import ai.philterd.phileas.services.disambiguation.vector.VectorService;
 import ai.philterd.phileas.services.documentprocessors.UnstructuredDocumentProcessor;
@@ -178,6 +179,17 @@ public class PlainTextFilterService extends TextFilterService {
                                     final List<PostFilter> postFilters, final String context,
                                     final String input, final FilterOptions options) throws Exception {
 
+        // In two passes when the policy has a document step.
+        return DocumentPasses.run(callerContextService, DocumentPasses.stepsOf(filters), contextService ->
+                filterOnce(policy, contextService, vectorService, filters, postFilters, context, input, options));
+
+    }
+
+    private TextFilterResult filterOnce(final Policy policy, final ContextService callerContextService,
+                                        final VectorService vectorService, final List<Filter> filters,
+                                        final List<PostFilter> postFilters, final String context,
+                                        final String input, final FilterOptions options) throws Exception {
+
         // One map of DOCUMENT-scoped replacements for the whole call, apart from the caller's context.
         final ContextService contextService = DocumentContextService.forDocument(callerContextService);
 
@@ -197,48 +209,58 @@ public class PlainTextFilterService extends TextFilterService {
         // Do we need to split the input text due to its size?
         if (splitService != null && input.length() >= policy.getConfig().getSplitting().getThreshold()) {
 
-            final int overlap = policy.getConfig().getSplitting().getOverlap();
+            // Pieces are cut from the input, so a value can be cut at their edges.
+            DocumentContextService.beginCutParts(contextService);
+            try {
 
-            // Locating the pieces is what keeps span offsets indexing into the input, so it runs
-            // with or without an overlap. Empty when they cannot be located.
-            final Optional<List<TextSplit>> located = splitService.splitWithOverlap(input, overlap);
+                final int overlap = policy.getConfig().getSplitting().getOverlap();
 
-            if (located.isPresent()) {
+                // Locating the pieces is what keeps span offsets indexing into the input, so it runs
+                // with or without an overlap. Empty when they cannot be located.
+                final Optional<List<TextSplit>> located = splitService.splitWithOverlap(input, overlap);
 
-                // Filtered pieces cannot be concatenated when they share text, and a seam entity
-                // belongs to neither piece alone. Detect over all pieces, then apply once to the
-                // input, which also preserves its whitespace.
-                final List<Span> identifiedSpans = new LinkedList<>();
-                final List<TextSplit> splits = located.get();
+                if (located.isPresent()) {
 
-                for (int i = 0; i < splits.size(); i++) {
-                    final TextSplit split = splits.get(i);
-                    final List<Span> spans = unstructuredDocumentProcessor.detect(
-                            contextService, policy, filters, context, i, split.text());
-                    identifiedSpans.addAll(Span.shiftSpans(split.offset(), spans));
+                    // Filtered pieces cannot be concatenated when they share text, and a seam entity
+                    // belongs to neither piece alone. Detect over all pieces, then apply once to the
+                    // input, which also preserves its whitespace.
+                    final List<Span> identifiedSpans = new LinkedList<>();
+                    final List<TextSplit> splits = located.get();
+
+                    for (int i = 0; i < splits.size(); i++) {
+                        final TextSplit split = splits.get(i);
+                        final List<Span> spans = unstructuredDocumentProcessor.detect(
+                                contextService, policy, filters, context, i, split.text());
+                        identifiedSpans.addAll(Span.shiftSpans(split.offset(), spans));
+                    }
+
+                    // Both pieces find a seam entity; dropping overlapping spans keeps one. The first pass of a call
+                    // with a document step only detects.
+                    textFilterResult = DocumentContextService.isRecording(contextService)
+                            ? unstructuredDocumentProcessor.unchanged(context, 0, input)
+                            : unstructuredDocumentProcessor.apply(vectorService, policy, postFilters, context, 0, input, identifiedSpans);
+
+                } else {
+
+                    // Holds all filter responses that will ultimately be combined into a single response.
+                    final List<TextFilterResult> filterResponse = new LinkedList<>();
+
+                    // Split the string.
+                    final List<String> splits = splitService.split(input);
+
+                    // Process each split.
+                    for (int i = 0; i < splits.size(); i++) {
+                        final TextFilterResult fr = unstructuredDocumentProcessor.process(contextService, vectorService, policy, filters, postFilters, context, i, splits.get(i));
+                        filterResponse.add(fr);
+                    }
+
+                    // Combine the results into a single filterResponse object.
+                    textFilterResult = TextFilterResult.combine(filterResponse, context, splitService.getSeparator());
+
                 }
 
-                // Both pieces find a seam entity; dropping overlapping spans keeps one.
-                textFilterResult = unstructuredDocumentProcessor.apply(
-                        vectorService, policy, postFilters, context, 0, input, identifiedSpans);
-
-            } else {
-
-                // Holds all filter responses that will ultimately be combined into a single response.
-                final List<TextFilterResult> filterResponse = new LinkedList<>();
-
-                // Split the string.
-                final List<String> splits = splitService.split(input);
-
-                // Process each split.
-                for (int i = 0; i < splits.size(); i++) {
-                    final TextFilterResult fr = unstructuredDocumentProcessor.process(contextService, vectorService, policy, filters, postFilters, context, i, splits.get(i));
-                    filterResponse.add(fr);
-                }
-
-                // Combine the results into a single filterResponse object.
-                textFilterResult = TextFilterResult.combine(filterResponse, context, splitService.getSeparator());
-
+            } finally {
+                DocumentContextService.endCutParts(contextService);
             }
 
         } else {
@@ -250,6 +272,7 @@ public class PlainTextFilterService extends TextFilterService {
 
         // Run on the whole output, after any pieces are put back together, so a value across a seam is found.
         final LeftoverCheckResult leftoverCheck = LeftoverChecker.isDue(policy, options)
+                && !DocumentContextService.isRecording(contextService)
                 ? runLeftoverCheck(() -> leftoverCheck(policy, textFilterResult, options)) : null;
 
         if (!reviewSampled && leftoverCheck == null) {

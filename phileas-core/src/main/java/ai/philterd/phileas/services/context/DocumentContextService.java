@@ -19,7 +19,16 @@ import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 
+import ai.philterd.phileas.filters.Filter;
+import ai.philterd.phileas.model.filtering.Span;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -42,6 +51,29 @@ public final class DocumentContextService implements ContextService {
 
     private record ReplacementKey(String settings, String filterType, String token) {
     }
+
+    // Which pass of a call with a DocumentStep is running (see DocumentPasses), or SINGLE for a call without one.
+    private enum Pass { SINGLE, RECORDING, REPLAYING }
+
+    // A part of a document as it was detected: the filters that ran on it, and where and what it was.
+    private record PartKey(List<Filter> filters, String context, int piece, String text) {
+    }
+
+    private Pass pass = Pass.SINGLE;
+    // The spans the first pass found in each part, which the second pass reuses rather than detecting again.
+    private final Map<PartKey, List<Span>> recorded = new HashMap<>();
+    // The units in the order the first pass began them; the first is the whole call.
+    private final List<DocumentUnit> units = new ArrayList<>();
+    // The units the walk is in, innermost first, as indexes into units, or NO_UNIT where the parts belong to none.
+    private final Deque<Integer> openUnits = new ArrayDeque<>();
+    // In openUnits, a stretch of the walk whose parts belong to no unit, such as a workbook's content outside cells.
+    private static final int NO_UNIT = -1;
+    // How many stretches of the walk are open whose parts are cut from longer text, such as a PDF's lines.
+    private int cutParts;
+    // The index the next unit the walk begins will have; the walk begins them in the same order in each pass.
+    private int nextUnit;
+    // Work the first pass did that the second reuses, such as a PDF's extracted text.
+    private final Map<Object, Object> reused = new HashMap<>();
 
     private DocumentContextService(final ContextService delegate) {
         this.delegate = delegate;
@@ -120,6 +152,260 @@ public final class DocumentContextService implements ContextService {
             json.remove("color");
             return r.getClass().getName() + json;
         });
+    }
+
+    /** Starts the first pass of a call with a document step: parts are detected and recorded, not filtered. */
+    synchronized void startRecording() {
+        pass = Pass.RECORDING;
+        recorded.clear();
+        reused.clear();
+        units.clear();
+        units.add(new DocumentUnit());
+        openUnits.clear();
+        openUnits.push(0);
+        nextUnit = 1;
+        cutParts = 0;
+    }
+
+    /** Starts the second pass of a call with a document step: parts are filtered with the spans the first found. */
+    synchronized void startReplaying() {
+        pass = Pass.REPLAYING;
+        openUnits.clear();
+        openUnits.push(0);
+        nextUnit = 1;
+        cutParts = 0;
+    }
+
+    /** The units the first pass began, the whole call first. */
+    synchronized List<DocumentUnit> units() {
+        return List.copyOf(units);
+    }
+
+    /**
+     * Whether a call's context service is in the first pass of a call with a document step, which detects parts
+     * without filtering them.
+     * @param contextService A context service.
+     * @return {@code true} in the first pass.
+     */
+    public static boolean isRecording(final ContextService contextService) {
+        return contextService instanceof DocumentContextService document && document.recording();
+    }
+
+    private synchronized boolean recording() {
+        return pass == Pass.RECORDING;
+    }
+
+    // Whether a warning was logged that this call cannot run its policy's document steps.
+    private boolean warnedStepsNotRun;
+
+    /** Whether this call is running in passes, so its document steps run. */
+    synchronized boolean inPasses() {
+        return pass != Pass.SINGLE;
+    }
+
+    /** Returns true the first time it is called for this call, so a warning is logged once. */
+    synchronized boolean firstStepsNotRunWarning() {
+        final boolean first = !warnedStepsNotRun;
+        warnedStepsNotRun = true;
+        return first;
+    }
+
+    /**
+     * Whether this is the second pass of a call with a document step.
+     * @return {@code true} in the second pass.
+     */
+    public synchronized boolean isReplaying() {
+        return pass == Pass.REPLAYING;
+    }
+
+    /**
+     * Begins a unit of the document smaller than the call, such as a row of a CSV document, for the parts detected
+     * until {@link #endUnit(ContextService)}. Does nothing unless the context service is a call's.
+     * @param contextService The call's context service.
+     */
+    public static void beginUnit(final ContextService contextService) {
+        if (contextService instanceof DocumentContextService document) {
+            document.begin();
+        }
+    }
+
+    /**
+     * Ends the unit {@link #beginUnit(ContextService)} began.
+     * @param contextService The call's context service.
+     */
+    public static void endUnit(final ContextService contextService) {
+        if (contextService instanceof DocumentContextService document) {
+            document.end();
+        }
+    }
+
+    /**
+     * Begins a stretch of the walk whose parts belong to no unit, such as a workbook's content outside its rows,
+     * until {@link #endNoUnit(ContextService)}. The parts are still detected once and reused, but no document step
+     * sees them, and {@link #currentUnit(ContextService)} is {@code null} for them. A unit begun inside the stretch,
+     * such as a row, is a unit as usual. Does nothing unless the context service is a call's.
+     * @param contextService The call's context service.
+     */
+    public static void beginNoUnit(final ContextService contextService) {
+        if (contextService instanceof DocumentContextService document) {
+            document.beginNone();
+        }
+    }
+
+    /**
+     * Ends the stretch {@link #beginNoUnit(ContextService)} began.
+     * @param contextService The call's context service.
+     */
+    public static void endNoUnit(final ContextService contextService) {
+        if (contextService instanceof DocumentContextService document) {
+            document.end();
+        }
+    }
+
+    /**
+     * Begins a stretch of the walk whose parts are cut from longer text, such as a PDF's lines or the pieces of
+     * split text, so a value can be cut at a part's edge, until {@link #endCutParts(ContextService)}. See
+     * {@link DocumentUnit#distinctSpans()}. Does nothing unless the context service is a call's.
+     * @param contextService The call's context service.
+     */
+    public static void beginCutParts(final ContextService contextService) {
+        if (contextService instanceof DocumentContextService document) {
+            document.cut(1);
+        }
+    }
+
+    /**
+     * Ends the stretch {@link #beginCutParts(ContextService)} began.
+     * @param contextService The call's context service.
+     */
+    public static void endCutParts(final ContextService contextService) {
+        if (contextService instanceof DocumentContextService document) {
+            document.cut(-1);
+        }
+    }
+
+    private synchronized void cut(final int change) {
+        if (pass != Pass.SINGLE) {
+            cutParts = Math.max(0, cutParts + change);
+        }
+    }
+
+    private synchronized void beginNone() {
+        if (pass != Pass.SINGLE) {
+            openUnits.push(NO_UNIT);
+        }
+    }
+
+    private synchronized void begin() {
+        if (pass == Pass.SINGLE) {
+            return;
+        }
+        final int index = nextUnit++;
+        if (pass == Pass.RECORDING) {
+            units.add(new DocumentUnit());
+        }
+        openUnits.push(index);
+    }
+
+    private synchronized void end() {
+        if (pass != Pass.SINGLE && openUnits.size() > 1) {
+            openUnits.pop();
+        }
+    }
+
+    /**
+     * The unit the walk is in, whose state the document steps set after the first pass, for a strategy to read
+     * when it makes a replacement in the second pass.
+     * @param contextService A context service.
+     * @return The unit, or {@code null} outside the second pass of a call with a document step.
+     */
+    public static DocumentUnit currentUnit(final ContextService contextService) {
+        return contextService instanceof DocumentContextService document ? document.current() : null;
+    }
+
+    private synchronized DocumentUnit current() {
+        if (pass != Pass.REPLAYING || openUnits.isEmpty() || openUnits.peek() == NO_UNIT
+                || openUnits.peek() >= units.size()) {
+            return null;
+        }
+        return units.get(openUnits.peek());
+    }
+
+    /**
+     * Computes a value once for both passes of a call with a document step, such as the text extracted from a
+     * document: the first pass computes it and the second reuses it. Outside a call with a document step it is
+     * computed each time.
+     * @param contextService The call's context service.
+     * @param key The value's key, compared with {@code equals}, such as the input document's bytes wrapped in a
+     *            {@link java.nio.ByteBuffer}, which an email's attachment has again in the second pass.
+     * @param compute Computes the value.
+     * @param <T> The value's type.
+     * @return The value.
+     * @throws Exception Thrown if the value cannot be computed.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T reuseAcrossPasses(final ContextService contextService, final Object key,
+                                          final Callable<T> compute) throws Exception {
+        if (!(contextService instanceof DocumentContextService document)) {
+            return compute.call();
+        }
+        synchronized (document) {
+            if (document.pass == Pass.REPLAYING && document.reused.containsKey(key)) {
+                return (T) document.reused.remove(key);
+            }
+        }
+        final T value = compute.call();
+        synchronized (document) {
+            if (document.pass == Pass.RECORDING) {
+                document.reused.put(key, value);
+            }
+        }
+        return value;
+    }
+
+    /**
+     * In the first pass, records the spans detected in a part, for the document steps and for the second pass.
+     * @param filters The filters that ran on the part.
+     * @param context The context.
+     * @param piece The piece number.
+     * @param text The part's text.
+     * @param spans The spans found, which are pending.
+     */
+    public synchronized void record(final List<Filter> filters, final String context, final int piece,
+                                    final String text, final List<Span> spans) {
+        if (pass != Pass.RECORDING) {
+            return;
+        }
+        recorded.put(new PartKey(filters, context, piece, text), spans.stream().map(DocumentContextService::copy).toList());
+        final int unit = openUnits.peek();
+        if (unit != NO_UNIT) {
+            units.get(unit).add(text, spans.stream().map(DocumentContextService::copy).toList(), cutParts > 0);
+        }
+    }
+
+    /**
+     * In the second pass, the spans the first pass detected in a part, as copies.
+     * @param filters The filters that run on the part.
+     * @param context The context.
+     * @param piece The piece number.
+     * @param text The part's text.
+     * @return The spans, or {@code null} outside the second pass or if the first pass did not detect the part.
+     */
+    public synchronized List<Span> recorded(final List<Filter> filters, final String context, final int piece,
+                                            final String text) {
+        if (pass != Pass.REPLAYING) {
+            return null;
+        }
+        final List<Span> spans = recorded.get(new PartKey(filters, context, piece, text));
+        return spans == null ? null : new ArrayList<>(spans.stream().map(DocumentContextService::copy).toList());
+    }
+
+    // A copy of a detected span with what detection set on it that Span.copy() leaves out.
+    private static Span copy(final Span span) {
+        final Span copy = span.copy();
+        copy.setPattern(span.getPattern());
+        copy.setAlwaysValid(span.isAlwaysValid());
+        return copy;
     }
 
     /**
