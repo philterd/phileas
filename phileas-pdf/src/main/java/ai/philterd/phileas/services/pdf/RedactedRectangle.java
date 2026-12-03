@@ -22,16 +22,30 @@ public class RedactedRectangle {
 
     private final PDRectangle pdRectangle;
     private final Span span;
+    private final int direction;
 
     public RedactedRectangle(final PDRectangle pdRectangle, final Span span) {
+        this(pdRectangle, span, 0);
+    }
+
+    /**
+     * @param direction The direction the text runs in, as PDFBox gives it: 0, or 90, 180, or 270 degrees
+     *                  counterclockwise for text turned by its text matrix.
+     */
+    public RedactedRectangle(final PDRectangle pdRectangle, final Span span, final int direction) {
 
         this.pdRectangle = pdRectangle;
         this.span = span;
+        this.direction = direction;
 
     }
 
     public Span getSpan() {
         return span;
+    }
+
+    public int getDirection() {
+        return direction;
     }
 
     public PDRectangle getPdRectangle() {
