@@ -193,6 +193,7 @@ public class PhoneNumberRulesFilter extends RulesFilter {
                         contextService);
 
                 span.setColor(replacement.getColor());
+                span.setStrategy(replacement.getStrategy());
                 span.setReplacer(replacer);
                 spans.add(span);
 

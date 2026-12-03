@@ -82,6 +82,9 @@ public final class Span {
     // Redaction bar color from the applying strategy. Only used when rendering a PDF.
     private transient String color;
 
+    // The strategy that made the replacement (see Replacement#getStrategy()), or null.
+    private transient String strategy;
+
     // The textual (non-compiled) regex expression, if any, used to identify the span.
     // This is used to validate a regex after finding.
     private transient String pattern;
@@ -204,6 +207,7 @@ public final class Span {
                 replacement, salt, ignored, applied, window, priority);
 
         copy.setColor(color);
+        copy.setStrategy(strategy);
         copy.setClassification(classification);
         copy.setPageAssignment(pageAssignment);
         copy.setYieldsTo(yieldsTo);
@@ -1016,11 +1020,13 @@ public final class Span {
             final Replacement made = replacer.replace(selection, text);
             replacement = made.getReplacement();
             salt = made.getSalt();
+            strategy = made.getStrategy();
             if (made.getColor() != null) {
                 color = made.getColor();
             }
         } else {
             replacement = text;
+            strategy = null;
         }
 
         pending = false;
@@ -1083,6 +1089,18 @@ public final class Span {
 
     public void setColor(String color) {
         this.color = color;
+    }
+
+    /**
+     * @return The strategy that made the replacement, such as {@code CRYPTO_REPLACE}, or {@code null} when it is
+     *         not known. See {@link Replacement#getStrategy()}.
+     */
+    public String getStrategy() {
+        return strategy;
+    }
+
+    public void setStrategy(String strategy) {
+        this.strategy = strategy;
     }
 
     public void setPriority(int priority) {

@@ -157,6 +157,7 @@ public class ZipCodeFilterStrategy extends AbstractFilterStrategy {
 
         String replacement;
         String salt = "";
+        String effectiveStrategy = strategy;
 
         if(Strings.CI.equals(strategy, REDACT)) {
 
@@ -216,10 +217,11 @@ public class ZipCodeFilterStrategy extends AbstractFilterStrategy {
 
             // Default to redaction.
             replacement = getRedactedToken(token, label, filterType);
+            effectiveStrategy = REDACT;
 
         }
 
-        return new Replacement(replacement, salt);
+        return new Replacement(replacement, salt).withStrategy(effectiveStrategy);
 
     }
 

@@ -108,6 +108,7 @@ public class PhEyeFilterStrategy extends AbstractFilterStrategy {
 
         String replacement = null;
         String salt = "";
+        String effectiveStrategy = strategy;
 
         if(Strings.CI.equals(strategy, REDACT)) {
 
@@ -166,6 +167,7 @@ public class PhEyeFilterStrategy extends AbstractFilterStrategy {
                 LOGGER.warn("Could not format-preserving encrypt a {} value; falling back to redaction. Reason: {}",
                         label, e.getMessage());
                 replacement = getRedactedToken(token, label, filterType);
+                effectiveStrategy = REDACT;
             }
 
         } else if(Strings.CI.equals(strategy, HASH_SHA256_REPLACE)) {
@@ -190,10 +192,11 @@ public class PhEyeFilterStrategy extends AbstractFilterStrategy {
 
             // Default to redaction.
             replacement = getRedactedToken(token, label, filterType);
+            effectiveStrategy = REDACT;
 
         }
 
-        return new Replacement(replacement, salt);
+        return new Replacement(replacement, salt).withStrategy(effectiveStrategy);
 
     }
 

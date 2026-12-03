@@ -69,7 +69,7 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
                     : resolveMapReplacement(token, label);
 
             if(resolved != null) {
-                return new Replacement(resolved, salt);
+                return new Replacement(resolved, salt).withStrategy(MAP_REPLACE);
             }
 
             // Fallback. The fallback enum never includes MAP_REPLACE, but guard against recursion
@@ -132,6 +132,7 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
                 LOGGER.warn("Could not format-preserving encrypt a {} value; falling back to redaction. Reason: {}",
                         filterType.getType(), e.getMessage());
                 replacement = getRedactedToken(token, label, filterType);
+                effectiveStrategy = REDACT;
             }
 
         } else if(Strings.CI.equals(effectiveStrategy, LAST_4)) {
@@ -161,6 +162,7 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
 
             // Default to redaction.
             replacement = getRedactedToken(token, label, filterType);
+            effectiveStrategy = REDACT;
 
         }
 
@@ -173,7 +175,7 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
             document.putDocumentReplacement(this, token, filterType.getType(), replacement);
         }
 
-        return new Replacement(replacement, salt);
+        return new Replacement(replacement, salt).withStrategy(effectiveStrategy);
 
     }
 

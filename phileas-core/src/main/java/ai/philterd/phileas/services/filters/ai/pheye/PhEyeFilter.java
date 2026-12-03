@@ -292,6 +292,7 @@ public class PhEyeFilter extends NerFilter {
             // what the model found even when the label has no filter type of its own.
             span.setClassification(classification);
             span.setColor(replacement.getColor());
+            span.setStrategy(replacement.getStrategy());
             span.setReplacer(replacer);
 
             return span;

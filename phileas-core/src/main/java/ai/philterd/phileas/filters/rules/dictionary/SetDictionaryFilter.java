@@ -156,6 +156,7 @@ public class SetDictionaryFilter extends DictionaryFilter {
                         isIgnored, replacement.isApplied(), window, priority), contextService);
 
                 span.setColor(replacement.getColor());
+                span.setStrategy(replacement.getStrategy());
                 span.setClassification(classification);
                 span.setReplacer(replacer);
                 spans.add(span);

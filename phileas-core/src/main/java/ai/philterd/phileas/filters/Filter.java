@@ -673,7 +673,8 @@ public abstract class Filter {
 
         if(strategy == null) {
             LOGGER.warn("No filter strategies found for filter {}. Defaulting to redaction.", describe());
-            return new Replacement(AbstractFilterStrategy.DEFAULT_REDACTION.replace("%t", filterType.getType()));
+            return new Replacement(AbstractFilterStrategy.DEFAULT_REDACTION.replace("%t", filterType.getType()))
+                    .withStrategy(AbstractFilterStrategy.REDACT);
         }
 
         return withColor(strategy, strategy.getReplacement(contextService, classification, context, token, window,
