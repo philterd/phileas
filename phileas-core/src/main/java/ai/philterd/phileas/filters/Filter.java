@@ -672,7 +672,7 @@ public abstract class Filter {
         final AbstractFilterStrategy strategy = ((StrategySelection) selection).strategy();
 
         if(strategy == null) {
-            LOGGER.warn("No filter strategies found for filter {}. Defaulting to redaction.", describe());
+            LOGGER.debug("No filter strategies found for filter {}. Defaulting to redaction.", describe());
             return new Replacement(AbstractFilterStrategy.DEFAULT_REDACTION.replace("%t", filterType.getType()))
                     .withStrategy(AbstractFilterStrategy.REDACT);
         }
