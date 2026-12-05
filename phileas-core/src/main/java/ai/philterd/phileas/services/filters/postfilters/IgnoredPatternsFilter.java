@@ -56,10 +56,12 @@ public class IgnoredPatternsFilter extends PostFilter {
         // A span trimmed where it overlapped another is also compared with what its filter matched.
         final String matchedText = span.getMatchedText();
 
+        int position = 0;
         for(final IgnoredPattern pattern : ignoredPatterns) {
 
-            final boolean ignored = pattern.matches(spanText, regexTimeoutMs)
-                    || (matchedText != null && pattern.matches(matchedText, regexTimeoutMs));
+            position++;
+            final boolean ignored = pattern.matches(spanText, regexTimeoutMs, position, "the policy")
+                    || (matchedText != null && pattern.matches(matchedText, regexTimeoutMs, position, "the policy"));
 
             if(ignored) {
                 return new PostFiltered(span, true);

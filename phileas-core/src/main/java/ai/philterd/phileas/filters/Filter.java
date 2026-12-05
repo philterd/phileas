@@ -749,8 +749,12 @@ public abstract class Filter {
         // Is this term ignored by a pattern?
         // No reason to check if it is already ignored by an ignored term.
         if(!isIgnored) {
+            // A custom identifier or dictionary is told apart by its classification, which output can show as %l.
+            final String owner = "the " + filterType.getType() + " filter"
+                    + (StringUtils.isBlank(classification) ? "" : " '" + classification + "'");
+            int position = 0;
             for (final IgnoredPattern ignoredPattern : ignoredPatterns) {
-                if (ignoredPattern.matches(token, regexTimeoutMs)) {
+                if (ignoredPattern.matches(token, regexTimeoutMs, ++position, owner)) {
                     isIgnored = true;
                     break;
                 }

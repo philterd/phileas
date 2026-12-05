@@ -125,6 +125,19 @@ public class IgnoredPattern {
      * @return <code>true</code> if the input fully matches the pattern within the budget.
      */
     public boolean matches(final String input, final long budgetMs) {
+        return matches(input, budgetMs, 0, null);
+    }
+
+    /**
+     * As {@link #matches(String, long)}, with where the pattern is set, so a warning can identify it without
+     * quoting it.
+     * @param input The text to test.
+     * @param budgetMs The time a match may take, in milliseconds. Zero or less disables the bound.
+     * @param position The pattern's position in its list, counting from 1, or 0 when it is not known.
+     * @param owner Where the list is set, such as {@code the policy} or {@code the ssn filter}, or {@code null}.
+     * @return <code>true</code> if the input fully matches the pattern within the budget.
+     */
+    public boolean matches(final String input, final long budgetMs, final int position, final String owner) {
         Pattern p = compiledPattern;
         if (p == null) {
             p = Pattern.compile(pattern);
@@ -135,9 +148,10 @@ public class IgnoredPattern {
         try {
             return p.matcher(guarded).matches();
         } catch (final RegexTimeoutException e) {
-            // The token itself is not logged: it is the sensitive value being tested.
-            LOGGER.warn("Ignored pattern took longer than {} ms on a {} character token, so the token is not "
-                    + "ignored. Pattern: {}", budgetMs, input.length(), pattern);
+            // Neither the token nor the pattern is logged: the token is the value being tested, and a pattern
+            // can list the values it exempts, such as names.
+            LOGGER.warn("{} took longer than {} ms on a {} character token, so the token is not ignored.",
+                    describe(position, owner), budgetMs, input.length());
             return false;
         } catch (final StackOverflowError e) {
             // A non-atomic repeated group recurses per character, so a long token overflows the
@@ -146,6 +160,15 @@ public class IgnoredPattern {
                     "Ignored pattern overflowed the stack on a %d character token. Pattern: %s",
                     input.length(), pattern));
         }
+    }
+
+    // The pattern by its name, or else by its position, and where it is set.
+    private String describe(final int position, final String owner) {
+        final String where = owner == null ? "" : " of " + owner;
+        if (StringUtils.isNotBlank(name)) {
+            return "Ignored pattern '" + name + "'" + where;
+        }
+        return position > 0 ? "Ignored pattern #" + position + where : "An ignored pattern" + where;
     }
 
 }

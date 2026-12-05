@@ -98,8 +98,12 @@ Ignore patterns can be specified at the policy level and/or at the level of each
 > rather than whichever document first produces a token that reaches the pattern. The check is not exhaustive: a
 > pattern that misbehaves only on text unlike a canary passes it. Matching an ignored pattern while filtering is
 > bounded by the same budget: a match that runs out of time counts as not matching, so the token is not ignored
-> and stays redacted, and a warning naming the pattern (not the token) is logged. A pattern that exhausts the
-> stack fails the document.
+> and stays redacted, and a warning is logged. The warning gives the budget and the token's length, and identifies
+> the ignored pattern by its `name`, or by its position in its list and where the list is set, such as
+> `Ignored pattern #2 of the ssn filter`, with a custom identifier's or dictionary's `classification`, as in
+> `Ignored pattern #1 of the id filter 'subject'`. It quotes neither the pattern, which can list the values it exempts, nor
+> the token. Give an ignored pattern a `name` to identify it in the warning. A pattern that exhausts the stack fails
+> the document.
 
 ### Ignore Patterns for a Policy
 
