@@ -40,6 +40,7 @@ import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
+import org.apache.pdfbox.util.Matrix;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
@@ -371,8 +372,12 @@ public class PdfRedactor extends PDFTextStripper {
 
     public void addReplacementTextToRect(final RedactedRectangle rectangle, final PDPageContentStream textContentStream) throws IOException {
         var replacementText = rectangle.getSpan().getReplacement();
-        var rectangleWidth = rectangle.getPdRectangle().getWidth();
-        var rectangleHeight = rectangle.getPdRectangle().getHeight();
+
+        // Measured and written along the text, so on a box over turned text it runs the way the text did.
+        final int direction = rectangle.getDirection();
+        final boolean quarterTurn = direction == 90 || direction == 270;
+        final PDRectangle box = rectangle.getPdRectangle();
+        var rectangleWidth = quarterTurn ? box.getHeight() : box.getWidth();
 
         var boxFontSize = replacementFontSize;
         float textWidth = (replacementFont.getStringWidth(replacementText) / 1000.0f) * boxFontSize;
@@ -385,16 +390,19 @@ public class PdfRedactor extends PDFTextStripper {
         // (how far the font goes under the baseline) for the height calculation
         var textDescent = (replacementFont.getFontDescriptor().getDescent() / 1000.0f) * boxFontSize;
 
-        var textXLocation = (rectangle.getPdRectangle().getLowerLeftX() +
-                ((rectangleWidth / 2.0f) - (textWidth / 2.0f)));
-
-        var textYLocation = (rectangle.getPdRectangle().getLowerLeftY() +
-                ((rectangleHeight / 2.0f) + (textDescent / 2.0f)));
+        // The text's start, from the box's center: half its width back along the text and half the descent across it.
+        final double theta = Math.toRadians(direction);
+        final float along = -textWidth / 2.0f;
+        final float across = textDescent / 2.0f;
+        final float textXLocation = (float) (box.getLowerLeftX() + box.getWidth() / 2.0f
+                + along * Math.cos(theta) - across * Math.sin(theta));
+        final float textYLocation = (float) (box.getLowerLeftY() + box.getHeight() / 2.0f
+                + along * Math.sin(theta) + across * Math.cos(theta));
 
         textContentStream.beginText();
         textContentStream.setNonStrokingColor(replacementFontColor);
         textContentStream.setFont(replacementFont, boxFontSize);
-        textContentStream.newLineAtOffset(textXLocation, textYLocation);
+        textContentStream.setTextMatrix(Matrix.getRotateInstance(theta, textXLocation, textYLocation));
         textContentStream.showText(replacementText);
         textContentStream.endText();
     }
@@ -428,6 +436,9 @@ public class PdfRedactor extends PDFTextStripper {
 
         final String lineHash = PdfLine.lineHash(textPositions, this.getCurrentPageNo() - 1);
 
+        // PDFBox measures glyphs from the crop box's corner; the boxes are drawn in the page's user space.
+        final PDRectangle cropBox = getCurrentPage().getCropBox();
+
         for (final Span span : spans) {
 
             if (Strings.CI.equals(span.getLineHash(), lineHash)) {
@@ -458,6 +469,10 @@ public class PdfRedactor extends PDFTextStripper {
 
                         final PDRectangle position = onPage(direction, pageWidth, pageHeight,
                                 posXInit, posYEnd, posXEnd, posYEnd + height);
+                        position.setLowerLeftX(position.getLowerLeftX() + cropBox.getLowerLeftX());
+                        position.setLowerLeftY(position.getLowerLeftY() + cropBox.getLowerLeftY());
+                        position.setUpperRightX(position.getUpperRightX() + cropBox.getLowerLeftX());
+                        position.setUpperRightY(position.getUpperRightY() + cropBox.getLowerLeftY());
 
                         span.setLowerLeftX(position.getLowerLeftX());
                         span.setLowerLeftY(position.getLowerLeftY());

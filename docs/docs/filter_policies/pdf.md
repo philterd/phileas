@@ -7,7 +7,7 @@ The available options are:
 | Key                        | Type      | Default     | Description                                                                                                                       |
 |----------------------------|-----------|-------------|-----------------------------------------------------------------------------------------------------------------------------------|
 | `redactionColor`           | `string`  | `black`     | The color of the redaction boxes drawn over the PII. A named color (`black`, `white`, `red`, `orange`, `yellow`, `green`, `blue`, `gray`) or a 6-digit hex value such as `#ff8800`. A [filter strategy](#per-strategy-redaction-color) can override it |
-| `showReplacement`          | `boolean` | `false`     | If `true` then the output of the filter's strategy will be output on the redaction box in the PDF                                 |
+| `showReplacement`          | `boolean` | `false`     | If `true` then the output of the filter's strategy will be output on the redaction box in the PDF. On a box over text turned by its text matrix, such as a label running up the side of a page, it runs the way that text does |
 | `replacementFont`          | `string`  | `helvetica` | The font to use for the replacement output. Available options are `helvetica`, `times`, and `courier`                             |
 | `replacementMaxFontSize`   | `float`   | `12`        | The maximum font size for the replacement text. Best efforts will be made to fit the replacement text within the redaction box    |
 | `replacementFontColor`     | `string`  | `white`     | The font color for the replacement. Takes the same values as `redactionColor`                                                     |

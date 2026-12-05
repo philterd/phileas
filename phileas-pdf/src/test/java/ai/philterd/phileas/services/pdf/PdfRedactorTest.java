@@ -33,6 +33,7 @@ import org.apache.pdfbox.pdmodel.graphics.color.PDColor;
 import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
+import org.apache.pdfbox.util.Matrix;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -269,7 +270,11 @@ public class PdfRedactorTest {
                 })
         );
         verify(contentStream).setFont(argThat((PDType1Font font) -> font.getName().equals(Standard14Fonts.FontName.HELVETICA.getName())), eq(12.0f));
-        verify(contentStream).newLineAtOffset(295.998f, 394.758f);
+        // Unturned text is written from the same point as before, with no rotation.
+        verify(contentStream).setTextMatrix(argThat((Matrix matrix) ->
+                matrix.getScaleX() == 1 && matrix.getShearY() == 0 && matrix.getShearX() == 0 && matrix.getScaleY() == 1
+                        && Math.abs(matrix.getTranslateX() - 295.998f) < 0.001
+                        && Math.abs(matrix.getTranslateY() - 394.758f) < 0.001));
         verify(contentStream).showText("repl");
         verify(contentStream).endText();
 
