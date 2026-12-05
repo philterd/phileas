@@ -26,6 +26,10 @@ in the text:
   `aged`, as in `age between 18 and 65`, `Age: between 18 and 65`, `aged from 39 to 41`, and
   `Ages - from 18 to 65`.
 
+A number joined to a run by a word is read as part of it, even when it counts something else, so
+`ages 39 and 41 and 5 children` and `aged 39 and 2 children` are identified up to and including the `5` and the `2`.
+The filter leans toward redacting such a number rather than risk leaving an age in the text.
+
 Each age after the first in a run or range is identified only up to 125, and an age after a keyword does not end
 right before a hyphen or a slash followed by a digit, so a date such as `age 25-03-2024`, `aged 12-25-2020`, or
 `Age: 12/25/2020` is not identified, in whole or in part, as an age. The limit does not apply to an age that a month, week, or
