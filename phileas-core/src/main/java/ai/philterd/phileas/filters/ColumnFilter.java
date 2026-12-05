@@ -47,6 +47,7 @@ public class ColumnFilter extends Filter {
         final Span span = Span.make(0, input.length(), FilterType.OTHER, context, 1.0, input,
                 replacement.getReplacement(), replacement.getSalt(), false, true, new String[0], priority);
         span.setClassification(ColumnFilterStrategy.CLASSIFICATION);
+        span.setStrategy(replacement.getStrategy());
         return new Filtered(context, piece, List.of(span));
     }
 

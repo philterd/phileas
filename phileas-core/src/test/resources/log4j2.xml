@@ -7,8 +7,9 @@
         </Console>
     </Appenders>
     <Loggers>
-        <Root level="info" additivity="false">
-            <AppenderRef ref="console" />
+        <!-- Tests print only errors; warnings still reach the appenders tests attach to check them. -->
+        <Root level="warn" additivity="false">
+            <AppenderRef ref="console" level="error" />
         </Root>
     </Loggers>
 </Configuration>

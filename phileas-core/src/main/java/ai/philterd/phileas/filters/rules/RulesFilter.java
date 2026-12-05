@@ -250,6 +250,7 @@ public abstract class RulesFilter extends Filter {
                                 ignored, replacement.isApplied(), window, priority), contextService);
 
                         span.setColor(replacement.getColor());
+                        span.setStrategy(replacement.getStrategy());
                         span.setReplacer(replacer);
 
                         // TODO: Add "format" to Span.make() so we don't have to make a separate call here.
