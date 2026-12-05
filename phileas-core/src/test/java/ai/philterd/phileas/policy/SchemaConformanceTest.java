@@ -185,6 +185,19 @@ public class SchemaConformanceTest {
     }
 
     @Test
+    public void everyColumnFilterTypeDeclaredBySchemaHasAFilterType() {
+
+        final JsonObject column = resolve(schema(), schema().getAsJsonObject("$defs").get("tabularColumn"));
+        final Set<String> keys = new HashSet<>();
+        column.getAsJsonObject("properties").getAsJsonObject("filterType").getAsJsonArray("enum")
+                .forEach(key -> keys.add(key.getAsString()));
+
+        Assertions.assertEquals(36, keys.size());
+        Assertions.assertEquals(keys, Tabular.COLUMN_FILTER_TYPES.keySet());
+
+    }
+
+    @Test
     public void everyConfigPropertyDeclaredBySchemaIsModeledByPhileas() {
 
         final JsonObject schema = schema();

@@ -192,13 +192,13 @@ When a header rule and an index rule pick the same column, the more protective o
 
 | `action` | Description |
 |---|---|
-| `redact` | Every data cell is replaced with `strategies`, with no detection. Every value is replaced, whatever it holds. |
+| `redact` | Every data cell is replaced with `strategies`, with no detection. Every value is replaced, whatever it holds. Can set [`filterType`](#column-filter-type). |
 | `ignore` | The data cells are left unchanged. |
 | `filter` | Each data cell is scanned with only the filters in `filters`, named by their key in `identifiers` (for example `emailAddress`, `pheyes`). A key that holds several filters, such as `pheyes` or `dictionaries`, uses all of them. Each key must be in `identifiers`, or the policy is refused when it is used. |
 
 Detection in `filter` and `identifiers` columns is probabilistic, as it is elsewhere. A `redact` column does not depend on detection, but whether a column holds what its header says is up to the workbook. Validate the output against your own data.
 
-`strategies` and `unlistedStrategies` take the [filter strategies](filter_policies/filter_strategies.md) every filter supports (`REDACT`, `MASK`, `RANDOM_REPLACE`, `STATIC_REPLACE`, `CRYPTO_REPLACE`, `FPE_ENCRYPT_REPLACE`, `HASH_SHA256_REPLACE`, `HMAC_SHA256_REPLACE`, `LAST_4`, `TRUNCATE`, `ABBREVIATE`, and `MAP_REPLACE`) with their options, including `replacementScope`. They cannot have a `condition`, since a rule replaces every cell. `CRYPTO_REPLACE` and `FPE_ENCRYPT_REPLACE` use the policy's `crypto` and `fpe` keys. `%t` in `redactionFormat` is `full-column`, and each replaced cell is reported as a span with the classification `full-column`.
+`strategies` and `unlistedStrategies` take the [filter strategies](filter_policies/filter_strategies.md) every filter supports (`REDACT`, `MASK`, `RANDOM_REPLACE`, `STATIC_REPLACE`, `CRYPTO_REPLACE`, `FPE_ENCRYPT_REPLACE`, `HASH_SHA256_REPLACE`, `HMAC_SHA256_REPLACE`, `LAST_4`, `TRUNCATE`, `ABBREVIATE`, and `MAP_REPLACE`) with their options, including `replacementScope`. They cannot have a `condition`, since a rule replaces every cell. `CRYPTO_REPLACE` and `FPE_ENCRYPT_REPLACE` use the policy's `crypto` and `fpe` keys. `%t` in `redactionFormat` and `hmacFormat` is `full-column`, or the type of the filter `filterType` names, and each replaced cell is reported as a span with the classification `full-column`.
 
 Column rules apply to cells: those of the workbook, and those of every workbook embedded in it or in a Word document, including the source workbook a chart keeps. An embedded workbook's worksheets are matched to sheet entries by their own names. The `fullyRedactedColumns` and `worksheet` options do not apply to embedded workbooks, and a header that matches no column in one is reported as a warning marked as embedded.
 
@@ -209,6 +209,44 @@ The `fullyRedactedColumns` and `worksheet` options override the rules for a call
 The [leftover check](filter_policies/filter_policies.md#leftover-check) does not scan header rows or ignored columns, since the redaction leaves them as they are.
 
 A policy that is not what the schema allows, such as an unknown key or action, a `redact` rule without `strategies`, or two rules for the same header, is refused when it loads.
+
+#### Column filter type {id="column-filter-type"}
+
+A `redact` rule can set `filterType` to the filter whose type of value the column holds, by its key in `identifiers`, such as `ssn` or `driversLicense`. Each cell is then replaced as that filter's matches are, so a value gets the same `HMAC_SHA256_REPLACE` token in the column as in text:
+
+* `HMAC_SHA256_REPLACE` [normalizes](filter_policies/filter_strategies.md#hmac) the cell as a value found by that filter: `ssn`, `itin`, and `canadaSin` to their digits; `medicalRecordNumber`, `healthPlanMemberId`, `mbi`, `driversLicense`, and `passportNumber` upper-cased, with spaces and hyphens removed; any other key trimmed.
+* `%t` in `redactionFormat` and `hmacFormat` is that filter's type, such as `ssn`, `drivers-license-number`, or `medical-record-number`, instead of `full-column`. For `person` it is `person`, while the `person` filter writes its PhEye label in text, `name` by default, so the text matches the column only when the filter's label is `Person`.
+
+```json
+{
+  "hmac": { "key": "env:HMAC_KEY" },
+  "identifiers": {
+    "ssn": { "ssnFilterStrategies": [ { "strategy": "HMAC_SHA256_REPLACE", "hmacLength": 16, "hmacFormat": "[%t-%h]" } ] }
+  },
+  "tabular": {
+    "sheets": [
+      {
+        "columns": [
+          { "header": "SSN", "action": "redact", "filterType": "ssn",
+            "strategies": [ { "strategy": "HMAC_SHA256_REPLACE", "hmacLength": 16, "hmacFormat": "[%t-%h]" } ] }
+        ]
+      }
+    ]
+  }
+}
+```
+
+With the key `test-key`, the cell `123-45-6789` and the SSN `123-45-6789` in a `Notes` cell both become `[ssn-e14a1195aad4a72f]`. Without `filterType`, the cell would be hashed as `123-45-6789` and written as `[full-column-6c6ca2f1c9771ec8]`. In PhiSQL:
+
+```
+CONFIGURE HMAC KEY FROM ENV 'HMAC_KEY';
+CONFIGURE TABULAR SHEET (columns = [
+  (header = 'SSN', action = 'redact', filterType = 'ssn',
+   strategies = [(strategy = 'HMAC_SHA256_REPLACE', hmacLength = 16, hmacFormat = '[%t-%h]')])
+]);
+```
+
+`filterType` can be any `identifiers` key that holds a single filter: `age`, `bankRoutingNumber`, `bitcoinAddress`, `canadaSin`, `city`, `county`, `creditCard`, `currency`, `date`, `deaNumber`, `deviceIdentifier`, `driversLicense`, `ein`, `emailAddress`, `firstName`, `healthPlanMemberId`, `hospital`, `ibanCode`, `ipAddress`, `itin`, `macAddress`, `mbi`, `medicalRecordNumber`, `npi`, `passportNumber`, `person`, `phoneNumber`, `phoneNumberExtension`, `ssn`, `state`, `streetAddress`, `surname`, `trackingNumber`, `url`, `vin`, or `zipCode`. The filter does not need to be defined in `identifiers`, since a `redact` rule runs no detection. Other strategies replace the cell as they do without `filterType`, and the column does not share `RANDOM_REPLACE` or `MAP_REPLACE` replacements with that filter. A `MAP_REPLACE` strategy in a column with `filterType` is a different replacement rule from the same strategy in a column without it, since its fallback can write `%t`; a `RANDOM_REPLACE` strategy is the same rule in both. A `filterType` on an `ignore` or `filter` rule, or one that is not such a key, such as `pheyes` or `drivers-license-number`, is refused when the policy loads.
 
 ### Unmatched column rules
 

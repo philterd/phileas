@@ -15,6 +15,7 @@
  */
 package ai.philterd.phileas.policy;
 
+import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.RedactionWarning;
 import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
 import ai.philterd.phileas.services.strategies.ColumnFilterStrategy;
@@ -49,6 +50,48 @@ import java.util.TreeSet;
  * {@code unlistedColumns}. Header rows are never redacted.
  */
 public class Tabular {
+
+    /**
+     * The {@code identifiers} keys a {@code redact} rule's {@code filterType} can name, each with its filter's type:
+     * every key that holds a single filter.
+     */
+    public static final Map<String, FilterType> COLUMN_FILTER_TYPES = Map.ofEntries(
+            Map.entry("age", FilterType.AGE),
+            Map.entry("bankRoutingNumber", FilterType.BANK_ROUTING_NUMBER),
+            Map.entry("bitcoinAddress", FilterType.BITCOIN_ADDRESS),
+            Map.entry("canadaSin", FilterType.CANADA_SIN),
+            Map.entry("city", FilterType.LOCATION_CITY),
+            Map.entry("county", FilterType.LOCATION_COUNTY),
+            Map.entry("creditCard", FilterType.CREDIT_CARD),
+            Map.entry("currency", FilterType.CURRENCY),
+            Map.entry("date", FilterType.DATE),
+            Map.entry("deaNumber", FilterType.DEA_NUMBER),
+            Map.entry("deviceIdentifier", FilterType.DEVICE_IDENTIFIER),
+            Map.entry("driversLicense", FilterType.DRIVERS_LICENSE_NUMBER),
+            Map.entry("ein", FilterType.EIN),
+            Map.entry("emailAddress", FilterType.EMAIL_ADDRESS),
+            Map.entry("firstName", FilterType.FIRST_NAME),
+            Map.entry("healthPlanMemberId", FilterType.HEALTH_PLAN_MEMBER_ID),
+            Map.entry("hospital", FilterType.HOSPITAL),
+            Map.entry("ibanCode", FilterType.IBAN_CODE),
+            Map.entry("ipAddress", FilterType.IP_ADDRESS),
+            Map.entry("itin", FilterType.ITIN),
+            Map.entry("macAddress", FilterType.MAC_ADDRESS),
+            Map.entry("mbi", FilterType.MBI),
+            Map.entry("medicalRecordNumber", FilterType.MEDICAL_RECORD_NUMBER),
+            Map.entry("npi", FilterType.NPI),
+            Map.entry("passportNumber", FilterType.PASSPORT_NUMBER),
+            Map.entry("person", FilterType.PERSON),
+            Map.entry("phoneNumber", FilterType.PHONE_NUMBER),
+            Map.entry("phoneNumberExtension", FilterType.PHONE_NUMBER_EXTENSION),
+            Map.entry("ssn", FilterType.SSN),
+            Map.entry("state", FilterType.LOCATION_STATE),
+            Map.entry("streetAddress", FilterType.STREET_ADDRESS),
+            Map.entry("surname", FilterType.SURNAME),
+            Map.entry("trackingNumber", FilterType.TRACKING_NUMBER),
+            Map.entry("url", FilterType.URL),
+            Map.entry("vin", FilterType.VIN),
+            Map.entry("zipCode", FilterType.ZIP_CODE));
 
     /** What happens to the columns of a sheet that have no rule. */
     public enum UnlistedColumns {
@@ -121,6 +164,10 @@ public class Tabular {
         @Expose
         private List<String> filters;
 
+        @SerializedName("filterType")
+        @Expose
+        private String filterType;
+
         /** Matched against the displayed text of the last header row, trimmed. {@code null} for an index rule. */
         public String getHeader() {
             return header;
@@ -154,6 +201,36 @@ public class Tabular {
 
         public void setStrategies(final List<ColumnFilterStrategy> strategies) {
             this.strategies = strategies;
+            applyFilterType();
+        }
+
+        /**
+         * The {@code identifiers} key of the filter whose type of value a {@code redact} rule's column holds, or
+         * {@code null}. Its strategies normalize each cell for {@code HMAC_SHA256_REPLACE} as that filter's matches
+         * are, and expand {@code %t} to that filter's type instead of {@code full-column}.
+         */
+        public String getFilterType() {
+            return filterType;
+        }
+
+        /**
+         * @param filterType A key of {@link #COLUMN_FILTER_TYPES}, or {@code null}.
+         * @throws IllegalArgumentException Thrown for any other key.
+         */
+        public void setFilterType(final String filterType) {
+            if (filterType != null && !COLUMN_FILTER_TYPES.containsKey(filterType)) {
+                throw new IllegalArgumentException("The tabular column filterType must be the identifiers key of a "
+                        + "single filter, such as ssn or driversLicense, not '" + filterType + "'.");
+            }
+            this.filterType = filterType;
+            applyFilterType();
+        }
+
+        private void applyFilterType() {
+            if (strategies != null) {
+                final FilterType type = filterType == null ? null : COLUMN_FILTER_TYPES.get(filterType);
+                strategies.forEach(strategy -> strategy.setColumnFilterType(type));
+            }
         }
 
         /** The {@code identifiers} keys a {@code filter} rule scans with. */
@@ -544,8 +621,18 @@ public class Tabular {
                     case "action" -> column.setAction(action(value));
                     case "strategies" -> column.setStrategies(strategies(value, context, "column strategies"));
                     case "filters" -> column.setFilters(filters(value));
+                    case "filterType" -> {
+                        if (!isString(value)) {
+                            throw new JsonParseException("The tabular column filterType must be a string.");
+                        }
+                        try {
+                            column.setFilterType(value.getAsString());
+                        } catch (final IllegalArgumentException e) {
+                            throw new JsonParseException(e.getMessage());
+                        }
+                    }
                     default -> throw new JsonParseException("A tabular column rule has an unknown key '" + entry.getKey()
-                            + "'. Valid keys are header, index, action, strategies, and filters.");
+                            + "'. Valid keys are header, index, action, strategies, filters, and filterType.");
                 }
             }
 
@@ -566,6 +653,9 @@ public class Tabular {
             }
             if (column.getAction() != Action.FILTER && column.getFilters() != null) {
                 throw new JsonParseException("Filters apply only to a filter column rule.");
+            }
+            if (column.getAction() != Action.REDACT && column.getFilterType() != null) {
+                throw new JsonParseException("filterType applies only to a redact column rule.");
             }
 
             return column;
@@ -621,6 +711,10 @@ public class Tabular {
             final List<ColumnFilterStrategy> strategies = new ArrayList<>();
             for (final JsonElement element : json.getAsJsonArray()) {
                 final JsonObject strategy = object(element, "A tabular " + where + " entry");
+                if (strategy.has(ColumnFilterStrategy.COLUMN_FILTER_TYPE)) {
+                    throw new JsonParseException("The tabular " + where + " has an unknown key '"
+                            + ColumnFilterStrategy.COLUMN_FILTER_TYPE + "'. A column's filterType is set on its rule.");
+                }
                 if (strategy.has("condition")) {
                     throw new JsonParseException("The tabular " + where
                             + " cannot have a condition: a whole-column strategy replaces every cell.");
@@ -662,13 +756,15 @@ public class Tabular {
             return json.getAsJsonObject();
         }
 
-        // A strategy's condition is written even when empty; a column strategy has none, so it is left out.
+        // A strategy's condition is written even when empty; a column strategy has none, so it is left out. Its
+        // column filter type is written on the rule instead.
         private static JsonArray strategies(final List<ColumnFilterStrategy> strategies, final JsonSerializationContext context) {
             final JsonArray array = new JsonArray();
             for (final ColumnFilterStrategy strategy : strategies) {
                 final JsonElement json = context.serialize(strategy, ColumnFilterStrategy.class);
                 if (json.isJsonObject()) {
                     json.getAsJsonObject().remove("condition");
+                    json.getAsJsonObject().remove(ColumnFilterStrategy.COLUMN_FILTER_TYPE);
                 }
                 array.add(json);
             }
@@ -706,6 +802,9 @@ public class Tabular {
                     }
                     if (column.getFilters() != null) {
                         columnJson.add("filters", context.serialize(column.getFilters()));
+                    }
+                    if (column.getFilterType() != null) {
+                        columnJson.addProperty("filterType", column.getFilterType());
                     }
                     columns.add(columnJson);
                 }

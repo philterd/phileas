@@ -576,6 +576,31 @@ public class XlsxColumnRulesTest {
 
     }
 
+    @Test
+    public void redactionFormatExpandsTypeToTheColumnsFilterType() throws Exception {
+
+        final BinaryDocumentFilterResult result = redact(policy("[{\"columns\":[{\"header\":\"SSN\",\"action\":"
+                + "\"redact\",\"filterType\":\"ssn\",\"strategies\":[{\"strategy\":\"REDACT\",\"redactionFormat\":\"[%t]\"}]}]}]"),
+                patients());
+
+        Assertions.assertEquals("[ssn]", cell(result, "B2"));
+
+    }
+
+    @Test
+    public void columnsThatDifferOnlyInFilterTypeKeepTheirOwnType() throws Exception {
+
+        final String strategies = "\"strategies\":[{\"strategy\":\"REDACT\",\"redactionFormat\":\"[%t]\"}]";
+        final BinaryDocumentFilterResult result = redact(policy("[{\"columns\":["
+                + "{\"header\":\"Name\",\"action\":\"redact\"," + strategies + "},"
+                + "{\"header\":\"SSN\",\"action\":\"redact\",\"filterType\":\"ssn\"," + strategies + "}]}]"),
+                patients());
+
+        Assertions.assertEquals("[full-column]", cell(result, "A2"));
+        Assertions.assertEquals("[ssn]", cell(result, "B2"));
+
+    }
+
     // --- per-call options -----------------------------------------------------------------------------
 
     @Test

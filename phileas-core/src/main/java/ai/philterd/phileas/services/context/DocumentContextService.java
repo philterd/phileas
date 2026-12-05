@@ -16,6 +16,7 @@
 package ai.philterd.phileas.services.context;
 
 import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
+import ai.philterd.phileas.services.strategies.ColumnFilterStrategy;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 
@@ -152,6 +153,10 @@ public final class DocumentContextService implements ContextService {
             final JsonObject json = GSON.toJsonTree(r).getAsJsonObject();
             json.remove("id");
             json.remove("color");
+            // A column rule's filterType does not change a random replacement, so it does not make another rule.
+            if (AbstractFilterStrategy.RANDOM_REPLACE.equalsIgnoreCase(r.getStrategy())) {
+                json.remove(ColumnFilterStrategy.COLUMN_FILTER_TYPE);
+            }
             return r.getClass().getName() + json;
         });
     }

@@ -23,21 +23,46 @@ import ai.philterd.phileas.policy.FPE;
 import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.services.anonymization.AnonymizationService;
 import ai.philterd.phileas.services.context.ContextService;
+import com.google.gson.annotations.SerializedName;
 import org.apache.commons.lang3.StringUtils;
 
 /**
  * A strategy that replaces a whole table cell, from a {@code tabular} column rule's {@code strategies} or a
  * sheet's {@code unlistedStrategies}. It takes no condition, since a whole-column rule replaces every cell, and
- * {@code %t} in its {@code redactionFormat} and {@code hmacFormat} is {@code full-column}.
+ * {@code %t} in its {@code redactionFormat} and {@code hmacFormat} is {@code full-column}, or, when its rule sets
+ * {@code filterType}, that filter's type.
  */
 public class ColumnFilterStrategy extends StandardFilterStrategy {
 
     /** The classification of a whole-column replacement, and what {@code %t} expands to. */
     public static final String CLASSIFICATION = "full-column";
 
+    /** The key {@link #getColumnFilterType()} is serialized under, which a policy cannot set. */
+    public static final String COLUMN_FILTER_TYPE = "columnFilterType";
+
+    /*
+     * The type of the filter named by the rule's filterType, or null. Set from the rule. It is serialized so that
+     * caches keyed by a strategy's settings tell such columns apart; the policy is written without it.
+     */
+    @SerializedName(COLUMN_FILTER_TYPE)
+    private FilterType columnFilterType;
+
     /** A strategy with the defaults: {@code REDACT}. */
     public static ColumnFilterStrategy redact() {
         return new ColumnFilterStrategy();
+    }
+
+    /**
+     * The type of the filter whose type of value the column holds, from its rule's {@code filterType}: each cell is
+     * normalized for {@code HMAC_SHA256_REPLACE} as that filter's matches are, and {@code %t} is that type.
+     * @return The type, or {@code null} when the rule has no {@code filterType}.
+     */
+    public FilterType getColumnFilterType() {
+        return columnFilterType;
+    }
+
+    public void setColumnFilterType(final FilterType columnFilterType) {
+        this.columnFilterType = columnFilterType;
     }
 
     @Override
@@ -65,14 +90,18 @@ public class ColumnFilterStrategy extends StandardFilterStrategy {
     @Override
     protected String getRedactedToken(final String token, final String label, final FilterType filterType) {
         return getValueOrDefault(redactionFormat, DEFAULT_REDACTION)
-                .replace("%t", CLASSIFICATION)
+                .replace("%t", type())
                 .replace("%l", StringUtils.defaultString(label))
                 .replace("%v", token);
     }
 
     @Override
     protected String getHmacReplacement(final String token, final String label, final FilterType filterType) {
-        return getHmacReplacement(token, filterType, CLASSIFICATION, label);
+        return getHmacReplacement(token, columnFilterType == null ? filterType : columnFilterType, type(), label);
+    }
+
+    private String type() {
+        return columnFilterType == null ? CLASSIFICATION : columnFilterType.getType();
     }
 
 }
