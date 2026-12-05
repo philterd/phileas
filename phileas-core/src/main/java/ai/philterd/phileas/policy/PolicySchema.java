@@ -67,8 +67,9 @@ public final class PolicySchema {
         try {
             node = mapper.readTree(jsonPolicy);
         } catch (final Exception ex) {
-            // The policy is not well-formed JSON. That is an invalid policy, not a validator failure.
-            LOGGER.debug("Policy is not well-formed JSON.", ex);
+            // The policy is not well-formed JSON. That is an invalid policy, not a validator failure. The
+            // exception is not logged: its message can quote a token of the policy, such as part of a pattern.
+            LOGGER.debug("Policy is not well-formed JSON: {}.", ex.getClass().getName());
             return false;
         }
 

@@ -162,6 +162,19 @@ public class IgnoredPatternWarningTest {
     }
 
     @Test
+    void aStackOverflowsMessageQuotesThePatternAndItsSummaryDoesNot() {
+
+        final String token = "xy".repeat(50_000);
+        final RegexMatchFailedException e = Assertions.assertThrows(RegexMatchFailedException.class,
+                () -> new IgnoredPattern("staff-names", "(xy|yx)*").matches(token, 200, 3, "the policy"));
+
+        Assertions.assertTrue(e.getMessage().endsWith("Pattern: (xy|yx)*"), e.getMessage());
+        Assertions.assertEquals("Ignored pattern 'staff-names' of the policy overflowed the stack on a 100000 "
+                + "character token.", e.getSummary());
+
+    }
+
+    @Test
     void aPatternMatchedOnItsOwnIsStillNotQuoted() {
 
         final List<String> warnings = warnings(() -> Assertions.assertFalse(new IgnoredPattern(PATTERN).matches(TOKEN, 200)));

@@ -25,6 +25,7 @@ import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.SensitivityLevel;
 import ai.philterd.phileas.policy.Generator;
 import ai.philterd.phileas.policy.Policy;
+import ai.philterd.phileas.policy.RegexMatchFailedException;
 import ai.philterd.phileas.policy.Tabular;
 import ai.philterd.phileas.policy.filters.AbstractFilter;
 import ai.philterd.phileas.policy.filters.CustomDictionary;
@@ -992,7 +993,9 @@ public class FilterPolicyLoader {
                 }
                 return false;
             } catch (final Exception e) {
-                LOGGER.warn("Re-scan of a generated replacement failed; treating it as unsafe. Reason: {}", e.getMessage());
+                // Not the message: a regex failure's quotes the policy's pattern, and another's could quote the value.
+                LOGGER.warn("Re-scan of a generated replacement failed; treating it as unsafe. Reason: {}",
+                        e instanceof RegexMatchFailedException failed ? failed.getSummary() : e.getClass().getName());
                 return true;
             } finally {
                 AbstractFilterStrategy.setRescanning(false);

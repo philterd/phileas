@@ -158,7 +158,8 @@ public class IgnoredPattern {
             // stack. Caught only to name the pattern in the failure. See issue #357.
             throw new RegexMatchFailedException(String.format(
                     "Ignored pattern overflowed the stack on a %d character token. Pattern: %s",
-                    input.length(), pattern));
+                    input.length(), pattern), String.format("%s overflowed the stack on a %d character token.",
+                    describe(position, owner), input.length()));
         }
     }
 

@@ -97,16 +97,16 @@ public abstract class RulesFilter extends Filter {
         try {
             return matcher.find();
         } catch (final RegexTimeoutException e) {
-            throw new RegexMatchFailedException(String.format(
-                    "Regex matching for filter type %s exceeded the %d ms budget on this input. "
-                            + "Pattern: %s", filterType.getType(), regexTimeoutMs, matcher.pattern().pattern()));
+            final String summary = String.format("Regex matching for filter type %s exceeded the %d ms budget on "
+                    + "this input.", filterType.getType(), regexTimeoutMs);
+            throw new RegexMatchFailedException(summary + " Pattern: " + matcher.pattern().pattern(), summary);
         } catch (final StackOverflowError e) {
             // java.util.regex compiles a non-atomic repeated group into a recursive call per
             // character, so such a pattern overflows on a few thousand characters. The budget cannot
             // catch it: the failure is not slow, it is an Error. Caught only to name the pattern.
-            throw new RegexMatchFailedException(String.format(
-                    "Regex matching for filter type %s overflowed the stack on this input. "
-                            + "Pattern: %s", filterType.getType(), matcher.pattern().pattern()));
+            final String summary = String.format("Regex matching for filter type %s overflowed the stack on this "
+                    + "input.", filterType.getType());
+            throw new RegexMatchFailedException(summary + " Pattern: " + matcher.pattern().pattern(), summary);
         }
 
     }

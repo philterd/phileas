@@ -21,8 +21,31 @@ package ai.philterd.phileas.policy;
  */
 public class RegexMatchFailedException extends RuntimeException {
 
+    private static final String DEFAULT_SUMMARY =
+            "A regular expression exceeded its time budget or overflowed the stack.";
+
+    private final String summary;
+
     public RegexMatchFailedException(final String message) {
+        this(message, DEFAULT_SUMMARY);
+    }
+
+    /**
+     * @param message The message, which can quote the pattern so an application can fix its policy.
+     * @param summary The failure without the pattern, which a policy can hold personal data in.
+     */
+    public RegexMatchFailedException(final String message, final String summary) {
         super(message);
+        this.summary = summary;
+    }
+
+    /**
+     * The failure without the pattern, so it can be logged: which pattern failed, by its filter type or its
+     * ignored pattern's name or position, and whether it exceeded its time budget or overflowed the stack.
+     * @return The summary.
+     */
+    public String getSummary() {
+        return summary;
     }
 
 }
