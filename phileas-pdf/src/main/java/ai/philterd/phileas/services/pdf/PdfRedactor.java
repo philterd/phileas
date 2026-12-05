@@ -325,7 +325,10 @@ public class PdfRedactor extends PDFTextStripper {
     @Override
     protected void endDocument(final PDDocument doc) throws IOException {
 
+        // Room below the baseline for descenders, and above the glyphs, across the text whichever way it runs.
         final int buffer = 10;
+        final int below = 3;
+        final int above = buffer - below;
 
         for (int pageNumber : rectangles.keySet()) {
 
@@ -335,11 +338,18 @@ public class PdfRedactor extends PDFTextStripper {
 
             for (final RedactedRectangle rectangle : rectangles.get(pageNumber)) {
 
-                rectContentStream.addRect(
-                        rectangle.getPdRectangle().getLowerLeftX(),
-                        rectangle.getPdRectangle().getLowerLeftY() - 3,
-                        rectangle.getPdRectangle().getWidth(),
-                        rectangle.getPdRectangle().getHeight() + buffer);
+                final PDRectangle box = rectangle.getPdRectangle();
+
+                switch (rectangle.getDirection()) {
+                    case 90 -> rectContentStream.addRect(box.getLowerLeftX() - above, box.getLowerLeftY(),
+                            box.getWidth() + buffer, box.getHeight());
+                    case 180 -> rectContentStream.addRect(box.getLowerLeftX(), box.getLowerLeftY() - above,
+                            box.getWidth(), box.getHeight() + buffer);
+                    case 270 -> rectContentStream.addRect(box.getLowerLeftX() - below, box.getLowerLeftY(),
+                            box.getWidth() + buffer, box.getHeight());
+                    default -> rectContentStream.addRect(box.getLowerLeftX(), box.getLowerLeftY() - below,
+                            box.getWidth(), box.getHeight() + buffer);
+                }
 
                 // Filled one at a time so each span can use its own strategy's color.
                 rectContentStream.setNonStrokingColor(redactionColorFor(rectangle.getSpan()));
@@ -416,12 +426,6 @@ public class PdfRedactor extends PDFTextStripper {
         final String text = line.text();
         final List<TextPosition> textPositions = line.textPositions();
 
-        float
-                posXInit = 0,
-                posXEnd = 0,
-                posYEnd = 0,
-                height = 0;
-
         final String lineHash = PdfLine.lineHash(textPositions, this.getCurrentPageNo() - 1);
 
         for (final Span span : spans) {
@@ -437,32 +441,32 @@ public class PdfRedactor extends PDFTextStripper {
 
                     for (final int index : indexes) {
 
-                        if (index + term.length() >= textPositions.size()) {
-                            posXEnd = textPositions.get(textPositions.size() - 1).getXDirAdj() + textPositions.get(textPositions.size() - 1).getWidth();
-                            posYEnd = textPositions.get(index).getPageHeight() - textPositions.get(textPositions.size() - 1).getYDirAdj();
-                        } else {
-                            posXEnd = textPositions.get(index + term.length()).getXDirAdj() + textPositions.get(index + term.length()).getWidth();
-                            posYEnd = textPositions.get(index).getPageHeight() - textPositions.get(index + term.length()).getYDirAdj();
-                        }
+                        // The box runs from the value's first glyph to the end of the glyph after it, or of the
+                        // line's last glyph. PDFBox measures the glyphs as if the text ran left to right, turned by
+                        // its direction, and the box is turned back onto the page.
+                        final TextPosition first = textPositions.get(index);
+                        final TextPosition last = textPositions.get(Math.min(index + term.length(), textPositions.size() - 1));
+                        final int direction = (int) first.getDir();
+                        final float pageWidth = first.getPageWidth();
+                        final float pageHeight = first.getPageHeight();
+                        final float turnedHeight = direction == 90 || direction == 270 ? pageWidth : pageHeight;
 
-                        posXInit = textPositions.get(index).getXDirAdj();
+                        final float posXInit = first.getXDirAdj();
+                        final float posXEnd = last.getXDirAdj() + last.getWidthDirAdj();
+                        final float posYEnd = turnedHeight - last.getYDirAdj();
+                        final float height = first.getHeightDir();
 
-                        height = textPositions.get(index).getHeightDir();
+                        final PDRectangle position = onPage(direction, pageWidth, pageHeight,
+                                posXInit, posYEnd, posXEnd, posYEnd + height);
 
-                        final PDRectangle position = new PDRectangle();
-                        position.setLowerLeftX(posXInit);
-                        position.setLowerLeftY(posYEnd);
-                        position.setUpperRightX(posXEnd);
-                        position.setUpperRightY(posYEnd + height);
-
-                        span.setLowerLeftX(posXInit);
-                        span.setLowerLeftY(posYEnd);
-                        span.setUpperRightX(posXEnd);
-                        span.setUpperRightY(posYEnd + height);
+                        span.setLowerLeftX(position.getLowerLeftX());
+                        span.setLowerLeftY(position.getLowerLeftY());
+                        span.setUpperRightX(position.getUpperRightX());
+                        span.setUpperRightY(position.getUpperRightY());
 
                         rectangles.putIfAbsent(this.getCurrentPageNo() - 1, new LinkedList<>());
 
-                        final RedactedRectangle redactedRectangle = new RedactedRectangle(position, span);
+                        final RedactedRectangle redactedRectangle = new RedactedRectangle(position, span, direction);
                         rectangles.get(this.getCurrentPageNo() - 1).add(redactedRectangle);
 
                         /*highlight.setRectangle(position);
@@ -482,6 +486,48 @@ public class PdfRedactor extends PDFTextStripper {
             }
 
         }
+
+    }
+
+    /*
+     * A box measured along text turned by the given direction, from left to right and up from the bottom of the page
+     * as turned with it, in the page's own coordinates. Text running up the page (90) reads left to right when the
+     * page is turned a quarter turn clockwise, upside-down text (180) when it is turned a half turn, and text
+     * running down the page (270) when it is turned a quarter turn counterclockwise.
+     */
+    private static PDRectangle onPage(final int direction, final float pageWidth, final float pageHeight,
+                                      final float left, final float bottom, final float right, final float top) {
+
+        final PDRectangle position = new PDRectangle();
+
+        switch (direction) {
+            case 90 -> {
+                position.setLowerLeftX(pageWidth - top);
+                position.setLowerLeftY(left);
+                position.setUpperRightX(pageWidth - bottom);
+                position.setUpperRightY(right);
+            }
+            case 180 -> {
+                position.setLowerLeftX(pageWidth - right);
+                position.setLowerLeftY(pageHeight - top);
+                position.setUpperRightX(pageWidth - left);
+                position.setUpperRightY(pageHeight - bottom);
+            }
+            case 270 -> {
+                position.setLowerLeftX(bottom);
+                position.setLowerLeftY(pageHeight - right);
+                position.setUpperRightX(top);
+                position.setUpperRightY(pageHeight - left);
+            }
+            default -> {
+                position.setLowerLeftX(left);
+                position.setLowerLeftY(bottom);
+                position.setUpperRightX(right);
+                position.setUpperRightY(top);
+            }
+        }
+
+        return position;
 
     }
 
