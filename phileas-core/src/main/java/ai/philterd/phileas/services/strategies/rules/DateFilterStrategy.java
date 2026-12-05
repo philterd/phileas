@@ -241,7 +241,7 @@ public class DateFilterStrategy extends AbstractFilterStrategy {
 
         } else if(Strings.CI.equals(strategy, HMAC_SHA256_REPLACE)) {
 
-            replacement = getHmacReplacement(token, filterType);
+            replacement = getHmacReplacement(token, label, filterType);
 
         } else if(Strings.CI.equals(strategy, TRUNCATE_TO_YEAR)) {
 

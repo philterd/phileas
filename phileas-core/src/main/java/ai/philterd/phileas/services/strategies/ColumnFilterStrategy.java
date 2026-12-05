@@ -28,7 +28,7 @@ import org.apache.commons.lang3.StringUtils;
 /**
  * A strategy that replaces a whole table cell, from a {@code tabular} column rule's {@code strategies} or a
  * sheet's {@code unlistedStrategies}. It takes no condition, since a whole-column rule replaces every cell, and
- * {@code %t} in its {@code redactionFormat} is {@code full-column}.
+ * {@code %t} in its {@code redactionFormat} and {@code hmacFormat} is {@code full-column}.
  */
 public class ColumnFilterStrategy extends StandardFilterStrategy {
 
@@ -68,6 +68,11 @@ public class ColumnFilterStrategy extends StandardFilterStrategy {
                 .replace("%t", CLASSIFICATION)
                 .replace("%l", StringUtils.defaultString(label))
                 .replace("%v", token);
+    }
+
+    @Override
+    protected String getHmacReplacement(final String token, final String label, final FilterType filterType) {
+        return getHmacReplacement(token, filterType, CLASSIFICATION, label);
     }
 
 }

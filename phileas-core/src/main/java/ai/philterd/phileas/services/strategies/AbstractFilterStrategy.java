@@ -216,6 +216,13 @@ public abstract class AbstractFilterStrategy {
     @Expose
     protected Integer hmacLength;
 
+    /** The {@code HMAC_SHA256_REPLACE} template when the strategy does not set {@code hmacFormat}: the token alone. */
+    public static final String DEFAULT_HMAC_FORMAT = "%h";
+
+    @SerializedName("hmacFormat")
+    @Expose
+    protected String hmacFormat;
+
     protected transient AnonymizationService anonymizationService;
 
     // HMAC_SHA256_REPLACE state, set when the filter is built: the policy's key, and whether a custom identifier's
@@ -637,6 +644,14 @@ public abstract class AbstractFilterStrategy {
         this.hmacLength = hmacLength;
     }
 
+    public String getHmacFormat() {
+        return hmacFormat == null ? DEFAULT_HMAC_FORMAT : hmacFormat;
+    }
+
+    public void setHmacFormat(final String hmacFormat) {
+        this.hmacFormat = hmacFormat;
+    }
+
     public Hmac getHmac() {
         return hmac;
     }
@@ -655,12 +670,23 @@ public abstract class AbstractFilterStrategy {
 
     /**
      * The {@code HMAC_SHA256_REPLACE} replacement: the lowercase hex HMAC-SHA256 of the token, normalized as a keyed
-     * date shift normalizes an identifier, under the policy's key, cut to {@code hmacLength} characters.
+     * date shift normalizes an identifier, under the policy's key, cut to {@code hmacLength} characters, and written
+     * in {@code hmacFormat}.
      * @param token The value as found in the text.
+     * @param label The filter's label, or {@code null} when it has none.
      * @param filterType The type of the filter that found it.
      * @return The replacement.
      */
-    protected String getHmacReplacement(final String token, final FilterType filterType) {
+    protected String getHmacReplacement(final String token, final String label, final FilterType filterType) {
+        return getHmacReplacement(token, filterType, filterType.getType(), label);
+    }
+
+    /**
+     * @param type What {@code %t} is replaced with.
+     * @param label What {@code %l} is replaced with, or {@code null} for nothing.
+     */
+    protected String getHmacReplacement(final String token, final FilterType filterType, final String type,
+                                        final String label) {
 
         final String key = hmac == null ? null : hmac.getKey();
         if (StringUtils.isEmpty(key)) {
@@ -672,7 +698,30 @@ public abstract class AbstractFilterStrategy {
         final String hex = Hex.encodeHexString(new HmacUtils(HmacAlgorithms.HMAC_SHA_256,
                 key.getBytes(StandardCharsets.UTF_8)).hmac(normalized.getBytes(StandardCharsets.UTF_8)));
 
-        return hex.substring(0, getHmacLength());
+        return formatHmac(getHmacFormat(), hex.substring(0, getHmacLength()), type, label);
+
+    }
+
+    /*
+     * One pass, left to right, so a substituted value, such as a label containing %h, is never scanned again. Any
+     * other character, including a % not followed by h, t, or l, is written as it is.
+     */
+    static String formatHmac(final String format, final String token, final String type, final String label) {
+
+        final StringBuilder out = new StringBuilder(format.length() + token.length());
+
+        for (int i = 0; i < format.length(); i++) {
+            final char c = format.charAt(i);
+            final char next = i + 1 < format.length() ? format.charAt(i + 1) : 0;
+            if (c == '%' && (next == 'h' || next == 't' || next == 'l')) {
+                out.append(next == 'h' ? token : next == 't' ? type : StringUtils.defaultString(label));
+                i++;
+            } else {
+                out.append(c);
+            }
+        }
+
+        return out.toString();
 
     }
 

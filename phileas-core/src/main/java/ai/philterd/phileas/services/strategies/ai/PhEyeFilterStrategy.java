@@ -30,6 +30,7 @@ import ai.philterd.phileas.utils.Encryption;
 import ai.philterd.phileas.utils.FormatPreservingEncryptionException;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.RandomStringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -180,7 +181,9 @@ public class PhEyeFilterStrategy extends AbstractFilterStrategy {
 
         } else if(Strings.CI.equals(strategy, HMAC_SHA256_REPLACE)) {
 
-            replacement = getHmacReplacement(token, filterType);
+            // As in REDACT, the label is the type, since a PhEye filter can have any filter type.
+            final String type = StringUtils.lowerCase(label);
+            replacement = getHmacReplacement(token, filterType, type, type);
 
         } else if(Strings.CI.equals(strategy, ABBREVIATE)) {
 

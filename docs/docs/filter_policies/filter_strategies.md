@@ -184,6 +184,7 @@ The `HMAC_SHA256_REPLACE` filter strategy replaces sensitive information with th
 | Setting | Default | Description |
 | ------- | ------- | ----------- |
 | `hmacLength` | `64` | The number of hex characters of the HMAC kept, from 16 to 64. Shorter tokens are more likely to collide: two different values can get the same token. |
+| `hmacFormat` | `%h` | The template of the replacement. `%h` is the token, `%t` the filter type, and `%l` the label. It must contain `%h` and must not contain `%v`. See [Typed tokens](#typed-tokens). |
 
 `HMAC_SHA256_REPLACE` can also be the `fallbackStrategy` of [`MAP_REPLACE`](#map).
 
@@ -212,13 +213,14 @@ REDACT SSN WITH HMAC_SHA256;
 REDACT MEDICAL_RECORD_NUMBER WITH HMAC_SHA256(length=16);
 ```
 
-The key is used as the UTF-8 bytes of its text, and can name an environment variable as `env:NAME`. A policy that uses `HMAC_SHA256_REPLACE` without an `hmac` key, or whose variable is not set or is empty, is refused when it is loaded, as is an `hmacLength` outside 16 to 64.
+The key is used as the UTF-8 bytes of its text, and can name an environment variable as `env:NAME`. A policy that uses `HMAC_SHA256_REPLACE` without an `hmac` key, or whose variable is not set or is empty, is refused when it is loaded, as is an `hmacLength` outside 16 to 64 and an `hmacFormat` without `%h` or with `%v`.
 
-The token is computed in three steps, so it can be reproduced outside Phileas:
+The replacement is computed in four steps, so it can be reproduced outside Phileas:
 
 1. The value is normalized as the date filter's [`shiftKey`](filters/common_filters/dates.md#shifting-dates-by-an-identifier) normalizes an identifier. It is converted with Unicode NFKC. Then a value found by `ssn`, `itin`, or `canadaSin` keeps only its ASCII digits; a value found by `medicalRecordNumber`, `healthPlanMemberId`, `mbi`, `driversLicense`, or `passportNumber` is upper-cased, with spaces and hyphens removed; and any other value has surrounding whitespace removed, and a custom identifier's value is then lowercased when every custom identifier with its classification has `caseSensitive` set to `false`. So `123-45-6789` and `123456789`, found by the SSN filter, get the same token.
 2. HMAC-SHA256 is computed over the normalized value's UTF-8 bytes, with the key's UTF-8 bytes as the HMAC key.
 3. The result is written as lowercase hex, and its first `hmacLength` characters are the token.
+4. `hmacFormat` is written with its placeholders replaced, as described in [Typed tokens](#typed-tokens).
 
 With the key `test-key`, the SSN `123-45-6789` becomes `e14a1195aad4a72f97667b742568d0ee633965278be016a958608e486e3dc662`, or `e14a1195aad4a72f` with `hmacLength` 16. In Python:
 
@@ -237,6 +239,37 @@ Which strategy to use:
 | `HMAC_SHA256_REPLACE` | Yes, in every document and process | No | Yes |
 | `CRYPTO_REPLACE` | No: each encryption differs | Yes, with the key | Yes |
 | `FPE_ENCRYPT_REPLACE` | Yes, and keeps the value's format | Yes, with the key and tweak | Yes |
+
+#### Typed tokens {id="typed-tokens"}
+
+By default the replacement is the token alone, so a reader cannot tell a token that replaced a name from one that replaced an SSN. `hmacFormat` writes the token in a template that can carry the type:
+
+```
+{
+   "hmac": {
+      "key": "env:HMAC_KEY"
+   },
+   "identifiers": {
+      "ssn": {
+         "ssnFilterStrategies": [
+            {
+               "strategy": "HMAC_SHA256_REPLACE",
+               "hmacLength": 16,
+               "hmacFormat": "[%t-%h]"
+            }
+         ]
+      }
+   }
+}
+```
+
+With the key `test-key`, `123-45-6789` becomes `[ssn-e14a1195aad4a72f]`. In PhiSQL:
+
+```
+REDACT SSN WITH HMAC_SHA256(length=16, format='[%t-%h]');
+```
+
+`%t` and `%l` are replaced as in `redactionFormat`: `%t` with the filter type, such as `ssn`, `email-address`, or `person`, and `%l` with the label, such as a custom identifier's classification, or with nothing when there is none. For a PhEye span both are its label, lowercased, and for a `tabular` column rule `%t` is `full-column`. The placeholders are replaced in one pass, from left to right, so a label containing `%h` is written as it is. Any other character, including a `%` not followed by `h`, `t`, or `l`, is written as it is. `%v`, which would write the original value, is refused.
 
 ### The FPE\_ENCRYPT\_REPLACE Filter Strategy {id="fpe"}
 

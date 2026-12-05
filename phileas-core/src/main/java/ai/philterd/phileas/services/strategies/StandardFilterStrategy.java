@@ -149,7 +149,7 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
 
         } else if(Strings.CI.equals(effectiveStrategy, HMAC_SHA256_REPLACE)) {
 
-            replacement = getHmacReplacement(token, filterType);
+            replacement = getHmacReplacement(token, label, filterType);
 
         } else if(Strings.CI.equals(effectiveStrategy, ABBREVIATE)) {
 

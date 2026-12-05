@@ -121,6 +121,13 @@ public class FilterConfiguration {
                     + AbstractFilterStrategy.DEFAULT_HMAC_LENGTH + ".");
         }
 
+        // %v would write the original value.
+        final String hmacFormat = strategy.getHmacFormat();
+        if (!hmacFormat.contains("%h") || hmacFormat.contains("%v")) {
+            throw new IllegalArgumentException("Invalid configuration for filter: hmacFormat is " + hmacFormat
+                    + "; it must contain %h and must not contain %v.");
+        }
+
     }
 
     public static class FilterConfigurationBuilder {
