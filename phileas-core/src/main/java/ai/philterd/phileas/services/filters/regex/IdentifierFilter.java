@@ -54,7 +54,6 @@ public class IdentifierFilter extends RegexFilter {
             pattern = Pattern.compile(regex, Pattern.CASE_INSENSITIVE);
         }
 
-        // TODO: #113 Expose the contextual terms and initialConfidence in the policy.
         final FilterPattern id1 = new FilterPattern.FilterPatternBuilder(pattern, 0.90)
                 .withClassification(classification)
                 .withGroupNumber(groupNumber)

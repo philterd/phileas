@@ -90,6 +90,45 @@ run with `"labels": ["hospital"]` therefore has the type `other` and the classif
 a caller can tell what the model found. In a `REDACT` strategy's `redactionFormat`, `%t` prints the
 label in lower case.
 
+## Different strategies for different labels
+
+`pheyes` is a list, and each entry has its own `labels` and strategies. To treat labels differently, give each
+label its own entry. This policy writes `[NAME]` for person names and replaces locations with `<location>`:
+
+```
+{
+   "identifiers": {
+      "pheyes": [
+         {
+            "phEyeConfiguration": {
+               "labels": ["name"]
+            },
+            "phEyeFilterStrategies": [
+               {
+                  "strategy": "REDACT",
+                  "redactionFormat": "[NAME]"
+               }
+            ]
+         },
+         {
+            "phEyeConfiguration": {
+               "labels": ["location"]
+            },
+            "phEyeFilterStrategies": [
+               {
+                  "strategy": "STATIC_REPLACE",
+                  "staticReplacement": "<location>"
+               }
+            ]
+         }
+      ]
+   }
+}
+```
+
+Each entry runs the model over the text on its own, so two entries take about twice as long as one entry with both
+labels.
+
 ## Thresholds
 
 A detection is kept only when its score is above its label's threshold. A label's value in `thresholds`
