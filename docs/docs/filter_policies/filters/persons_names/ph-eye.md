@@ -129,6 +129,22 @@ label its own entry. This policy writes `[NAME]` for person names and replaces l
 Each entry runs the model over the text on its own, so two entries take about twice as long as one entry with both
 labels.
 
+## Using your own model
+
+A `pheyes` entry can use a model other than the published ph-eye models in two ways:
+
+* **A GLiNER model, run locally.** Point `modelPath` at the model's directory. Any GLiNER model in the layout
+  described in [Local inference](#local-inference), such as one fine-tuned for a domain, can be used.
+* **Any model behind an HTTP service.** Point `endpoint` at a service that implements the ph-eye API:
+  `POST /find`, which takes the text, the labels, and a threshold and returns each entity's offsets, label, and
+  score. `GET /model` gives the most words the model examines in one call and the most words one entity can cover;
+  without it, Phileas sends windows of 256 words, as described in [Long text](#long-text). The API is described in
+  the [ph-eye documentation](https://philterd.github.io/ph-eye/usage/). The service can be written in any language
+  or framework.
+
+Entries for your models run alongside the policy's other filters. Where spans overlap, the one with the higher
+confidence is kept, and `priority` decides between spans that are otherwise equal.
+
 ## Thresholds
 
 A detection is kept only when its score is above its label's threshold. A label's value in `thresholds`
