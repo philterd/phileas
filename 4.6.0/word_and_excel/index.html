@@ -1,0 +1,2475 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="User guide for Phileas, the open source PII/PHI redaction engine.">
+      
+      
+        <meta name="author" content="philterd">
+      
+      
+        <link rel="canonical" href="https://philterd.github.io/phileas/4.6.0/word_and_excel/">
+      
+      
+        <link rel="prev" href="../filter_policies/pdf/">
+      
+      
+        <link rel="next" href="../csv/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Word and Excel Redaction - Phileas</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="red" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#word-and-excel-redaction" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Phileas" class="md-header__button md-logo" aria-label="Phileas" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Phileas
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Word and Excel Redaction
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/philterd/phileas" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Phileas" class="md-nav__button md-logo" aria-label="Phileas" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Phileas
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/philterd/phileas" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../modules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Modules
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deidentification
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Deidentification
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deidentification/bucketing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bucketing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deidentification/date-shifting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Date Shifting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deidentification/mapped-replacement/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mapped Replacement
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Filter Policies
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Filter Policies
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../filter_policies/filter_policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Filter Policies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../filter_policies/filters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Filters
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../filter_policies/filter_strategies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Filter Strategies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../filter_policies/ignoring_sensitive_information/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ignoring Sensitive Information
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../filter_policies/sample_filter_policies/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sample Filter Policies
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../filter_policies/limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Known Limitations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../filter_policies/pdf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    PDF Redaction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Word and Excel Redaction
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Word and Excel Redaction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#adding-the-module" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding the module
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#redacting-a-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Redacting a document
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Redacting a document">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spans" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Spans
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#applying-spans" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Applying spans
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#policy-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Policy settings
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Policy settings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#word" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Word
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#excel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Excel
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#per-call-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Per-call options
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#column-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Column rules
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Column rules">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sheet-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sheet entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#column-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Column rule
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Column rule">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#column-filter-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Column filter type
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#unmatched-column-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unmatched column rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-redacted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is redacted
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What is redacted">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#authors-and-document-properties" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authors and document properties
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#document-properties" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Document properties
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#redacted-text-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Redacted text output
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Redacted text output">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#word-segments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Word segments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#excel-segments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Excel segments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Metadata
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#leftover-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Leftover check
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limitations
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../csv/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CSV Redaction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../rtf/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RTF Redaction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../email/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Email Redaction
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Other Features
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Other Features
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../other_features/anonymization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Anonymization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../other_features/span_disambiguation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Span Disambiguation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_11" id="__nav_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local PhEye Inference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Local PhEye Inference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../local_inference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../local_inference/how-it-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How It Works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../local_inference/model-directory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model Directory
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../local_inference/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../local_inference/limitations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Limitations and Accuracy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Settings
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#adding-the-module" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adding the module
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#redacting-a-document" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Redacting a document
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Redacting a document">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#spans" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Spans
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#applying-spans" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Applying spans
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#policy-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Policy settings
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Policy settings">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#word" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Word
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#excel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Excel
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#per-call-options" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Per-call options
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#column-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Column rules
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Column rules">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sheet-entries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sheet entries
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#column-rule" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Column rule
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Column rule">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#column-filter-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Column filter type
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#unmatched-column-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unmatched column rules
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-is-redacted" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What is redacted
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="What is redacted">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#authors-and-document-properties" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Authors and document properties
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#document-properties" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Document properties
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#redacted-text-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Redacted text output
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Redacted text output">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#word-segments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Word segments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#excel-segments" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Excel segments
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Metadata
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#leftover-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Leftover check
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limitations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Limitations
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="word-and-excel-redaction">Word and Excel Redaction</h1>
+<p>The <code>phileas-ooxml</code> module redacts Microsoft Word (<code>.docx</code>) and Excel (<code>.xlsx</code>) documents with a policy. The output is a document of the same format, still editable: redacted text is replaced in the document's XML rather than drawn over. Parts of the document that redaction does not change are written back unchanged.</p>
+<p>Detection is the same as for text, using the policy's filters, strategies, and context. Like all detection, it is probabilistic and depends on the policy; validate the output against your own documents.</p>
+<h2 id="adding-the-module">Adding the module</h2>
+<p><code>phileas-ooxml</code> is not included in <code>phileas</code>. Add it alongside <code>phileas</code> or <code>phileas-core</code>, with the same version:</p>
+<pre><code class="language-xml">&lt;dependency&gt;
+    &lt;groupId&gt;ai.philterd&lt;/groupId&gt;
+    &lt;artifactId&gt;phileas-ooxml&lt;/artifactId&gt;
+    &lt;version&gt;4.6.0&lt;/version&gt;
+&lt;/dependency&gt;
+</code></pre>
+<p>It uses the package layer of Apache POI.</p>
+<h2 id="redacting-a-document">Redacting a document</h2>
+<p><code>OoxmlFilterService</code> takes the document's bytes and returns the redacted document and the spans redacted:</p>
+<pre><code class="language-java">final PhileasConfiguration configuration = new PhileasConfiguration(new Properties());
+final OoxmlFilterService service = new OoxmlFilterService(configuration,
+        new DefaultContextService(), new InMemoryVectorService(), null);
+
+final Policy policy = new Gson().fromJson(&quot;{\&quot;identifiers\&quot;:{\&quot;emailAddress\&quot;:{}}}&quot;, Policy.class);
+
+final byte[] input = Files.readAllBytes(Path.of(&quot;input.docx&quot;));
+final BinaryDocumentFilterResult result = service.filter(policy, &quot;my-context&quot;, input, MimeType.APPLICATION_DOCX);
+
+Files.write(Path.of(&quot;redacted.docx&quot;), result.getDocument());
+
+for (final Span span : result.getExplanation().appliedSpans()) {
+    System.out.println(span.getParagraphNumber() + &quot; &quot; + span.getCharacterStart() + &quot;-&quot; + span.getCharacterEnd()
+            + &quot; &quot; + span.getText() + &quot; -&gt; &quot; + span.getReplacement());
+}
+</code></pre>
+<p>For a document whose second paragraph is <code>Email jane.doe@example.com or call (555) 555-0142.</code>, this prints:</p>
+<pre><code>1 6-26 jane.doe@example.com -&gt; {{{REDACTED-email-address}}}
+</code></pre>
+<p>The format is read from the document itself. The output MIME type may be <code>null</code>, or must match the input: <code>MimeType.APPLICATION_DOCX</code> or <code>MimeType.APPLICATION_XLSX</code>. A document that is not a Word document or Excel workbook, including templates, macro-enabled files, and the legacy <code>.doc</code> and <code>.xls</code> formats, is rejected with an <code>IllegalArgumentException</code>.</p>
+<p>As with <code>PdfFilterService</code>, the service can be created without context and vector services and given them on each call, with <code>filter(policy, contextService, vectorService, context, input, outputMimeType)</code>.</p>
+<h3 id="spans">Spans</h3>
+<p>A span's <code>characterStart</code> and <code>characterEnd</code> are offsets within its paragraph (Word) or cell (Excel), and <code>paragraphNumber</code> is that paragraph's or cell's position in the document:</p>
+<ul>
+<li><strong>Word:</strong> body paragraphs (including tables), then headers and footers, footnotes, endnotes, and comments.</li>
+<li><strong>Excel:</strong> cells, sheet by sheet in workbook order, then row by row.</li>
+</ul>
+<p>A span with <code>paragraphNumber</code> -1 was found in content that is not a body paragraph or cell, such as a chart, a shape, a hyperlink target, or an embedded object.</p>
+<h3 id="applying-spans">Applying spans</h3>
+<p><code>apply(policy, input, spans, outputMimeType)</code> applies a list of spans, for example ones a reviewer accepted or added, by their paragraph number and offsets. Content that spans cannot be placed in (paragraph number -1) is redacted again with the policy.</p>
+<h2 id="policy-settings">Policy settings</h2>
+<p>The policy's <code>config.word</code> and <code>config.excel</code> set how a document is redacted beyond its text. They are read from each call's policy, so one service can redact with policies that differ. Without them, the defaults below apply.</p>
+<pre><code class="language-json">{
+  &quot;identifiers&quot;: { &quot;emailAddress&quot;: {} },
+  &quot;config&quot;: {
+    &quot;word&quot;: { &quot;comments&quot;: &quot;redact&quot;, &quot;highlight&quot;: true },
+    &quot;excel&quot;: { &quot;pivotCaches&quot;: &quot;keep&quot; }
+  }
+}
+</code></pre>
+<h3 id="word">Word</h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>headersFooters</code></td>
+<td><code>redact</code></td>
+<td><code>redact</code> redacts the text of headers and footers. <code>keep</code> leaves them unscanned.</td>
+</tr>
+<tr>
+<td><code>comments</code></td>
+<td><code>remove</code></td>
+<td><code>remove</code> deletes every comment with its author, including the threaded-comment copy and the comment ranges and references in the text. <code>redact</code> keeps comments and redacts their text.</td>
+</tr>
+<tr>
+<td><code>trackedChanges</code></td>
+<td><code>accept</code></td>
+<td><code>accept</code> accepts every insertion and deletion and removes the revision history, so deleted text is gone and inserted text is redacted as body text. A deleted table row is removed. <code>redact</code> keeps the revisions and redacts their text, including deleted text.</td>
+</tr>
+<tr>
+<td><code>hiddenText</code></td>
+<td><code>remove</code></td>
+<td><code>remove</code> deletes runs marked hidden. <code>redact</code> keeps them and redacts them like visible text.</td>
+</tr>
+<tr>
+<td><code>charts</code></td>
+<td><code>redact</code></td>
+<td><code>redact</code> redacts chart titles and labels, cached chart values, and each chart's embedded workbook. <code>keep</code> leaves charts as they are.</td>
+</tr>
+<tr>
+<td><code>uninspectableObjects</code></td>
+<td><code>remove</code></td>
+<td><code>remove</code> deletes embedded objects that cannot be inspected (anything but an embedded Word or Excel document). <code>keep</code> leaves them, unredacted, and reports them.</td>
+</tr>
+<tr>
+<td><code>removeDocumentProperties</code></td>
+<td><code>true</code></td>
+<td>Clears every document property that can identify a person, an organization, or a place, such as the title, subject, comments field, template, and custom properties, as listed under <a href="#document-properties">Document properties</a>. <code>false</code> keeps them as they are, without redacting them. Authorship is cleared either way.</td>
+</tr>
+<tr>
+<td><code>highlight</code></td>
+<td><code>false</code></td>
+<td>Highlights each replacement in yellow.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="excel">Excel</h3>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>printHeadersFooters</code></td>
+<td><code>redact</code></td>
+<td><code>redact</code> redacts print headers and footers. <code>keep</code> leaves them unscanned.</td>
+</tr>
+<tr>
+<td><code>charts</code></td>
+<td><code>redact</code></td>
+<td>As for Word.</td>
+</tr>
+<tr>
+<td><code>formulaCaches</code></td>
+<td><code>redact</code></td>
+<td><code>redact</code> scans formula cells' cached results, and when any cell is redacted, clears the cached results and sets the workbook to recalculate when opened. <code>keep</code> leaves formula cells as they are, so a cached copy of a redacted value can remain.</td>
+</tr>
+<tr>
+<td><code>pivotCaches</code></td>
+<td><code>redact</code></td>
+<td><code>redact</code> redacts pivot caches and sets a redacted cache to refresh when opened. <code>keep</code> leaves them as they are.</td>
+</tr>
+<tr>
+<td><code>uninspectableObjects</code></td>
+<td><code>remove</code></td>
+<td>As for Word.</td>
+</tr>
+<tr>
+<td><code>removeDocumentProperties</code></td>
+<td><code>true</code></td>
+<td>As for Word.</td>
+</tr>
+</tbody>
+</table>
+<p>Cell text and comments are always redacted. A Word or Excel document embedded in another follows the same settings. The Word settings also apply to <a href="../rtf/#policy-settings">RTF documents</a>, where RTF has the corresponding part. A setting with an unknown key or value is refused when the policy loads.</p>
+<h2 id="per-call-options">Per-call options</h2>
+<p>Pass <code>OoxmlRedactionOptions</code> to the service's constructor to pick worksheets and columns for its calls:</p>
+<pre><code class="language-java">final OoxmlRedactionOptions options = OoxmlRedactionOptions.defaults()
+        .setFullyRedactedColumns(Set.of(2));
+
+final OoxmlFilterService service = new OoxmlFilterService(configuration,
+        new DefaultContextService(), new InMemoryVectorService(), new SecureRandom(), null, options);
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>useHeaderContext</code></td>
+<td><code>false</code></td>
+<td>Excel: detect each data cell with its column's header in front of it (<code>SSN: 123456789</code>), so a header can help identify a bare value. Only the cell is redacted.</td>
+</tr>
+<tr>
+<td><code>fullyRedactedColumns</code></td>
+<td>none</td>
+<td>Excel: 1-based columns whose data cells are all replaced with <code>{{{REDACTED}}}</code>, whether or not anything is detected. The header row is kept, or the <code>headerRows</code> of the sheet entry that applies. Overrides the policy's <a href="#column-rules">column rules</a> for those columns.</td>
+</tr>
+<tr>
+<td><code>worksheet</code></td>
+<td>all</td>
+<td>Excel: redact only the worksheet with this name. Applies with the policy's column rules: the other worksheets are left unchanged.</td>
+</tr>
+</tbody>
+</table>
+<p>When calling <code>WordDocumentRedactor</code> or <code>XlsxRedactor</code> directly, set the Word and Excel settings on the options with <code>setWord</code> and <code>setExcel</code>.</p>
+<h2 id="column-rules">Column rules</h2>
+<p>A policy's top-level <code>tabular</code> section sets rules per column, for Excel workbooks and for <a href="../csv/#column-rules">CSV documents</a>. A rule can replace every value in a column, leave a column unchanged, or scan a column with only some of the policy's filters. A rule on a known column, such as <code>SSN</code>, replaces malformed and partial values that detection could miss, and its cells are not run through detection.</p>
+<pre><code class="language-json">{
+  &quot;identifiers&quot;: {
+    &quot;emailAddress&quot;: {},
+    &quot;ssn&quot;: {}
+  },
+  &quot;tabular&quot;: {
+    &quot;sheets&quot;: [
+      {
+        &quot;worksheet&quot;: &quot;Patients&quot;,
+        &quot;headerRows&quot;: 1,
+        &quot;unlistedColumns&quot;: &quot;identifiers&quot;,
+        &quot;columns&quot;: [
+          { &quot;header&quot;: &quot;SSN&quot;, &quot;action&quot;: &quot;redact&quot;, &quot;strategies&quot;: [ { &quot;strategy&quot;: &quot;MASK&quot; } ] },
+          { &quot;header&quot;: &quot;Account ID&quot;, &quot;action&quot;: &quot;ignore&quot; },
+          { &quot;header&quot;: &quot;Notes&quot;, &quot;action&quot;: &quot;filter&quot;, &quot;filters&quot;: [ &quot;emailAddress&quot; ] },
+          { &quot;index&quot;: 7, &quot;action&quot;: &quot;redact&quot;, &quot;strategies&quot;: [ { &quot;strategy&quot;: &quot;REDACT&quot; } ] }
+        ]
+      }
+    ]
+  }
+}
+</code></pre>
+<p>With this policy, a <code>Patients</code> worksheet like this:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>SSN</th>
+<th>Account ID</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Jane</td>
+<td>123-45-6789</td>
+<td>4417</td>
+<td>Email jane.doe@example.com, SSN 123-45-6789</td>
+</tr>
+<tr>
+<td>John</td>
+<td>123-45</td>
+<td>4418</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>is redacted to:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>SSN</th>
+<th>Account ID</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Jane</td>
+<td><code>***********</code></td>
+<td>4417</td>
+<td>Email <code>{{{REDACTED-email-address}}}</code>, SSN 123-45-6789</td>
+</tr>
+<tr>
+<td>John</td>
+<td><code>******</code></td>
+<td>4418</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>The partial value <code>123-45</code> is replaced because the whole column is. The SSN in <code>Notes</code> is kept because that column is scanned only with <code>emailAddress</code>. <code>Name</code> has no rule, so it is scanned with every filter in <code>identifiers</code>.</p>
+<h3 id="sheet-entries">Sheet entries</h3>
+<p>Each entry in <code>sheets</code> applies to the worksheet named by <code>worksheet</code>, compared case-insensitively. An entry without <code>worksheet</code> applies to every worksheet that has no entry of its own. A worksheet with no entry that applies is redacted as it is without column rules. There can be one entry per worksheet name and one entry without a name.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>worksheet</code></td>
+<td>none</td>
+<td>The worksheet the entry applies to.</td>
+</tr>
+<tr>
+<td><code>headerRows</code></td>
+<td><code>1</code></td>
+<td>The number of leading rows that are headers. Header rows are never redacted. <code>0</code> means the sheet has no header, and columns can only be picked by <code>index</code>.</td>
+</tr>
+<tr>
+<td><code>unlistedColumns</code></td>
+<td><code>identifiers</code></td>
+<td>What happens to columns without a rule: <code>identifiers</code> scans them with every filter in <code>identifiers</code>, <code>ignore</code> leaves them unchanged, and <code>redact</code> replaces every value with <code>unlistedStrategies</code>.</td>
+</tr>
+<tr>
+<td><code>unlistedStrategies</code></td>
+<td>one <code>REDACT</code></td>
+<td>The strategies that replace unlisted columns. Allowed only when <code>unlistedColumns</code> is <code>redact</code>.</td>
+</tr>
+<tr>
+<td><code>columns</code></td>
+<td>none</td>
+<td>The column rules.</td>
+</tr>
+</tbody>
+</table>
+<p><code>unlistedColumns: redact</code> makes an allow-list: only the columns with a rule, such as <code>ignore</code>, are kept as they are.</p>
+<h3 id="column-rule">Column rule</h3>
+<p>A rule picks its column by exactly one of:</p>
+<ul>
+<li><code>header</code>: the displayed text of the column's cell in the last header row, trimmed. A formula is matched by its result, rich text as plain text, a boolean as <code>TRUE</code> or <code>FALSE</code>, and a merged cell by the value of its top-left cell. A number or date is matched by its stored value, as described under <a href="#limitations">Limitations</a>, so a date header shown as <code>1/1/2025</code> is matched as <code>45658</code>. When several columns have the header, the rule applies to all of them. A header that matches no column is not an error, so one policy can cover workbooks whose columns differ; it is reported as a <a href="#unmatched-column-rules">warning</a>.</li>
+<li><code>index</code>: the column's position, counting from 1 (column A is 1).</li>
+</ul>
+<p>When a header rule and an index rule pick the same column, the more protective one applies: <code>redact</code>, then <code>filter</code>, then <code>ignore</code>. Two <code>filter</code> rules scan the column with the filters of both, and of two <code>redact</code> rules the one listed first applies.</p>
+<table>
+<thead>
+<tr>
+<th><code>action</code></th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>redact</code></td>
+<td>Every data cell is replaced with <code>strategies</code>, with no detection. Every value is replaced, whatever it holds. Can set <a href="#column-filter-type"><code>filterType</code></a>.</td>
+</tr>
+<tr>
+<td><code>ignore</code></td>
+<td>The data cells are left unchanged.</td>
+</tr>
+<tr>
+<td><code>filter</code></td>
+<td>Each data cell is scanned with only the filters in <code>filters</code>, named by their key in <code>identifiers</code> (for example <code>emailAddress</code>, <code>pheyes</code>). A key that holds several filters, such as <code>pheyes</code> or <code>dictionaries</code>, uses all of them. Each key must be in <code>identifiers</code>, or the policy is refused when it is used.</td>
+</tr>
+</tbody>
+</table>
+<p>Detection in <code>filter</code> and <code>identifiers</code> columns is probabilistic, as it is elsewhere. A <code>redact</code> column does not depend on detection, but whether a column holds what its header says is up to the workbook. Validate the output against your own data.</p>
+<p><code>strategies</code> and <code>unlistedStrategies</code> take the <a href="../filter_policies/filter_strategies/">filter strategies</a> every filter supports (<code>REDACT</code>, <code>MASK</code>, <code>RANDOM_REPLACE</code>, <code>STATIC_REPLACE</code>, <code>CRYPTO_REPLACE</code>, <code>FPE_ENCRYPT_REPLACE</code>, <code>HASH_SHA256_REPLACE</code>, <code>HMAC_SHA256_REPLACE</code>, <code>LAST_4</code>, <code>TRUNCATE</code>, <code>ABBREVIATE</code>, and <code>MAP_REPLACE</code>) with their options, including <code>replacementScope</code>. They cannot have a <code>condition</code>, since a rule replaces every cell. <code>CRYPTO_REPLACE</code> and <code>FPE_ENCRYPT_REPLACE</code> use the policy's <code>crypto</code> and <code>fpe</code> keys. <code>%t</code> in <code>redactionFormat</code> and <code>hmacFormat</code> is <code>full-column</code>, or the type of the filter <code>filterType</code> names, and each replaced cell is reported as a span with the classification <code>full-column</code>.</p>
+<p>Column rules apply to cells: those of the workbook, and those of every workbook embedded in it or in a Word document, including the source workbook a chart keeps. An embedded workbook's worksheets are matched to sheet entries by their own names. The <code>fullyRedactedColumns</code> and <code>worksheet</code> options do not apply to embedded workbooks, and a header that matches no column in one is reported as a warning marked as embedded.</p>
+<p>Other content, such as comments, print headers and footers, shapes, chart labels and cached chart values, and pivot caches, is scanned with every filter in <code>identifiers</code>. Charts and pivot caches keep copies of the values in the columns they are built from, and those copies are scanned, not replaced by column. A value in a <code>redact</code> column that no filter detects, such as a partial SSN, is replaced in its cell but can remain in a chart label or a pivot cache built from that column. A value in an <code>ignore</code> column or a header row is scanned there and can be redacted.</p>
+<p>The <code>fullyRedactedColumns</code> and <code>worksheet</code> options override the rules for a call, so an application can let a user pick columns while the policy holds the rules that stay the same from one workbook to the next.</p>
+<p>The <a href="../filter_policies/filter_policies/#leftover-check">leftover check</a> does not scan header rows or ignored columns, since the redaction leaves them as they are.</p>
+<p>A policy that is not what the schema allows, such as an unknown key or action, a <code>redact</code> rule without <code>strategies</code>, or two rules for the same header, is refused when it loads.</p>
+<h4 id="column-filter-type">Column filter type</h4>
+<p>A <code>redact</code> rule can set <code>filterType</code> to the filter whose type of value the column holds, by its key in <code>identifiers</code>, such as <code>ssn</code> or <code>driversLicense</code>. Each cell is then replaced as that filter's matches are, so a value gets the same <code>HMAC_SHA256_REPLACE</code> token in the column as in text:</p>
+<ul>
+<li><code>HMAC_SHA256_REPLACE</code> <a href="../filter_policies/filter_strategies/#hmac">normalizes</a> the cell as a value found by that filter: <code>ssn</code>, <code>itin</code>, and <code>canadaSin</code> to their digits; <code>medicalRecordNumber</code>, <code>healthPlanMemberId</code>, <code>mbi</code>, <code>driversLicense</code>, and <code>passportNumber</code> upper-cased, with spaces and hyphens removed; any other key trimmed.</li>
+<li><code>%t</code> in <code>redactionFormat</code> and <code>hmacFormat</code> is that filter's type, such as <code>ssn</code>, <code>drivers-license-number</code>, or <code>medical-record-number</code>, instead of <code>full-column</code>. For <code>person</code> it is <code>person</code>, while the <code>person</code> filter writes its PhEye label in text, <code>name</code> by default, so the text matches the column only when the filter's label is <code>Person</code>.</li>
+</ul>
+<pre><code class="language-json">{
+  &quot;hmac&quot;: { &quot;key&quot;: &quot;env:HMAC_KEY&quot; },
+  &quot;identifiers&quot;: {
+    &quot;ssn&quot;: { &quot;ssnFilterStrategies&quot;: [ { &quot;strategy&quot;: &quot;HMAC_SHA256_REPLACE&quot;, &quot;hmacLength&quot;: 16, &quot;hmacFormat&quot;: &quot;[%t-%h]&quot; } ] }
+  },
+  &quot;tabular&quot;: {
+    &quot;sheets&quot;: [
+      {
+        &quot;columns&quot;: [
+          { &quot;header&quot;: &quot;SSN&quot;, &quot;action&quot;: &quot;redact&quot;, &quot;filterType&quot;: &quot;ssn&quot;,
+            &quot;strategies&quot;: [ { &quot;strategy&quot;: &quot;HMAC_SHA256_REPLACE&quot;, &quot;hmacLength&quot;: 16, &quot;hmacFormat&quot;: &quot;[%t-%h]&quot; } ] }
+        ]
+      }
+    ]
+  }
+}
+</code></pre>
+<p>With the key <code>test-key</code>, the cell <code>123-45-6789</code> and the SSN <code>123-45-6789</code> in a <code>Notes</code> cell both become <code>[ssn-e14a1195aad4a72f]</code>. Without <code>filterType</code>, the cell would be hashed as <code>123-45-6789</code> and written as <code>[full-column-6c6ca2f1c9771ec8]</code>. In PhiSQL:</p>
+<pre><code>CONFIGURE HMAC KEY FROM ENV 'HMAC_KEY';
+CONFIGURE TABULAR SHEET (columns = [
+  (header = 'SSN', action = 'redact', filterType = 'ssn',
+   strategies = [(strategy = 'HMAC_SHA256_REPLACE', hmacLength = 16, hmacFormat = '[%t-%h]')])
+]);
+</code></pre>
+<p><code>filterType</code> can be any <code>identifiers</code> key that holds a single filter: <code>age</code>, <code>bankRoutingNumber</code>, <code>bitcoinAddress</code>, <code>canadaSin</code>, <code>city</code>, <code>county</code>, <code>creditCard</code>, <code>currency</code>, <code>date</code>, <code>deaNumber</code>, <code>deviceIdentifier</code>, <code>driversLicense</code>, <code>ein</code>, <code>emailAddress</code>, <code>firstName</code>, <code>healthPlanMemberId</code>, <code>hospital</code>, <code>ibanCode</code>, <code>ipAddress</code>, <code>itin</code>, <code>macAddress</code>, <code>mbi</code>, <code>medicalRecordNumber</code>, <code>npi</code>, <code>passportNumber</code>, <code>person</code>, <code>phoneNumber</code>, <code>phoneNumberExtension</code>, <code>ssn</code>, <code>state</code>, <code>streetAddress</code>, <code>surname</code>, <code>trackingNumber</code>, <code>url</code>, <code>vin</code>, or <code>zipCode</code>. The filter does not need to be defined in <code>identifiers</code>, since a <code>redact</code> rule runs no detection. Other strategies replace the cell as they do without <code>filterType</code>, and the column does not share <code>RANDOM_REPLACE</code> or <code>MAP_REPLACE</code> replacements with that filter. A <code>MAP_REPLACE</code> strategy in a column with <code>filterType</code> is a different replacement rule from the same strategy in a column without it, since its fallback can write <code>%t</code>; a <code>RANDOM_REPLACE</code> strategy is the same rule in both. A <code>filterType</code> on an <code>ignore</code> or <code>filter</code> rule, or one that is not such a key, such as <code>pheyes</code> or <code>drivers-license-number</code>, is refused when the policy loads.</p>
+<h3 id="unmatched-column-rules">Unmatched column rules</h3>
+<p>A <code>header</code> rule that matches no column does nothing, and the column follows its sheet entry's <code>unlistedColumns</code>, which can leave sensitive values in the output:</p>
+<ul>
+<li>With <code>unlistedColumns: ignore</code>, the column is left unchanged, and the leftover check, which skips ignored columns, does not report it. A <code>redact</code> rule for <code>SSN</code> on a workbook whose header reads <code>Social Security</code> leaves that column as it was.</li>
+<li>With the default <code>unlistedColumns: identifiers</code>, the column is scanned with every filter, so values only the rule would replace, such as a partial SSN, can remain.</li>
+</ul>
+<p>Each such rule is returned as a warning by <code>BinaryDocumentFilterResult.getWarnings()</code>, and logged. A warning (<code>RedactionWarning</code>) has the code <code>unmatched-header</code> (<code>getCode()</code>), the rule's <code>header</code>, the sheet entry's <code>worksheet</code> when the entry names one, and whether it is about an embedded workbook (<code>isEmbedded()</code>), which includes an Excel or CSV attachment of an <a href="../email/#the-email-report">email message</a>. It holds only values from the policy, never the document's sheet names or cell text. A rule that matches no column on several worksheets is reported once, and an <code>index</code> rule is never reported. A serialized result has <code>warnings</code> only when there are any. <a href="#redacted-text-output">Text output</a> has the warnings of the worksheets it includes; it does not include embedded workbooks, so it has none of theirs. Review the output of a document with warnings, or fix the policy.</p>
+<h2 id="what-is-redacted">What is redacted</h2>
+<p>Office documents keep copies of text in places other than the visible body.</p>
+<p><strong>Word:</strong></p>
+<ul>
+<li>Body paragraphs, including tables</li>
+<li>Headers and footers</li>
+<li>Footnotes and endnotes</li>
+<li>Comments, which are removed by default. With <code>comments: redact</code>, a threaded comment's copy of the comment text (<code>threadedComments.xml</code>) is removed, with its companion parts, after the comment itself is redacted.</li>
+<li>Text in shapes, text boxes, and SmartArt</li>
+<li>Chart titles and labels, cached chart values, and each chart's embedded workbook</li>
+<li>Hyperlink targets. A target the policy flags is replaced with <code>https://redacted.invalid/</code>.</li>
+<li>Field instructions, such as <code>HYPERLINK</code> and <code>INCLUDETEXT</code></li>
+<li>Tracked changes, which are accepted by default. With <code>trackedChanges: redact</code>, the text of tracked deletions, which could otherwise be restored with Reject Changes, is redacted.</li>
+<li>Hidden text, which is removed by default</li>
+<li>Embedded Word and Excel documents, redacted in place</li>
+</ul>
+<p><strong>Excel:</strong></p>
+<ul>
+<li>Text and number cells, each detected on its own. A bare number can be an SSN or an account number.</li>
+<li>Shared strings left behind by redacted cells, which are blanked</li>
+<li>Print headers and footers</li>
+<li>Legacy and threaded comments</li>
+<li>Text in shapes and text boxes</li>
+<li>Chart titles and labels, cached chart values, and each chart's embedded workbook</li>
+<li>Cached formula results</li>
+<li>Pivot caches</li>
+<li>Embedded Word and Excel documents, redacted in place</li>
+</ul>
+<h3 id="authors-and-document-properties">Authors and document properties</h3>
+<p>Who wrote and edited a document is cleared whatever the policy, including a policy with no filters, and in embedded
+Word and Excel documents, whatever <code>removeDocumentProperties</code> is set to. A chart's embedded workbook is cleared only when
+<code>charts</code> is <code>redact</code>; otherwise it is not opened. These fields are not run through detection.</p>
+<table>
+<thead>
+<tr>
+<th>Location</th>
+<th>Cleared</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Word comments and tracked changes</td>
+<td>Each <code>w:author</code> is replaced with <code>Redacted</code>, and comment initials are removed. This includes insertions, deletions, moves, and formatting changes.</td>
+</tr>
+<tr>
+<td>Word <code>word/people.xml</code></td>
+<td>Removed, with the authors' presence identifiers, which are often email addresses or directory IDs.</td>
+</tr>
+<tr>
+<td>Word attached template</td>
+<td>The template relationship and <code>w:attachedTemplate</code> in <code>word/settings.xml</code> are removed, because the template's path is often in the user's profile. Word attaches the Normal template on open.</td>
+</tr>
+<tr>
+<td>Excel legacy comments (notes)</td>
+<td>Each author is replaced with <code>Redacted</code>. When a note's text starts with its author's name and a colon, as Excel writes it, the name is replaced with <code>Redacted</code>.</td>
+</tr>
+<tr>
+<td>Excel threaded-comment persons</td>
+<td>Each person's <code>displayName</code> is replaced with <code>Redacted</code>, and its <code>userId</code> and <code>providerId</code> are removed.</td>
+</tr>
+<tr>
+<td>Excel write-reservation user</td>
+<td><code>userName</code> on <code>fileSharing</code> in <code>xl/workbook.xml</code> is replaced with <code>Redacted</code>.</td>
+</tr>
+<tr>
+<td>Excel shared-workbook revisions</td>
+<td>User names on revision headers, in the user list, and on comment revisions are replaced with <code>Redacted</code>.</td>
+</tr>
+<tr>
+<td><code>docProps/core.xml</code></td>
+<td><code>dc:creator</code> and <code>cp:lastModifiedBy</code> are emptied.</td>
+</tr>
+<tr>
+<td><code>docProps/app.xml</code></td>
+<td><code>Company</code> and <code>Manager</code> are emptied.</td>
+</tr>
+</tbody>
+</table>
+<p>In Excel, authors are cleared on every worksheet, including when <code>worksheet</code> selects one. The text of comments that
+are kept is redacted with the policy like any other text.</p>
+<h3 id="document-properties">Document properties</h3>
+<p>With <code>removeDocumentProperties: true</code>, the default, the document's properties are cleared as below, in embedded Word
+and Excel documents too. A property is emptied where its schema lets it be empty, and an optional element is removed
+where an empty value would not be valid, so the document stays valid. With <code>false</code>, every
+property is kept as it is and is not run through detection; authorship is still cleared.</p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>With <code>true</code></th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dc:title</code>, <code>dc:subject</code>, <code>cp:keywords</code>, <code>cp:category</code>, <code>dc:description</code></td>
+<td>Emptied</td>
+<td>Free text, often naming the document's subject.</td>
+</tr>
+<tr>
+<td><code>dc:identifier</code>, <code>cp:contentStatus</code></td>
+<td>Emptied</td>
+<td>Free text, such as a case or record number or a status naming a reviewer.</td>
+</tr>
+<tr>
+<td><code>cp:revision</code>, <code>cp:version</code></td>
+<td>Kept when a short number, such as Word's save count or SharePoint's <code>1.0</code>, with up to four parts of at most five digits each; otherwise emptied</td>
+<td>A short number names no one. Any other text can, and a long run of digits can be an identifier such as a record number.</td>
+</tr>
+<tr>
+<td><code>dc:language</code></td>
+<td>Kept when a language tag: an ISO 639 language, then optionally a script and a region, such as <code>en</code>, <code>en-US</code>, or <code>zh-Hans-CN</code>; otherwise emptied</td>
+<td>A tag describes the text the output holds anyway. A name can have the shape of a tag, so the language must be a real one.</td>
+</tr>
+<tr>
+<td><code>dcterms:created</code>, <code>dcterms:modified</code>, <code>cp:lastPrinted</code></td>
+<td>Removed</td>
+<td>When a person wrote, edited, or printed the document, which can tie it to an event such as a visit. A date cannot be empty, so the element is removed; Word and Excel write new dates when the document is saved.</td>
+</tr>
+<tr>
+<td><code>Template</code></td>
+<td>Emptied</td>
+<td>The attached template's file name, which can name a person or an organization. Its path in <code>word/settings.xml</code> is always removed.</td>
+</tr>
+<tr>
+<td><code>HyperlinkBase</code></td>
+<td>Emptied</td>
+<td>A base address, often on an organization's own server.</td>
+</tr>
+<tr>
+<td><code>TitlesOfParts</code> and <code>HeadingPairs</code></td>
+<td>Removed together</td>
+<td>The document's title and Excel's sheet names. Each counts the other's entries, so both go; Word and Excel write them again when the document is saved.</td>
+</tr>
+<tr>
+<td><code>HLinks</code></td>
+<td>Removed</td>
+<td>Every hyperlink's target, such as a <code>mailto:</code> address.</td>
+</tr>
+<tr>
+<td><code>DigSig</code></td>
+<td>Removed</td>
+<td>The signature of a signed macro project, which can include the signer's certificate.</td>
+</tr>
+<tr>
+<td><code>Application</code>, <code>AppVersion</code></td>
+<td>Kept</td>
+<td>The program that wrote the document.</td>
+</tr>
+<tr>
+<td><code>Pages</code>, <code>Words</code>, <code>Characters</code>, <code>CharactersWithSpaces</code>, <code>Lines</code>, <code>Paragraphs</code>, <code>Slides</code>, <code>Notes</code>, <code>HiddenSlides</code>, <code>MMClips</code>, <code>TotalTime</code>, <code>DocSecurity</code>, <code>ScaleCrop</code>, <code>LinksUpToDate</code>, <code>SharedDoc</code>, <code>HyperlinksChanged</code></td>
+<td>Kept when a number or a boolean; otherwise emptied</td>
+<td>Counts and flags the program writes. They describe the file, not a person, though counts can be out of date after redaction.</td>
+</tr>
+<tr>
+<td>Any other property in <code>docProps/core.xml</code> or <code>docProps/app.xml</code></td>
+<td>Emptied, or removed when it holds other elements</td>
+<td>Not one Word or Excel writes, so its content is unknown.</td>
+</tr>
+<tr>
+<td>Every property in <code>docProps/custom.xml</code></td>
+<td>Removed</td>
+<td>Free text set by a person or a program.</td>
+</tr>
+<tr>
+<td><code>dc:creator</code>, <code>cp:lastModifiedBy</code>, <code>Company</code>, <code>Manager</code></td>
+<td>Emptied with either setting</td>
+<td>Authorship, under <a href="#authors-and-document-properties">Authors and document properties</a>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="redacted-text-output">Redacted text output</h2>
+<p><code>OoxmlFilterService</code> can return a Word or Excel document's redacted plain text in place of the redacted document, for
+pipelines that need text, such as preparing documents for AI training or a search index:</p>
+<pre><code class="language-java">final FilterOptions options = FilterOptions.defaults().withOutput(FilterOptions.Output.TEXT);
+
+final BinaryDocumentFilterResult result = ooxmlFilterService.filter(policy, contextService, vectorService, context,
+        document, MimeType.APPLICATION_DOCX, options);
+
+for (final TextSegment segment : result.getText().getSegments()) {
+    System.out.println(segment.getLabel() + &quot;: &quot; + segment.getText());
+}
+</code></pre>
+<p>A call returns either the text or the document, not both. With text output, <code>getDocument()</code> returns <code>null</code>, no
+document is written, and the output <code>MimeType</code> is not checked; the document's type is read from its content. The text comes from the same walk and the same detection the document redaction uses, after the
+policy's settings are applied, so it holds what the redacted document would hold, and each value has the replacement
+the document would have. Like the document, the text is not included when the result is serialized to JSON. The
+segments and their statuses (<code>TEXT</code>, <code>NO_TEXT</code>, <code>NOT_SCANNED</code>) are described under
+<a href="../filter_policies/pdf/#redacted-text-output">PDF redacted text output</a>.</p>
+<h3 id="word-segments">Word segments</h3>
+<p>One paragraph per line, in these segments, each present when the document has that part. Segments are in the order
+their part first appears, with the metadata last:</p>
+<table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>body</code></td>
+<td>The body, including tables and text boxes. Always present.</td>
+</tr>
+<tr>
+<td><code>headers</code></td>
+<td>Header paragraphs. <code>NOT_SCANNED</code>, with no text, when <code>headersFooters</code> is <code>keep</code>.</td>
+</tr>
+<tr>
+<td><code>footers</code></td>
+<td>Footer paragraphs. <code>NOT_SCANNED</code>, with no text, when <code>headersFooters</code> is <code>keep</code>.</td>
+</tr>
+<tr>
+<td><code>footnotes</code></td>
+<td>Footnote paragraphs.</td>
+</tr>
+<tr>
+<td><code>endnotes</code></td>
+<td>Endnote paragraphs.</td>
+</tr>
+<tr>
+<td><code>comments</code></td>
+<td>Comment paragraphs, when <code>comments</code> is <code>redact</code>. With the default <code>remove</code>, comments are removed, so there is no segment.</td>
+</tr>
+<tr>
+<td><code>tracked changes</code></td>
+<td>The deleted text of tracked changes, one line per paragraph with a deletion, when <code>trackedChanges</code> is <code>redact</code>. With the default <code>accept</code>, deletions are removed, so there is no segment; inserted text is part of the paragraphs it is in.</td>
+</tr>
+</tbody>
+</table>
+<p>Runs <code>hiddenText</code> removes are not included. A text box's fallback copy for older versions of Word is not repeated,
+and the separator notes Word keeps above footnotes and endnotes are left out.
+Drawing text outside text boxes, hyperlink targets, field instructions, charts, and embedded objects are not included
+in the text.</p>
+<h3 id="excel-segments">Excel segments</h3>
+<p>One segment per worksheet, in workbook order, labeled <code>sheet:</code> and the worksheet's name (<code>sheet: People</code>). Each data
+row is a set of <code>header: value</code> lines, one per cell with text, with a blank line between rows:</p>
+<pre><code>Name: Row one
+Email: {{{REDACTED-email-address}}}
+Phone: {{{REDACTED-phone-number}}}
+
+Name: Row two
+Phone: none
+</code></pre>
+<p>A column's header is the text of the last header row: the sheet entry's <code>headerRows</code> under
+<a href="#column-rules">column rules</a>, or the first row otherwise. Under column rules the header row is not redacted, as in the
+document; without them the first row is redacted like any other. A column whose header cell is empty, or is a cell redaction does not
+read, is named by its letter (<code>B: free text</code>). Column rules give the same values as in the document: a <code>redact</code> column holds the rule's
+replacement, and a <code>filter</code> column is scanned with the rule's filters. Cells redaction does not scan are left out: an
+<code>ignore</code> column, boolean and error cells, and formula cells unless <code>formulaCaches</code> is <code>redact</code>. When any cell is redacted,
+redaction clears formula cells' cached results, so a formula cell whose result was not itself redacted is left out too. A value is the cell's
+stored value, as detection reads it (see <a href="#limitations">Limitations</a>), so a date is its serial number. A line break in a
+cell is written as a space. The <code>worksheet</code> per-call option limits the text to that worksheet. Comments, shapes, charts,
+print headers and footers, pivot caches, and embedded objects are not included.</p>
+<h3 id="metadata">Metadata</h3>
+<p><code>withTextMetadata(true)</code> adds a last segment labeled <code>metadata</code>, one <code>key: value</code> line per property, redacted with the
+policy: each property <code>removeDocumentProperties: true</code> would empty or remove, by its name: <code>title</code>, <code>subject</code>,
+<code>keywords</code>, <code>category</code>, and <code>description</code> from <code>docProps/core.xml</code>, then its other such properties, dates included, in
+the order the document has them, then those of <code>docProps/app.xml</code>, a vector's strings joined by <code>;</code> (<code>TitlesOfParts:
+Summary</code>), then each custom property by name. <code>DigSig</code>, which is binary, and the properties <code>true</code> keeps are
+left out. It follows <code>removeDocumentProperties</code>: with the default <code>true</code>, the document drops these properties,
+so the segment is <code>NOT_SCANNED</code> with no text. Authorship (<code>dc:creator</code>, <code>cp:lastModifiedBy</code>, <code>Company</code>, and <code>Manager</code>)
+is always cleared from the document and is never included. The segment is left out unless asked for.</p>
+<h3 id="leftover-check">Leftover check</h3>
+<p>With text output, the policy's <a href="../filter_policies/filter_policies/#leftover-check">leftover check</a> scans each segment's
+text whole, rather than the redacted document, leaving out values the redaction inserted. Each finding's <code>segment</code> is
+the label of its segment, with offsets into that segment's text. Text output with no text in any segment is reported as
+not performed (<code>unreadableOutput</code>).</p>
+<h2 id="limitations">Limitations</h2>
+<ul>
+<li>In Word, a replacement is written in place of the redacted text, in the run that held its first character, and takes that run's formatting. The rest of the paragraph, including its formatting, hyperlinks, fields, tracked changes, and comment ranges, is unchanged. A value that spans runs is removed from the runs after the first.</li>
+<li><code>hiddenText: remove</code> removes runs marked hidden in their own properties. A hidden run that holds a field marker keeps the marker and loses its text, so the field stays well formed. Text hidden by a character or paragraph style is kept and redacted like visible text.</li>
+<li><code>trackedChanges: accept</code> removes a deleted paragraph mark without joining the paragraph to the next one.</li>
+<li>A redacted Excel cell is written as text, and a redacted formula cell loses its formula.</li>
+<li>Column rules replace values in cells, not in the copies that charts and pivot caches keep. See <a href="#column-rules">Column rules</a>.</li>
+<li>Excel cells are detected by their stored value, not as Excel displays them. Excel stores most dates as serial numbers, so a date displayed as <code>3/14/1985</code> is scanned as <code>31120</code> and is not found by the date filter. A number shown through a display format, such as <code>123456789</code> shown as <code>123-45-6789</code>, is scanned as <code>123456789</code>.</li>
+<li>Embedded objects other than Word and Excel documents, such as legacy OLE objects, cannot be inspected.</li>
+<li>Document properties are cleared or kept, not redacted: with <code>removeDocumentProperties: false</code>, they are kept exactly as they are, so a property holding personal information keeps it. Text output's <code>metadata</code> segment shows them redacted.</li>
+<li>Only Word documents and Excel workbooks in the Transitional Office Open XML format, which Word and Excel save by default, are supported. Documents saved as Strict Open XML, and <code>.doc</code>, <code>.xls</code>, and OpenDocument files, are rejected.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright 2024 Philterd, LLC
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": [], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
