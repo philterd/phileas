@@ -2,7 +2,18 @@
 
 ## Filter
 
-This filter identifies MAC addresses in text.
+This filter identifies MAC addresses in text, in these forms:
+
+| Form                                                 | Example                   |
+|------------------------------------------------------|---------------------------|
+| Six groups of two hex digits, separated by `:` or `-` | `00:1A:2B:3C:4D:5E`       |
+| Eight groups of two hex digits (EUI-64)              | `00:1A:2B:FF:FE:3C:4D:5E` |
+| Three groups of four hex digits, separated by `.` (Cisco) | `001a.2b3c.4d5e`     |
+| Twelve hex digits with no separators                 | `001A2B3C4D5E`            |
+
+A form is not matched as part of a longer run of groups or digits, so no part of it is left in the text. Because
+hashes and identifiers also look like twelve hex digits, the form without separators is detected only when a contextual
+term (`mac` or `network`) is within the window around it.
 
 ### Required Parameters
 

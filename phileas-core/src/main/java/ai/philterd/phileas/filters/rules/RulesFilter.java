@@ -293,8 +293,30 @@ public abstract class RulesFilter extends Filter {
     protected double applyContextualTerms(final Set<String> terms, final double confidence, final String input,
                                           final int start, final int end) {
 
+        if (hasContextualTerm(terms, input, start, end)) {
+            // Rounded so the sum is the decimal it reads as: 0.90 + 0.05 is otherwise 0.9500000000000001,
+            // which would outrank a 0.95 span and fail a "confidence == 0.95" condition.
+            return Math.min(1.0, BigDecimal.valueOf(confidence + CONTEXTUAL_TERM_BOOST)
+                    .setScale(6, RoundingMode.HALF_EVEN).doubleValue());
+        }
+
+        return confidence;
+
+    }
+
+    /**
+     * Whether any of the terms appears within the filter's window size in words before or after a match, matched as
+     * {@link #applyContextualTerms} matches them.
+     * @param terms The filter's contextual terms, or {@code null}.
+     * @param input The text the match is in.
+     * @param start The start of the match in the text.
+     * @param end The end of the match in the text.
+     * @return {@code true} if a term is near the match.
+     */
+    protected boolean hasContextualTerm(final Set<String> terms, final String input, final int start, final int end) {
+
         if (terms == null || terms.isEmpty() || windowSize <= 0) {
-            return confidence;
+            return false;
         }
 
         final List<String> before = wordsBefore(input, start, windowSize);
@@ -303,14 +325,11 @@ public abstract class RulesFilter extends Filter {
         for (final String term : terms) {
             final List<String> phrase = TERM_PHRASES.computeIfAbsent(term, RulesFilter::toPhrase);
             if (!phrase.isEmpty() && (containsPhrase(before, phrase) || containsPhrase(after, phrase))) {
-                // Rounded so the sum is the decimal it reads as: 0.90 + 0.05 is otherwise 0.9500000000000001,
-                // which would outrank a 0.95 span and fail a "confidence == 0.95" condition.
-                return Math.min(1.0, BigDecimal.valueOf(confidence + CONTEXTUAL_TERM_BOOST)
-                        .setScale(6, RoundingMode.HALF_EVEN).doubleValue());
+                return true;
             }
         }
 
-        return confidence;
+        return false;
 
     }
 
