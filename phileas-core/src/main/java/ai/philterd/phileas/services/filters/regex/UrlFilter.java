@@ -43,6 +43,22 @@ public class UrlFilter extends RegexFilter {
     // recursive call per iteration and overflows the stack on a long path.
     private static final String PATH = "(\\/(?>" + PATH_PUNCTUATION + "*" + PATH_CHARACTER + ")*)?";
 
+    private static final String SCHEME = "(?:https?|ftps?|sftp|wss?):\\/\\/";
+
+    // A user name, or a user name and password, before the host. Matched with the URL so the password
+    // is redacted with it.
+    private static final String USER_INFO = "(?:(?>[^\\s\\/?#@:]+)(?::(?>[^\\s\\/?#@]*))?@)?";
+
+    // A scheme with optional credentials and "www.". The bare domain pattern also accepts "www." alone.
+    private static final String PREFIX = SCHEME + USER_INFO + "(?:www\\.)?";
+
+    // Letters in any script, so an internationalized domain name is matched.
+    private static final String LABEL = "[\\p{L}\\p{M}\\d]+";
+
+    // A top-level domain of 2 to 63 letters. The match never ends inside a word. Each label after the first
+    // is atomic, as in PATH, so a host of many labels does not overflow the stack.
+    private static final String DOMAIN = LABEL + "(?>[\\-\\.]" + LABEL + ")*\\.[\\p{L}\\p{M}]{2,63}(?![\\p{L}\\p{M}\\d])";
+
     public UrlFilter(FilterConfiguration filterConfiguration, boolean requireHttpWwwPrefix) {
         super(FilterType.URL, filterConfiguration);
 
@@ -51,18 +67,18 @@ public class UrlFilter extends RegexFilter {
         // This pattern's alternation-heavy structure predates this fix; splitting it into smaller
         // composable patterns would be a separate, larger restructuring of this class.
         @SuppressWarnings({"java:S5843", "java:S5998"})
-        final Pattern urlWithOptionalProtocolPattern = Pattern.compile("(http:\\/\\/www\\.|https:\\/\\/www\\.|http:\\/\\/|https:\\/\\/)?[a-z\\d]+([\\-\\.]{1}[a-z\\d]+)*\\.[a-z]{2,5}(:[\\d]{1,5})?" + PATH, Pattern.CASE_INSENSITIVE);
+        final Pattern urlWithOptionalProtocolPattern = Pattern.compile("(" + PREFIX + ")?" + DOMAIN + "(:[\\d]{1,5})?" + PATH, Pattern.CASE_INSENSITIVE);
         final FilterPattern url1 = new FilterPattern.FilterPatternBuilder(urlWithOptionalProtocolPattern, 0.10).build();
 
         // Same pre-existing alternation-heavy structure as urlWithOptionalProtocolPattern above.
         @SuppressWarnings({"java:S5843", "java:S5998"})
-        final Pattern urlWithProtocolPattern = Pattern.compile("(www\\.|http:\\/\\/www\\.|https:\\/\\/www\\.|http:\\/\\/|https:\\/\\/)[a-z\\d]+([\\-\\.]{1}[a-z\\d]+)*\\.[a-z]{2,5}(:[\\d]{1,5})?" + PATH, Pattern.CASE_INSENSITIVE);
+        final Pattern urlWithProtocolPattern = Pattern.compile("(www\\.|" + PREFIX + ")" + DOMAIN + "(:[\\d]{1,5})?" + PATH, Pattern.CASE_INSENSITIVE);
         final FilterPattern url2 = new FilterPattern.FilterPatternBuilder(urlWithProtocolPattern, 0.80).build();
 
         // These two patterns only consider IP addresses.
         // Same pre-existing alternation-heavy structure as urlWithOptionalProtocolPattern above.
         @SuppressWarnings({"java:S5843", "java:S5998"})
-        final Pattern urlIpv4AddressPattern = Pattern.compile("(http:\\/\\/www\\.|https:\\/\\/www\\.|http:\\/\\/|https:\\/\\/)?(?:[\\d]{1,3}\\.){3}[\\d]{1,3}(:[\\d]{1,5})?" + PATH, Pattern.CASE_INSENSITIVE);
+        final Pattern urlIpv4AddressPattern = Pattern.compile("(" + PREFIX + ")?(?:[\\d]{1,3}\\.){3}[\\d]{1,3}(:[\\d]{1,5})?" + PATH, Pattern.CASE_INSENSITIVE);
         final FilterPattern url3 = new FilterPattern.FilterPatternBuilder(urlIpv4AddressPattern, 0.80).build();
 
         // Ported wholesale from the Dynatrace source cited above; splitting it into a Pattern per
@@ -93,7 +109,7 @@ public class UrlFilter extends RegexFilter {
         // Only a bracketed host can carry a port: an unbracketed trailing ":8080" cannot be told
         // apart from another hextet, and is treated as part of the address.
         @SuppressWarnings({"java:S5843", "java:S5998"})
-        final Pattern urlIpv6AddressPattern = Pattern.compile("(http:\\/\\/www\\.|https:\\/\\/www\\.|http:\\/\\/|https:\\/\\/)?(?:\\[" + ipv6Address + "\\](:[\\d]{1,5})?|" + ipv6Address + ")" + PATH, Pattern.CASE_INSENSITIVE);
+        final Pattern urlIpv6AddressPattern = Pattern.compile("(" + PREFIX + ")?(?:\\[" + ipv6Address + "\\](:[\\d]{1,5})?|" + ipv6Address + ")" + PATH, Pattern.CASE_INSENSITIVE);
         final FilterPattern url4 = new FilterPattern.FilterPatternBuilder(urlIpv6AddressPattern, 0.80).build();
 
         this.contextualTerms = new HashSet<>();
