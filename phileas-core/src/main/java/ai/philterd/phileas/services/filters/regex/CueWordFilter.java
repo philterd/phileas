@@ -37,8 +37,9 @@ import java.util.regex.Pattern;
 public abstract class CueWordFilter extends RegexFilter {
 
     /**
-     * The filter types a value found by a cue word gives way to where they overlap: each of these is
-     * validated by its format or check digit, so it is the better reading of the text.
+     * The filter types a value found by a cue word gives way to where one covers the whole value: each of these
+     * is validated by its format or check digit, so it is the better reading of the text. One inside the value
+     * does not outrank it, so the value is redacted whole rather than leaving part of it in the text.
      */
     public static final Set<FilterType> YIELDS_TO = EnumSet.of(FilterType.MBI, FilterType.SSN, FilterType.NPI,
             FilterType.PHONE_NUMBER, FilterType.DATE);
@@ -83,7 +84,7 @@ public abstract class CueWordFilter extends RegexFilter {
     }
 
     /**
-     * Marks a span as found by a cue word: it gives way to an overlapping validated identifier, and to an
+     * Marks a span as found by a cue word: it gives way to a validated identifier that covers it whole, and to an
      * overlapping value of another cue word filter whose cue word is nearer.
      */
     protected void foundByCueWord(final String input, final Span span) {

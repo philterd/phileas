@@ -74,6 +74,7 @@ PDF, Word, Excel, and email:
 Filters and strategies:
 
 * New `medicalRecordNumber`, `npi`, `deaNumber`, `mbi`, `healthPlanMemberId`, and `deviceIdentifier` filters. (issues #456, #508, #515, and #538)
+* A value the `medicalRecordNumber`, `healthPlanMemberId`, or `deviceIdentifier` filter finds after a cue word gives way to an MBI, SSN, NPI, phone number, or date only when that span covers the whole value, so no part of the value is left in the text. (issue #574)
 * New `HMAC_SHA256_REPLACE` strategy, a keyed hash that gives a value the same token wherever the same key is used, without storing a mapping, with `hmacFormat` to shape the token. (issues #507 and #580)
 * The date filter's `SHIFT` takes `shiftKey`, which shifts a subject's dates by an offset computed from an identifier such as an SSN, the same in every document. (issue #572)
 * The zip code filter has a `SAFE_HARBOR` strategy, and the schema now declares `SAFE_HARBOR` and `ZERO_LEADING`. (issues #455, #565, and #566)

@@ -74,19 +74,58 @@ public class HealthcareIdentifiersEndToEndTest {
         Assertions.assertEquals(expected, filter(ALL_FILTERS, text));
     }
 
-    // The cue word filters have the higher priority in the policy, and in the phone number cases the cue-matched
-    // value is the longer span, so only the precedence rule can keep these.
+    // The cue word filters have the higher priority in the policy, so only the precedence rule can keep these.
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
             "Medicare ID: 1EG4-TE5-MK73      | Medicare ID: {{{REDACTED-mbi}}}",
             "Member ID: 123-45-6789          | Member ID: {{{REDACTED-ssn}}}",
             "Member ID: 1234567893           | Member ID: {{{REDACTED-npi}}}",
-            "Member ID: 555-555-0123X        | Member ID: {{{REDACTED-phone-number}}}X",
-            "Member ID: 2024-01-15           | Member ID: {{{REDACTED-date}}}",
-            "S/N: 555-555-0123X              | S/N: {{{REDACTED-phone-number}}}X"
+            "Member ID: 2024-01-15           | Member ID: {{{REDACTED-date}}}"
     })
     public void aValidatedIdentifierTakesPriorityOverACueMatchedValue(final String text, final String expected) throws Exception {
         Assertions.assertEquals(expected, filter(ALL_FILTERS, text));
+    }
+
+    // A validated span inside a longer cue-matched value does not outrank it, so no part of the value is left.
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "Member ID: 555-555-0123X        | Member ID: {{{REDACTED-health-plan-member-id}}}",
+            "S/N: 555-555-0123X              | S/N: {{{REDACTED-device-identifier}}}"
+    })
+    public void aValidatedIdentifierInsideACueMatchedValueDoesNotTakePriority(final String text, final String expected) throws Exception {
+        Assertions.assertEquals(expected, filter(ALL_FILTERS, text));
+    }
+
+    // The filters at their defaults, as in a scan policy. A driver's license number can cover the same text as a value.
+    private static final String DEFAULT_FILTERS = """
+            {
+              "identifiers": {
+                "medicalRecordNumber": { },
+                "healthPlanMemberId": { },
+                "deviceIdentifier": { },
+                "phoneNumber": { },
+                "ssn": { },
+                "driversLicense": { }
+              }
+            }
+            """;
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            // A phone number inside the value.
+            "MRN XJ4817205 on file.          | MRN {{{REDACTED-medical-record-number}}} on file.",
+            "Member ID XJ4417203 on file.    | Member ID {{{REDACTED-health-plan-member-id}}} on file.",
+            "Pump S/N PX7731902 on file.     | Pump S/N {{{REDACTED-device-identifier}}} on file.",
+            // A phone number inside the value, and a driver's license number covering it.
+            "MRN XJ4817205963 on file.       | MRN {{{REDACTED-medical-record-number}}} on file.",
+            // A validated span covering the whole value keeps priority.
+            "MRN 4817205 on file.            | MRN {{{REDACTED-phone-number}}} on file.",
+            "MRN 481720596 on file.          | MRN {{{REDACTED-ssn}}} on file.",
+            "MRN 4817205963 on file.         | MRN {{{REDACTED-phone-number}}} on file.",
+            "MRN 48172059 on file.           | MRN {{{REDACTED-medical-record-number}}} on file."
+    })
+    public void aCueMatchedValueIsRedactedWholeWithDefaultFilters(final String text, final String expected) throws Exception {
+        Assertions.assertEquals(expected, filter(DEFAULT_FILTERS, text));
     }
 
     @ParameterizedTest

@@ -95,8 +95,8 @@ public final class Span {
     // Whether the span should always pass validation.
     private transient boolean alwaysValid = false;
 
-    // Filter types this span gives way to: it is dropped where it overlaps a span of one of them that
-    // changes the text. Used for values found only by a cue word, which a validated filter outranks.
+    // Filter types this span gives way to: it is dropped where a span of one of them that changes the text
+    // covers it whole. Used for values found only by a cue word, which a validated filter covering them outranks.
     private transient Set<FilterType> yieldsTo = Collections.emptySet();
 
     // The cue word the span's value was found after, or null if it was not found by a cue word.
@@ -592,13 +592,18 @@ public final class Span {
                 && other.cue.isNearerThan(span.cue);
     }
 
+    // Whether the outer span covers all of the inner span's text.
+    private static boolean covers(final Span outer, final Span inner) {
+        return outer.getCharacterStart() <= inner.getCharacterStart() && outer.getCharacterEnd() >= inner.getCharacterEnd();
+    }
+
     private static boolean changesText(final Span span) {
         return span.isApplied() && !span.isIgnored();
     }
 
     /**
-     * The spans without those that overlap a span, changing the text, of a type they yield to (see
-     * {@link #setYieldsTo(Set)}), or of another filter type found after a nearer cue word (see
+     * The spans without those that are covered whole by a span, changing the text, of a type they yield to (see
+     * {@link #setYieldsTo(Set)}), or that overlap a span of another filter type found after a nearer cue word (see
      * {@link #setCue(Cue)}). A span that changes no text does not outrank one of another filter, as in the
      * rest of the resolution. The given list is not modified.
      * @param spans A list of {@link Span spans}.
@@ -616,10 +621,9 @@ public final class Span {
 
             final boolean yields = (!span.yieldsTo.isEmpty() || span.cue != null) && spans.stream().anyMatch(other ->
                     other != span
-                            && (span.yieldsTo.contains(other.getFilterType()) || hasNearerCue(other, span))
                             && changesText(other)
-                            && other.getCharacterStart() < span.getCharacterEnd()
-                            && span.getCharacterStart() < other.getCharacterEnd());
+                            && ((span.yieldsTo.contains(other.getFilterType()) && covers(other, span))
+                                || (hasNearerCue(other, span) && overlaps(other, span))));
 
             if (!yields) {
                 kept.add(span);
@@ -940,7 +944,7 @@ public final class Span {
     }
 
     /**
-     * The filter types this span gives way to where it overlaps a span of one of them.
+     * The filter types this span gives way to where a span of one of them covers it whole.
      * @return The filter types, empty when it gives way to none.
      */
     public Set<FilterType> getYieldsTo() {
@@ -948,8 +952,9 @@ public final class Span {
     }
 
     /**
-     * Sets the filter types this span gives way to: when overlaps are resolved, it is dropped where it
-     * overlaps a span of one of these types that changes the text.
+     * Sets the filter types this span gives way to: when overlaps are resolved, it is dropped where a span of
+     * one of these types that changes the text covers it whole. A span of one of these types inside it does not
+     * outrank it, so no part of it is left in the text.
      * @param yieldsTo The filter types.
      */
     public void setYieldsTo(final Set<FilterType> yieldsTo) {
