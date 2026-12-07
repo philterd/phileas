@@ -31,17 +31,34 @@ import java.util.regex.Pattern;
 
 public class MacAddressFilter extends RegexFilter {
 
+    // The Cisco and unseparated forms also match version numbers, years, hashes, and IDs, so they need
+    // a contextual term near the match.
+    private final FilterPattern cisco;
+    private final FilterPattern unseparated;
+
     public MacAddressFilter(FilterConfiguration filterConfiguration) {
         super(FilterType.MAC_ADDRESS, filterConfiguration);
 
-        final Pattern macAddressPattern = Pattern.compile("\\b([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})\\b");
+        // Six groups of two, or eight for an EUI-64 identifier, separated by ":" or "-". The lookarounds
+        // keep a match from starting or ending inside a longer run of groups, so none of it is left.
+        final Pattern macAddressPattern = Pattern.compile("(?<![0-9A-Fa-f][:-])\\b([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})"
+                + "(?:(?:[:-][0-9A-Fa-f]{2}){2})?\\b(?![:-][0-9A-Fa-f])");
         final FilterPattern macAddress1 = new FilterPattern.FilterPatternBuilder(macAddressPattern, 0.90).build();
+
+        // Cisco's form: three groups of four, separated by ".".
+        final Pattern ciscoPattern = Pattern.compile("(?<![0-9A-Za-z])(?<![0-9A-Za-z]\\.)"
+                + "[0-9A-Fa-f]{4}\\.[0-9A-Fa-f]{4}\\.[0-9A-Fa-f]{4}(?![0-9A-Za-z])(?!\\.[0-9A-Za-z])");
+        cisco = new FilterPattern.FilterPatternBuilder(ciscoPattern, 0.90).build();
+
+        // Twelve digits with no separators.
+        final Pattern unseparatedPattern = Pattern.compile("(?<![0-9A-Za-z#])[0-9A-Fa-f]{12}(?![0-9A-Za-z])");
+        unseparated = new FilterPattern.FilterPatternBuilder(unseparatedPattern, 0.90).build();
 
         this.contextualTerms = new HashSet<>();
         this.contextualTerms.add("mac");
         this.contextualTerms.add("network");
 
-        this.analyzer = new Analyzer(contextualTerms, macAddress1);
+        this.analyzer = new Analyzer(contextualTerms, macAddress1, cisco, unseparated);
 
     }
 
@@ -52,6 +69,13 @@ public class MacAddressFilter extends RegexFilter {
 
         return new Filtered(context, spans);
 
+    }
+
+    @Override
+    protected boolean accepts(final String input, final int characterStart, final int characterEnd,
+                              final FilterPattern filterPattern) {
+        return (filterPattern != cisco && filterPattern != unseparated)
+                || hasContextualTerm(contextualTerms, input, characterStart, characterEnd);
     }
 
 }
