@@ -113,6 +113,17 @@ public class UrlSchemesAndHostsTest extends AbstractFilterTest {
 
     }
 
+    // A host of many labels is matched without overflowing the stack.
+    @ParameterizedTest(name = "requireHttpWwwPrefix={0}")
+    @ValueSource(booleans = {true, false})
+    void hostOfManyLabelsIsDetected(final boolean requireHttpWwwPrefix) throws Exception {
+
+        final String url = "https://" + "a.".repeat(10000) + "com";
+
+        assertSpans(List.of(url), "visit " + url + " today", requireHttpWwwPrefix);
+
+    }
+
     private void assertSpans(final List<String> expected, final String input, final boolean requireHttpWwwPrefix)
             throws Exception {
 

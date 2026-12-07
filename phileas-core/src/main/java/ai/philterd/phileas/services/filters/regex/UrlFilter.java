@@ -55,8 +55,9 @@ public class UrlFilter extends RegexFilter {
     // Letters in any script, so an internationalized domain name is matched.
     private static final String LABEL = "[\\p{L}\\p{M}\\d]+";
 
-    // A top-level domain of 2 to 63 letters. The match never ends inside a word.
-    private static final String DOMAIN = LABEL + "([\\-\\.]{1}" + LABEL + ")*\\.[\\p{L}\\p{M}]{2,63}(?![\\p{L}\\p{M}\\d])";
+    // A top-level domain of 2 to 63 letters. The match never ends inside a word. Each label after the first
+    // is atomic, as in PATH, so a host of many labels does not overflow the stack.
+    private static final String DOMAIN = LABEL + "(?>[\\-\\.]" + LABEL + ")*\\.[\\p{L}\\p{M}]{2,63}(?![\\p{L}\\p{M}\\d])";
 
     public UrlFilter(FilterConfiguration filterConfiguration, boolean requireHttpWwwPrefix) {
         super(FilterType.URL, filterConfiguration);
