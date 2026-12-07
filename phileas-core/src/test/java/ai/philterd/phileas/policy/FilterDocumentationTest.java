@@ -303,9 +303,14 @@ public class FilterDocumentationTest {
 
         final Pattern condition = Pattern.compile("\"condition\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
 
-        // A whole condition written inline or on a line of its own: a field, an operator, and a value.
-        final Pattern written = Pattern.compile("(?:`|^)((?:token|context|confidence|population|type)\\s+"
-                + "(?:==|!=|<=|>=|<|>|startswith|is not|is)\\s+[^`\\n]+?)(?:`|$)", Pattern.MULTILINE);
+        // A whole condition written inline or on a line of its own: a field, an operator, and a value. It must
+        // be both opened and closed by a backtick, or be the whole line, so prose that starts a line with a
+        // field name, such as "confidence is kept, and `priority` ...", is not read as one. The value starts
+        // on a character the whitespace before it cannot match, so the match does not backtrack between them.
+        final String writtenCondition = "(?:token|context|confidence|population|type)\\s+"
+                + "(?:==|!=|<=|>=|<|>|startswith|is not|is)\\s+[^`\\s][^`\\n]*";
+        final Pattern written = Pattern.compile("`(" + writtenCondition + ")`|^(" + writtenCondition + ")$",
+                Pattern.MULTILINE);
 
         final List<String> failed = new ArrayList<>();
         int checked = 0;
@@ -323,7 +328,7 @@ public class FilterDocumentationTest {
 
                 final Matcher inline = written.matcher(content);
                 while (inline.find()) {
-                    conditions.add(inline.group(1).trim());
+                    conditions.add(inline.group(inline.group(1) != null ? 1 : 2).trim());
                 }
 
                 for (final String text : conditions) {

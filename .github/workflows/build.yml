@@ -6,6 +6,19 @@ on:
   pull_request:
   workflow_dispatch:
 jobs:
+  # Builds the docs with the strict link and anchor checks in docs/mkdocs.yml, so a broken link fails the pull
+  # request rather than the release, when the docs are published.
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: 3.x
+      - run: pip install -r requirements.txt
+        working-directory: ./docs
+      - run: mkdocs build
+        working-directory: ./docs
   build:
     runs-on: ubuntu-latest
     steps:
