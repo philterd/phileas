@@ -6,7 +6,7 @@
     <artifactId>phileas-parent</artifactId>
     <groupId>ai.philterd</groupId>
     <packaging>pom</packaging>
-    <version>4.6.0</version>
+    <version>4.7.0-SNAPSHOT</version>
     <name>phileas-parent</name>
     <url>https://www.philterd.ai</url>
     <description>Parent of the Phileas modules. Phileas is a library for identifying and redacting sensitive information from natural language text.
