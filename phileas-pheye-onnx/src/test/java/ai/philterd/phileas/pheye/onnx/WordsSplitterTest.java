@@ -46,6 +46,13 @@ class WordsSplitterTest {
     }
 
     @Test
+    void splitsALongHyphenatedRunWithoutOverflowingTheStack() {
+        final String run = "ab-".repeat(200_000) + "ab";
+        final List<WordsSplitter.Word> words = WordsSplitter.split(run + " end");
+        assertEquals(List.of(run, "end"), texts(words));
+    }
+
+    @Test
     void treatsLeadingHyphenAsItsOwnToken() {
         // A separator is only kept when it sits between two word chunks; a leading '-' is a lone \S.
         assertEquals(List.of("-", "Paul"), texts(WordsSplitter.split("-Paul")));

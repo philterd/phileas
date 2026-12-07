@@ -169,6 +169,9 @@ public class CurrencyFilter extends RegexFilter {
         final FilterPattern currency5 = new FilterPattern.FilterPatternBuilder(currencyPattern5, 0.80).build();
 
         // Pattern 6: Ambiguous Suffix ISO Code requiring a comma or period in the number (e.g., 3,000 TRY, 250.00 CHF)
+        // Known to be slow on a long run of comma-separated numbers, where it can fail the document under the regex
+        // budget rather than leave text unredacted; rewriting it risks changing what it detects.
+        @SuppressWarnings("java:S8786")
         final Pattern currencyPattern6 = Pattern.compile(LAB_VALUE_GUARD + GROUPED_OR_DECIMAL_AMOUNT + MAGNITUDE_SUFFIX + "\\s*+\\b" + AMBIGUOUS_ISO_PATTERN + "\\b"
                 + "(?!\\h++" + CAPITALIZED_WORD + ")", flags);
         final FilterPattern currency6 = new FilterPattern.FilterPatternBuilder(currencyPattern6, 0.80).build();

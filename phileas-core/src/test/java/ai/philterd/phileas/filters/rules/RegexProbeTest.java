@@ -60,7 +60,9 @@ class RegexProbeTest {
     @Test
     void searchedRejectsThePatternTheAnchoredProbeAccepts() {
 
-        // The same pattern costs quadratic time when it is tried at every position of the canary.
+        // The same pattern costs quadratic time when it is tried at every position of the canary. It is slow on
+        // purpose, to test the probe.
+        @SuppressWarnings("java:S8786")
         final Pattern pattern = Pattern.compile(".*(court|tribunal).*(district|county).*");
 
         Assertions.assertTrue(RegexProbe.probe(pattern, SHORT_BUDGET_MS, Application.MATCHES).isEmpty());

@@ -33,8 +33,12 @@ import java.util.regex.Pattern;
  */
 final class PhEyeWindows {
 
-    /** GLiNER's whitespace word splitter: {@code \w+(?:[-_]\w+)*|\S}, with Unicode classes as Python's. */
-    static final Pattern WORD = Pattern.compile("\\w+(?:[-_]\\w+)*|\\S", Pattern.UNICODE_CHARACTER_CLASS);
+    /**
+     * GLiNER's whitespace word splitter: {@code \w+(?:[-_]\w+)*|\S}, with Unicode classes as Python's. The
+     * repetition is possessive so a long hyphenated run does not overflow the stack; nothing follows it, so the
+     * words are the same.
+     */
+    static final Pattern WORD = Pattern.compile("\\w+(?:[-_]\\w+)*+|\\S", Pattern.UNICODE_CHARACTER_CLASS);
 
     /** The fewest words two windows share, for context on both sides of a span near their seam. */
     static final int MIN_OVERLAP = 64;

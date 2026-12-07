@@ -50,6 +50,14 @@ public class PhEyeWindowsTest {
     }
 
     @Test
+    public void aLongHyphenatedRunDoesNotOverflowTheStack() {
+        // The run is one word, so the text fits one window.
+        final String text = "ab-".repeat(200_000) + "ab";
+        Assertions.assertEquals(List.of(new PhEyeWindows.Window(0, text.length(), 0, text.length())),
+                PhEyeWindows.of(text, 50, 12));
+    }
+
+    @Test
     public void oneWordOverTheLimitIsTwoWindows() {
         Assertions.assertEquals(2, PhEyeWindows.of(text(51), 50, 12).size());
     }
