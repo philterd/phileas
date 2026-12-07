@@ -6,6 +6,8 @@ Full changelogs for each release are available in the [GitHub releases](https://
 
 ## Version 4.7.0 - Not yet released
 
+* **Changes output for existing policies.** A date with a month name and no four-digit year, such as `January 15`, `March 3rd`, `15 Jan 90`, or `15-Jan-90`, no longer takes the space or other character after it into its span, so the replacement no longer runs into the next word, as in `on {{{REDACTED-date}}}ok`. (issue #607)
+
 ## Version 4.6.0 - December 7, 2026
 
 Using PhiSQL 1.8.0.
