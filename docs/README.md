@@ -16,8 +16,12 @@ Next, build the site:
 mkdocs build
 ```
 
+The build is strict: a broken link or anchor fails it, as it does in the pull request build.
+
 To serve the documentation website while editing:
 
 ```
-mkdocs serve
+mkdocs serve --no-strict
 ```
+
+Without `--no-strict`, the server stops at the first broken link or anchor.
