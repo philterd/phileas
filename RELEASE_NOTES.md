@@ -110,6 +110,7 @@ Modules:
 * Warnings no longer quote a policy's patterns, which can list the values they exempt. (issues #581 and #585)
 * A PhEye span's classification is the model's label. (issue #471)
 * A PhEye `REDACT` strategy with `%v` no longer throws on text containing `$`, and keeps `\`.
+* A PhEye filter no longer overflows the stack on a long hyphenated run, such as `ab-ab-ab-…`.
 * `Span.getStrategy()` and `Replacement.getStrategy()` return the strategy that made a replacement.
 * `AbstractFilterStrategy.getTruncateLeaveCharacters()` returns 4 when unset, instead of `null`. Output does not change.
 * New APIs:
