@@ -5,6 +5,18 @@ edit_uri: '?query=docs/docs/'
 copyright: Copyright 2024 Philterd, LLC
 site_author: philterd
 site_description: User guide for Phileas, the open source PII/PHI redaction engine.
+# A warning, such as a broken link or anchor, fails the build. Run `mkdocs serve --no-strict` to keep
+# previewing while a page has one.
+strict: true
+validation:
+  # Some pages, such as each filter's, are reached from links rather than the nav.
+  omitted_files: info
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+markdown_extensions:
+  # Lets a heading set its own anchor, as in `### Heading {id="hmac"}`.
+  - attr_list
 theme:
   name: material
   locale: en
