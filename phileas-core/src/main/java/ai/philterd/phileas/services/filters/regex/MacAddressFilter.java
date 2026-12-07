@@ -31,7 +31,9 @@ import java.util.regex.Pattern;
 
 public class MacAddressFilter extends RegexFilter {
 
-    // Needs a contextual term near the match.
+    // The Cisco and unseparated forms also match version numbers, years, hashes, and IDs, so they need
+    // a contextual term near the match.
+    private final FilterPattern cisco;
     private final FilterPattern unseparated;
 
     public MacAddressFilter(FilterConfiguration filterConfiguration) {
@@ -46,9 +48,9 @@ public class MacAddressFilter extends RegexFilter {
         // Cisco's form: three groups of four, separated by ".".
         final Pattern ciscoPattern = Pattern.compile("(?<![0-9A-Za-z])(?<![0-9A-Za-z]\\.)"
                 + "[0-9A-Fa-f]{4}\\.[0-9A-Fa-f]{4}\\.[0-9A-Fa-f]{4}(?![0-9A-Za-z])(?!\\.[0-9A-Za-z])");
-        final FilterPattern macAddress2 = new FilterPattern.FilterPatternBuilder(ciscoPattern, 0.90).build();
+        cisco = new FilterPattern.FilterPatternBuilder(ciscoPattern, 0.90).build();
 
-        // Twelve digits with no separators, which hashes and IDs also look like.
+        // Twelve digits with no separators.
         final Pattern unseparatedPattern = Pattern.compile("(?<![0-9A-Za-z#])[0-9A-Fa-f]{12}(?![0-9A-Za-z])");
         unseparated = new FilterPattern.FilterPatternBuilder(unseparatedPattern, 0.90).build();
 
@@ -56,7 +58,7 @@ public class MacAddressFilter extends RegexFilter {
         this.contextualTerms.add("mac");
         this.contextualTerms.add("network");
 
-        this.analyzer = new Analyzer(contextualTerms, macAddress1, macAddress2, unseparated);
+        this.analyzer = new Analyzer(contextualTerms, macAddress1, cisco, unseparated);
 
     }
 
@@ -72,7 +74,8 @@ public class MacAddressFilter extends RegexFilter {
     @Override
     protected boolean accepts(final String input, final int characterStart, final int characterEnd,
                               final FilterPattern filterPattern) {
-        return filterPattern != unseparated || hasContextualTerm(contextualTerms, input, characterStart, characterEnd);
+        return (filterPattern != cisco && filterPattern != unseparated)
+                || hasContextualTerm(contextualTerms, input, characterStart, characterEnd);
     }
 
 }

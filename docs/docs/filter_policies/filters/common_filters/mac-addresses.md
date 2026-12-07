@@ -12,8 +12,8 @@ This filter identifies MAC addresses in text, in these forms:
 | Twelve hex digits with no separators                 | `001A2B3C4D5E`            |
 
 A form is not matched as part of a longer run of groups or digits, so no part of it is left in the text. Because
-hashes and identifiers also look like twelve hex digits, the form without separators is detected only when a contextual
-term (`mac` or `network`) is within the window around it.
+version numbers, years, hashes, and identifiers can look like the Cisco form or twelve hex digits, those two forms are
+detected only when a contextual term (`mac` or `network`) is within the window around them.
 
 ### Required Parameters
 

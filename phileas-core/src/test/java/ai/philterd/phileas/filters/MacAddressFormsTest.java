@@ -38,7 +38,7 @@ public class MacAddressFormsTest extends AbstractFilterTest {
             "device MAC 00:1A:2B:FF:FE:3C:4D:5E on port 3       | 00:1A:2B:FF:FE:3C:4D:5E",
             "device MAC 00-1A-2B-FF-FE-3C-4D-5E on port 3       | 00-1A-2B-FF-FE-3C-4D-5E",
             "device MAC 00:1A:2B:3C:4D:5E on port 3             | 00:1A:2B:3C:4D:5E",
-            "the switch saw 001a.2b3c.4d5e.                     | 001a.2b3c.4d5e",
+            "the network switch saw 001a.2b3c.4d5e.             | 001a.2b3c.4d5e",
             "network adapter 001a2b3c4d5e                       | 001a2b3c4d5e",
     })
     void addressIsDetectedWhole(final String input, final String expected) throws Exception {
@@ -54,9 +54,11 @@ public class MacAddressFormsTest extends AbstractFilterTest {
             "hash 001A2B3C4D5E stored",
             "version 1.2.3 released",
             "color #001a2b used",
-            "build 001a.2b3c.4d5e.6f70 shipped",
-            "build v001a.2b3c.4d5e shipped",
-            "build 001a.2b3c.4d5e9 shipped",
+            "the years 2019.2020.2021 were busy",
+            "build 001a.2b3c.4d5e shipped",
+            "device MAC 001a.2b3c.4d5e.6f70 on port 3",
+            "device MAC v001a.2b3c.4d5e on port 3",
+            "device MAC 001a.2b3c.4d5e9 on port 3",
             "device MAC 001A2B3C4D5E6F on port 3",
             "device MAC #001A2B3C4D5E on port 3",
             "device MAC 00:1A:2B:3C:4D:5E:6F on port 3",
@@ -73,7 +75,7 @@ public class MacAddressFormsTest extends AbstractFilterTest {
     @Test
     void eachAddressIsASpan() throws Exception {
 
-        final List<String> texts = filter("interface 00:1A:2B:3C:4D:5E, then 001a.2b3c.4d5e").stream()
+        final List<String> texts = filter("mac 00:1A:2B:3C:4D:5E, then 001a.2b3c.4d5e").stream()
                 .map(Span::getText).toList();
 
         Assertions.assertEquals(List.of("00:1A:2B:3C:4D:5E", "001a.2b3c.4d5e"), texts);
