@@ -523,10 +523,8 @@ final class SpreadsheetDocs {
 
     /** All cell text of the first embedded package on any worksheet, read as an .xlsx (empty if none). */
     static String xlsxEmbeddedPackageAllText(final byte[] xlsx) {
-        for (final String target : embeddedTargets(xlsx)) {
-            return allText(TestPackage.entries(xlsx).get(target));
-        }
-        return "";
+        final List<String> targets = embeddedTargets(xlsx);
+        return targets.isEmpty() ? "" : allText(TestPackage.entries(xlsx).get(targets.get(0)));
     }
 
     // Entry names of embedded package or OLE object parts related from a worksheet.

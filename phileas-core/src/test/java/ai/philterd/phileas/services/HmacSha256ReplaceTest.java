@@ -346,8 +346,9 @@ public class HmacSha256ReplaceTest {
                 + "\"unlistedStrategies\": [ { \"strategy\": \"HMAC_SHA256_REPLACE\", \"hmacFormat\": \"%v\" } ] } ] } }";
         final FilterPolicyLoader loader = new FilterPolicyLoader(new PhileasConfiguration(new Properties()),
                 new SecureRandom(), null);
+        final Policy policy = new Gson().fromJson(json, Policy.class);
         final Exception ex = Assertions.assertThrows(Exception.class,
-                () -> loader.getFiltersForPolicy(new Gson().fromJson(json, Policy.class), new HashMap<>()));
+                () -> loader.getFiltersForPolicy(policy, new HashMap<>()));
         Assertions.assertTrue(ex.getMessage().contains("hmacFormat is %v"), ex.getMessage());
     }
 

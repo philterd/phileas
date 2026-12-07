@@ -45,6 +45,7 @@ import java.io.UnsupportedEncodingException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.IdentityHashMap;
@@ -52,6 +53,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
@@ -165,10 +167,52 @@ public final class EmailRedactor {
      *                declared no charset is labeled with it, so the label matches the bytes.
      */
     public record RedactedAttachment(byte[] document, Charset charset) {
+
+        // A record compares an array by reference; these compare the document's bytes.
+        @Override
+        public boolean equals(final Object o) {
+            return this == o || o instanceof RedactedAttachment other
+                    && Arrays.equals(document, other.document)
+                    && Objects.equals(charset, other.charset);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(charset) + Arrays.hashCode(document);
+        }
+
+        @Override
+        public String toString() {
+            return "RedactedAttachment[document=" + (document == null ? "null" : document.length + " bytes")
+                    + ", charset=" + charset
+                    + "]";
+        }
     }
 
     /** The redacted message, its fields, and what was left uninspected or taken out. */
     public record Result(byte[] document, List<Field> fields, EmailReport report) {
+
+        // A record compares an array by reference; these compare the document's bytes.
+        @Override
+        public boolean equals(final Object o) {
+            return this == o || o instanceof Result other
+                    && Arrays.equals(document, other.document)
+                    && Objects.equals(fields, other.fields)
+                    && Objects.equals(report, other.report);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(fields, report) + Arrays.hashCode(document);
+        }
+
+        @Override
+        public String toString() {
+            return "Result[document=" + (document == null ? "null" : document.length + " bytes")
+                    + ", fields=" + fields
+                    + ", report=" + report
+                    + "]";
+        }
     }
 
     private EmailRedactor() {
@@ -618,9 +662,8 @@ public final class EmailRedactor {
 
         // The part's filename redacted as a field, once per part, or null when it has none.
         private String redactedFileName(final Part part, final int messageNumber) throws Exception {
-            final Optional<String> known = redactedFileNames.get(part);
-            if (known != null) {
-                return known.orElse(null);
+            if (redactedFileNames.containsKey(part)) {
+                return redactedFileNames.get(part).orElse(null);
             }
             final String fileName = fileName(part);
             final String redacted = fileName == null || fileName.isBlank() ? fileName

@@ -234,7 +234,7 @@ final class MsgConverter {
         final String contentId = value(attachment.getAttachContentId());
         if (contentId != null && mimeType.toLowerCase(Locale.ROOT).startsWith("image/")) {
             part.setDisposition(Part.INLINE);
-            part.setContentID("<" + contentId.replaceAll("^<|>$", "") + ">");
+            part.setContentID("<" + contentId.replaceAll("(?:^<)|(?:>$)", "") + ">");
         } else {
             part.setDisposition(Part.ATTACHMENT);
         }

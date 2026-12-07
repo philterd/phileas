@@ -62,7 +62,7 @@ PDF, Word, Excel, and email:
 * In a PDF, a value that wraps onto the next line is detected whole and redacted on both lines. (issue #484)
 * In a PDF that places words by position, such as one from pdfTeX, a value with spaces, such as `123 45 6789`, is detected across its words. (issue #552)
 * In a PDF, redaction boxes are drawn over text turned by its text matrix. (issue #570)
-* In a PDF page whose crop box does not start at the page's origin, redaction boxes are drawn over their values, and span coordinates are in the page's user space.
+* In a PDF page whose crop box does not start at the page's origin, redaction boxes are drawn over their values, and span coordinates are in the page's user space. (issue #579)
 * Each page of a PDF is read once. Before, later pages were also read a second time, giving extra spans with wrong page numbers. (issue #525)
 * `MimeType.IMAGE_JPEG` output from `PdfFilterService` is a zip of JPEG images, not PNG images. (issue #95)
 * `removeDocumentProperties` clears every Word and Excel document property that can identify a person, organization, or place, including in embedded documents. (issue #560)

@@ -52,11 +52,11 @@ $worker = {
             # addresses in each (Document.Hyperlinks covers only the main body).
             foreach ($story in $doc.StoryRanges) {
                 $range = $story
-                while ($range -ne $null) {
+                while ($null -ne $range) {
                     [void]$sb.AppendLine("[story $($range.StoryType)]")
                     [void]$sb.AppendLine($range.Text)
                     foreach ($link in $range.Hyperlinks) {
-                        try { [void]$sb.AppendLine("[hyperlink] $($link.Address)") } catch { }
+                        try { [void]$sb.AppendLine("[hyperlink] $($link.Address)") } catch { Write-Verbose "No address for a hyperlink: $_" }
                     }
                     $range = $range.NextStoryRange
                 }
@@ -79,17 +79,17 @@ $worker = {
                 # column and would hide a numeric SSN from the leak search.
                 foreach ($cell in $ws.UsedRange.Cells) {
                     $value = $cell.Value2
-                    if ($value -ne $null -and "$value" -ne '') { [void]$sb.AppendLine("$($cell.Address($false, $false))`t$value") }
+                    if ($null -ne $value -and "$value" -ne '') { [void]$sb.AppendLine("$($cell.Address($false, $false))`t$value") }
                 }
                 foreach ($shape in $ws.Shapes) {
                     try {
                         if ($shape.HasTextFrame) { [void]$sb.AppendLine("[shape] $($shape.TextFrame2.TextRange.Text)") }
-                    } catch { }
+                    } catch { Write-Verbose "No text frame for shape $($shape.Name): $_" }
                 }
                 foreach ($c in $ws.Comments) { [void]$sb.AppendLine("[comment] $($c.Text())") }
                 try {
                     foreach ($c in $ws.CommentsThreaded) { [void]$sb.AppendLine("[threaded] $($c.Text())") }
-                } catch { }
+                } catch { Write-Verbose "No threaded comments in sheet $($ws.Name): $_" }
                 $ps = $ws.PageSetup
                 [void]$sb.AppendLine("[header] $($ps.LeftHeader)|$($ps.CenterHeader)|$($ps.RightHeader)")
                 [void]$sb.AppendLine("[footer] $($ps.LeftFooter)|$($ps.CenterFooter)|$($ps.RightFooter)")
@@ -105,8 +105,8 @@ $worker = {
         $result.error = ($_.Exception.Message -replace '\s+', ' ')
     }
     finally {
-        if ($app -ne $null) {
-            try { $app.Quit() } catch { }
+        if ($null -ne $app) {
+            try { $app.Quit() } catch { Write-Verbose "Quit failed: $_" }
             [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($app)
         }
         [System.IO.File]::WriteAllText($TextPath, $sb.ToString(), (New-Object System.Text.UTF8Encoding($false)))
@@ -132,7 +132,7 @@ foreach ($file in $files) {
         $jobErrors = $null
         # The worker's result is its last output; anything it wrote to the error stream is kept, not thrown.
         $r = Receive-Job $job -ErrorAction SilentlyContinue -ErrorVariable jobErrors | Select-Object -Last 1
-        if ($r -ne $null -and $r.status) {
+        if ($null -ne $r -and $r.status) {
             $status = $r.status; $repaired = $r.repaired; $err = $r.error
         }
         else {

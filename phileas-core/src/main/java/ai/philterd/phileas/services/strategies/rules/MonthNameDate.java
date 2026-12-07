@@ -18,6 +18,7 @@ package ai.philterd.phileas.services.strategies.rules;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.Year;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -68,7 +69,7 @@ final class MonthNameDate implements DateText {
 
     /** Reads a month-name date, taking the current year from the system clock. */
     static Optional<MonthNameDate> parse(final String text) {
-        return parse(text, Year.now().getValue());
+        return parse(text, Year.now(ZoneId.systemDefault()).getValue());
     }
 
     /**

@@ -15,7 +15,9 @@
  */
 package ai.philterd.phileas.services.ooxml;
 import ai.philterd.phileas.model.filtering.RedactionWarning;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * A redacted document, the redactions made in it, and warnings about the policy, such as a column rule whose
@@ -25,6 +27,28 @@ public record OoxmlRedactionResult(byte[] document, List<OfficeRedactionSpan> sp
 
     public OoxmlRedactionResult(final byte[] document, final List<OfficeRedactionSpan> spans) {
         this(document, spans, List.of());
+    }
+
+    // A record compares an array by reference; these compare the document's bytes.
+    @Override
+    public boolean equals(final Object o) {
+        return this == o || o instanceof OoxmlRedactionResult other
+                && Arrays.equals(document, other.document)
+                && Objects.equals(spans, other.spans)
+                && Objects.equals(warnings, other.warnings);
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * Objects.hash(spans, warnings) + Arrays.hashCode(document);
+    }
+
+    @Override
+    public String toString() {
+        return "OoxmlRedactionResult[document=" + (document == null ? "null" : document.length + " bytes")
+                + ", spans=" + spans
+                + ", warnings=" + warnings
+                + "]";
     }
 
 }

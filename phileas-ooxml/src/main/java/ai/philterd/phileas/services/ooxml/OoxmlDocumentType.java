@@ -17,7 +17,7 @@ package ai.philterd.phileas.services.ooxml;
 import ai.philterd.phileas.model.filtering.MimeType;
 import org.apache.poi.openxml4j.opc.OPCPackage;
 import org.apache.poi.openxml4j.opc.PackagePart;
-import org.apache.poi.openxml4j.opc.PackageRelationship;
+import org.apache.poi.openxml4j.opc.PackageRelationshipCollection;
 
 import java.io.ByteArrayInputStream;
 
@@ -54,17 +54,19 @@ public enum OoxmlDocumentType {
             return null;
         }
         try {
-            for (final PackageRelationship rel : opc.getRelationshipsByType(OoxmlPackage.OFFICE_DOCUMENT)) {
-                final PackagePart main = opc.getPart(rel);
-                if (main == null) {
-                    return null;
-                }
-                for (final OoxmlDocumentType type : values()) {
-                    if (type.mainPartContentType.equals(main.getContentType())) {
-                        return type;
-                    }
-                }
+            // The package's main part is the target of its first officeDocument relationship.
+            final PackageRelationshipCollection rels = opc.getRelationshipsByType(OoxmlPackage.OFFICE_DOCUMENT);
+            if (rels.isEmpty()) {
                 return null;
+            }
+            final PackagePart main = opc.getPart(rels.getRelationship(0));
+            if (main == null) {
+                return null;
+            }
+            for (final OoxmlDocumentType type : values()) {
+                if (type.mainPartContentType.equals(main.getContentType())) {
+                    return type;
+                }
             }
             return null;
         } catch (final Exception e) {
