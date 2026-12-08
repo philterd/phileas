@@ -15,8 +15,11 @@
  */
 package ai.philterd.phileas.utils;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -144,16 +147,46 @@ public final class IbanValidator {
             "YT\\d{12}[A-Z0-9]{11}\\d{2}",
     };
 
+    // The count in a format element, such as the 20 in \d{20}. Every element of a format has one.
+    private static final Pattern ELEMENT_COUNT = Pattern.compile("\\{(\\d+)}");
+
     private static final Map<String, Pattern> FORMATS_BY_COUNTRY = new HashMap<>(COUNTRY_FORMATS.length * 2);
+
+    private static final Map<String, Integer> LENGTHS_BY_COUNTRY = new TreeMap<>();
 
     static {
         for (final String format : COUNTRY_FORMATS) {
             FORMATS_BY_COUNTRY.put(format.substring(0, 2), Pattern.compile(format));
+            LENGTHS_BY_COUNTRY.put(format.substring(0, 2), lengthOf(format));
         }
     }
 
     private IbanValidator() {
         // Utility class; not instantiable.
+    }
+
+    /**
+     * The length of each known country's IBAN, from its structure.
+     *
+     * @return an unmodifiable map from country code to IBAN length, sorted by country code
+     */
+    public static Map<String, Integer> getLengthsByCountry() {
+        return Collections.unmodifiableMap(LENGTHS_BY_COUNTRY);
+    }
+
+    // The two characters of the country code plus the count of each element after it.
+    private static int lengthOf(final String format) {
+
+        int length = 2;
+
+        final Matcher matcher = ELEMENT_COUNT.matcher(format);
+
+        while (matcher.find()) {
+            length += Integer.parseInt(matcher.group(1));
+        }
+
+        return length;
+
     }
 
     /**
