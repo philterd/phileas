@@ -106,6 +106,28 @@ public class PdfSurroundingLinesClassesTest {
     }
 
     @Test
+    public void aResidentialCueWinsOverAnOrganizationalCueOnTheLineAbove() throws Exception {
+
+        // "LLP" is right before the address, and "lives at" is within the window before it.
+        final Map<String, String> replaced = replacements(filter(policy(""),
+                column("Pat Avery lives at Cole LLP", "12 Elm Street")));
+
+        Assertions.assertEquals("<residential>", replaced.get("12 Elm Street"));
+
+    }
+
+    @Test
+    public void anOrganizationalCueOnTheLineAboveCountsWithoutAResidentialOne() throws Exception {
+
+        // The same lines without "lives at", so the test above turns on the residential cue.
+        final Map<String, String> replaced = replacements(filter(policy(""),
+                column("Pat Avery works at Cole LLP", "12 Elm Street")));
+
+        Assertions.assertEquals("<organizational>", replaced.get("12 Elm Street"));
+
+    }
+
+    @Test
     public void aBirthDateCueOnTheLineAboveOrBelowCounts() throws Exception {
 
         Assertions.assertEquals("<birthdate>",
