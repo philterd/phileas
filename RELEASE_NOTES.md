@@ -19,6 +19,7 @@ Full changelogs for each release are available in the [GitHub releases](https://
 
 * Local PhEye inference limits the tokens in each model call as well as the words, so base64 and other text with many tokens per word no longer runs the process out of memory. Where text is over the limit, words longer than 85 tokens are scored from their first 85. (issue #633)
 * Local PhEye inference runs one model call of more than 1,024 tokens at a time, so several requests with such text at once no longer run the process out of memory. `PHEYE_ONNX_MAX_LARGE_CALLS` or `pheye.onnx.max.large.calls` allows more. If you lowered `PHEYE_ONNX_THREADS`, raise `PHEYE_ONNX_MAX_LARGE_CALLS` to keep throughput for text with many tokens per word, including some languages other than English. (issue #633)
+* Local PhEye inference limits how many model calls of any size run at once, so many requests at once no longer run the process out of memory. The default is the available processors divided by the threads for each call, and at least 2; `PHEYE_ONNX_MAX_CALLS` or `pheye.onnx.max.calls` changes it. (issue #633)
 * Memory use in local PhEye inference no longer grows with each different length of text. (issue #633)
 
 ## Version 4.6.0 - December 7, 2026

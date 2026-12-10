@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/** One large model call runs at a time unless the setting allows more, and smaller calls do not wait. */
+/** The limits on the model calls that run at once, as the detector applies them. */
 @Timeout(60)
 class LargeCallsTest {
 
@@ -162,6 +162,53 @@ class LargeCallsTest {
         assertEquals(1, LocalPhEyeDetector.maxLargeCalls(NONE, NONE));
         assertEquals(2, LocalPhEyeDetector.maxLargeCalls(NONE, environment));
         assertEquals(3, LocalPhEyeDetector.maxLargeCalls(Map.of("pheye.onnx.max.large.calls", "3")::get, environment));
+    }
+
+    @Test
+    void callsOfAnySizeAreLimited() throws Exception {
+        final int processors = Runtime.getRuntime().availableProcessors();
+        final int limit = LocalPhEyeDetector.maxCalls(System::getProperty, System::getenv, processors,
+                LocalPhEyeDetector.threads(System::getProperty, System::getenv, processors));
+        final AtomicInteger running = new AtomicInteger();
+        final AtomicInteger most = new AtomicInteger();
+        try (final LocalPhEyeDetector detector = new LocalPhEyeDetector(fixture()) {
+                 @Override
+                 float[][][] runModel(final long[] inputIds, final long[] attentionMask, final long[] wordsMask,
+                                      final int textLength, final long[][] spanIdx, final boolean[] spanMask,
+                                      final int numWords) throws Exception {
+                     most.accumulateAndGet(running.incrementAndGet(), Math::max);
+                     Thread.sleep(50);
+                     running.decrementAndGet();
+                     return new float[numWords][maxWidth()][1];
+                 }
+             };
+             final ExecutorService executor = Executors.newFixedThreadPool(4 * limit)) {
+            final List<Future<?>> calls = new ArrayList<>();
+            try {
+                for (int i = 0; i < 4 * limit; i++) {
+                    calls.add(executor.submit(() -> detector.detect(SMALL, LABELS, "ctx", 0)));
+                }
+                for (final Future<?> call : calls) {
+                    call.get(20, TimeUnit.SECONDS);
+                }
+            } finally {
+                executor.shutdownNow();
+            }
+            assertTrue(most.get() <= limit, most.get() + " calls ran at once");
+        }
+    }
+
+    @Test
+    void theLimitOnAllCallsDefaultsToWhatKeepsTheProcessorsBusy() {
+        assertEquals(2, LocalPhEyeDetector.maxCalls(NONE, NONE, 4, 4));
+        assertEquals(2, LocalPhEyeDetector.maxCalls(NONE, NONE, 1, 4));
+        assertEquals(12, LocalPhEyeDetector.maxCalls(NONE, NONE, 12, 1));
+        final UnaryOperator<String> environment = Map.of("PHEYE_ONNX_MAX_CALLS", "5")::get;
+        assertEquals(5, LocalPhEyeDetector.maxCalls(NONE, environment, 12, 1));
+        assertEquals(1, LocalPhEyeDetector.maxCalls(Map.of("pheye.onnx.max.calls", "1")::get, environment, 12, 1));
+        final IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> LocalPhEyeDetector.maxCalls(NONE, Map.of("PHEYE_ONNX_MAX_CALLS", "0")::get, 12, 1));
+        assertTrue(e.getMessage().contains("PHEYE_ONNX_MAX_CALLS"));
     }
 
     @Test

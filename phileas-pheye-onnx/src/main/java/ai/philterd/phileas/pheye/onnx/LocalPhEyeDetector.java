@@ -37,7 +37,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.Semaphore;
 import java.util.function.BiConsumer;
 import java.util.function.UnaryOperator;
 
@@ -79,7 +78,13 @@ public class LocalPhEyeDetector implements PhEyeDetector {
     static final String LARGE_CALLS_ENV = "PHEYE_ONNX_MAX_LARGE_CALLS";
     static final String LARGE_CALLS_PROPERTY = "pheye.onnx.max.large.calls";
 
-    private static Semaphore largeCalls;
+    static final String CALLS_ENV = "PHEYE_ONNX_MAX_CALLS";
+    static final String CALLS_PROPERTY = "pheye.onnx.max.calls";
+
+    // Two, so that a small call can run beside a large one.
+    static final int MIN_DEFAULT_MAX_CALLS = 2;
+
+    private static CallLimits sharedCallLimits;
 
     static final String DEVICE_ENV = "PHEYE_ONNX_DEVICE";
     static final String DEVICE_PROPERTY = "pheye.onnx.device";
@@ -91,12 +96,15 @@ public class LocalPhEyeDetector implements PhEyeDetector {
     private final OrtEnvironment ortEnvironment;
     private final OrtSession session;
     private final String device;
-    private final Semaphore largeCallPermits;
+    private final CallLimits callLimits;
 
     public LocalPhEyeDetector(final Path modelDir) throws Exception {
 
         // Read first, so a bad value fails before anything is loaded.
         final int cuda = cudaDevice(System::getProperty, System::getenv);
+        final int processors = Runtime.getRuntime().availableProcessors();
+        final int threads = threads(System::getProperty, System::getenv, processors);
+        final int maxCalls = maxCalls(System::getProperty, System::getenv, processors, threads);
         final int maxLargeCalls = maxLargeCalls(System::getProperty, System::getenv);
 
         this.config = GlinerConfig.load(modelDir);
@@ -120,7 +128,7 @@ public class LocalPhEyeDetector implements PhEyeDetector {
         }
         this.session = onCuda != null ? onCuda : ortEnvironment.createSession(onnx.toString(), sessionOptions());
         this.device = onCuda != null ? "cuda:" + cuda : "cpu";
-        this.largeCallPermits = largeCalls(maxLargeCalls);
+        this.callLimits = callLimits(maxCalls, maxLargeCalls);
         LOGGER.info("Loaded the PhEye model in {} on {}.", modelDir, device);
 
     }
@@ -215,6 +223,17 @@ public class LocalPhEyeDetector implements PhEyeDetector {
         return positiveNumber(properties, THREADS_PROPERTY, environment, THREADS_ENV, availableProcessors);
     }
 
+    /**
+     * How many model calls can run at once: the system property, else the environment variable, else as many as keep
+     * the processors busy, and at least {@value #MIN_DEFAULT_MAX_CALLS}. More than that need more memory and are no
+     * faster.
+     */
+    static int maxCalls(final UnaryOperator<String> properties, final UnaryOperator<String> environment,
+                        final int availableProcessors, final int threads) {
+        return positiveNumber(properties, CALLS_PROPERTY, environment, CALLS_ENV,
+                Math.max(MIN_DEFAULT_MAX_CALLS, availableProcessors / threads));
+    }
+
     /** How many large model calls can run at once: the system property, else the environment variable, else one. */
     static int maxLargeCalls(final UnaryOperator<String> properties, final UnaryOperator<String> environment) {
         return positiveNumber(properties, LARGE_CALLS_PROPERTY, environment, LARGE_CALLS_ENV, 1);
@@ -243,12 +262,12 @@ public class LocalPhEyeDetector implements PhEyeDetector {
         throw new IllegalArgumentException(name + " must be a positive whole number, not '" + value + "'.");
     }
 
-    /** The permits for large calls, shared by every model in the process and set when the first one loads. */
-    private static synchronized Semaphore largeCalls(final int permits) {
-        if (largeCalls == null) {
-            largeCalls = new Semaphore(permits, true);
+    /** The limits shared by every model in the process, set when the first one loads. */
+    private static synchronized CallLimits callLimits(final int maxCalls, final int maxLargeCalls) {
+        if (sharedCallLimits == null) {
+            sharedCallLimits = new CallLimits(maxCalls, maxLargeCalls);
         }
-        return largeCalls;
+        return sharedCallLimits;
     }
 
     private static Path resolveOnnxPath(final Path modelDir) {
@@ -439,19 +458,9 @@ public class LocalPhEyeDetector implements PhEyeDetector {
             }
         }
 
-        // Run the ONNX model, waiting first if the call is large and as many as allowed are running.
-        final boolean large = seqLen > LARGE_CALL_TOKENS;
-        if (large) {
-            largeCallPermits.acquire();
-        }
-        final float[][][] logits;
-        try {
-            logits = runModel(inputIds, attentionMask, wordsMask, numWords, spanIdx, spanMask, numWords);
-        } finally {
-            if (large) {
-                largeCallPermits.release();
-            }
-        }
+        // Run the ONNX model, waiting first while as many calls as allowed are running.
+        final float[][][] logits = callLimits.run(seqLen > LARGE_CALL_TOKENS,
+                () -> runModel(inputIds, attentionMask, wordsMask, numWords, spanIdx, spanMask, numWords));
 
         // Decode: sigmoid + threshold -> candidate spans, by word index in the text.
         final List<Candidate> candidates = new ArrayList<>();

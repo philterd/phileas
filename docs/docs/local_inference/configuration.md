@@ -34,13 +34,20 @@ Each model runs with as many ONNX Runtime intra-op threads as `Runtime.available
 
 More threads lower the time one detection takes; fewer give more throughput when many detections run at once, especially under a CPU quota, where concurrent detections with several threads each exceed the quota and are throttled. A model directory is loaded once per process, so the setting applies to every policy that names it.
 
-## Large model calls
+## Model calls at once
 
-A model call of more than 1,024 tokens, counting the text and the labels, is large and can need up to about 1 GB of memory beyond the loaded model. Base64, hashes, and UUIDs make large calls, as does ordinary text in some languages. 512 words of English prose are about 600 tokens.
+Each model call needs memory of its own, outside the Java heap, so the number running at once is limited across all models in the process. Other calls wait their turn, in order. Text of more than `max_len` words takes several calls and waits for each one, so a long document does not hold up short ones until it is finished.
 
-One large call runs at a time in the process, across all models, and others wait their turn. Smaller calls do not wait. To allow more at once, set the `PHEYE_ONNX_MAX_LARGE_CALLS` environment variable or the `pheye.onnx.max.large.calls` system property, which takes precedence, to a positive whole number. Any other value fails the model's load with an `IllegalArgumentException` naming the setting. The value is fixed when the first model loads.
+| Environment variable | System property | Limits | Default |
+|---|---|---|---|
+| `PHEYE_ONNX_MAX_CALLS` | `pheye.onnx.max.calls` | All model calls | The available processors divided by the [threads](#threads) for each call, and at least 2 |
+| `PHEYE_ONNX_MAX_LARGE_CALLS` | `pheye.onnx.max.large.calls` | Large model calls, which count toward the limit on all calls too | 1 |
 
-With the default number of threads, one large call uses every available processor, so allowing more does not raise throughput. If you lower the number of threads, raise this setting too, and allow about 1 GB of memory for each additional call.
+The system property takes precedence. Any value other than a positive whole number fails the model's load with an `IllegalArgumentException` naming the setting. The values are fixed when the first model loads.
+
+A large call is one of more than 1,024 tokens, counting the text and the labels. It can need up to about 1 GB of memory beyond the loaded model. Base64, hashes, and UUIDs make large calls, as does ordinary text in some languages. 512 words of English prose are about 600 tokens.
+
+The default for all calls keeps the processors busy. Allowing more needs more memory and is not faster, and under a CPU quota it can be slower. If you lower the number of threads, the limit on all calls rises to match, but the limit on large calls does not: raise it too, and allow about 1 GB of memory for each additional large call.
 
 ## GPU
 
