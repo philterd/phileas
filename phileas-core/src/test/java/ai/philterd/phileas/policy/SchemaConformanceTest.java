@@ -21,6 +21,7 @@ import ai.philterd.phileas.PhileasConfiguration;
 import ai.philterd.phileas.policy.config.Analysis;
 import ai.philterd.phileas.policy.config.Splitting;
 import ai.philterd.phileas.policy.filters.AbstractFilter;
+import ai.philterd.phileas.policy.filters.StreetAddress;
 import ai.philterd.phileas.services.FilterPolicyLoader;
 import ai.philterd.phileas.services.strategies.rules.DateFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.ZipCodeFilterStrategy;
@@ -339,7 +340,10 @@ public class SchemaConformanceTest {
             if (parts.length == 2) {
                 final Class<?> type = GAP_OWNERS.get(parts[0]);
                 Assertions.assertNotNull(type, "no owner registered for expected gap " + gap.getKey());
-                Assertions.assertTrue(propertiesOf(schema, parts[0]).contains(parts[1]),
+                // "policy" is the top level, which is not a $defs entry.
+                final Set<String> declared = "policy".equals(parts[0])
+                        ? schema.getAsJsonObject("properties").keySet() : propertiesOf(schema, parts[0]);
+                Assertions.assertTrue(declared.contains(parts[1]),
                         "the schema no longer declares " + gap.getKey() + "; remove it from EXPECTED_GAPS");
                 Assertions.assertFalse(serializedNamesOf(type).contains(parts[1]),
                         gap.getKey() + " is modeled now. Remove it from EXPECTED_GAPS.");
@@ -653,13 +657,17 @@ public class SchemaConformanceTest {
             "splitting", Splitting.class,
             "analysis", Analysis.class,
             "baseFilterStrategy", AbstractFilterStrategy.class,
-            "dateFilterStrategy", DateFilterStrategy.class);
+            "dateFilterStrategy", DateFilterStrategy.class,
+            "policy", Policy.class,
+            "filterStreetAddress", StreetAddress.class);
 
     /**
      * Conformance gaps that exist today, with why. Each is asserted to still be a gap, so
      * implementing one fails this test until its entry is removed.
      */
-    private static final Map<String, String> EXPECTED_GAPS = Map.of();
+    private static final Map<String, String> EXPECTED_GAPS = Map.of(
+            "policy.classifiers", "Decision-model classifiers are not implemented yet (#564).",
+            "filterStreetAddress.classifications", "Decision-model classifications are not implemented yet (#564).");
 
     /**
      * Identifiers the schema still declares that Phileas has retired, with why. A policy setting one is refused
