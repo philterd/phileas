@@ -15,17 +15,24 @@
  */
 package ai.philterd.phileas.services.classes;
 
+import ai.philterd.phileas.model.filtering.ClassDecision;
 import ai.philterd.phileas.model.filtering.Position;
 import ai.philterd.phileas.policy.filters.ClassCueWords;
 import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Set;
+import java.util.WeakHashMap;
 
-/** Decides whether an address is residential, organizational, or of an unknown role, from the words around it. */
+/**
+ * Decides whether an address is residential, organizational, or of an unknown role, from the words around it, and,
+ * when the street address filter has {@code classifications}, from a decision model.
+ */
 public final class AddressClassifier {
 
     private static final int LONGEST_DEFAULT_CUE = 3 + DefaultClassCues.NAME_MAX_WORDS;
@@ -34,12 +41,28 @@ public final class AddressClassifier {
     private final List<ClassCue> organizational;
     private final int windowSize;
     private final int longestOrganizationalCue;
+    private final AddressRoleModel model;
+
+    // The model's decisions for each text, by the address's start and end, so the street address and ZIP code
+    // filters ask about an address once. Held only as long as the text is.
+    private final Map<String, Map<Long, ClassDecision>> decisions = Collections.synchronizedMap(new WeakHashMap<>());
 
     /**
      * @param classCues The street address filter's {@code classCues}, or {@code null} for the default cue words.
      * @param windowSize The street address filter's window size.
      */
     public AddressClassifier(final Map<String, ClassCueWords> classCues, final int windowSize) {
+        this(classCues, windowSize, null);
+    }
+
+    /**
+     * @param classCues The street address filter's {@code classCues}, or {@code null} for the default cue words.
+     * @param windowSize The street address filter's window size.
+     * @param model The decision model from the street address filter's {@code classifications}, or {@code null}.
+     */
+    public AddressClassifier(final Map<String, ClassCueWords> classCues, final int windowSize,
+                             final AddressRoleModel model) {
+        this.model = model;
         final ClassCueSettings settings = new ClassCueSettings("streetAddress", classCues,
                 Set.of(AbstractFilterStrategy.RESIDENTIAL, AbstractFilterStrategy.ORGANIZATIONAL));
         this.residential = settings.with(AbstractFilterStrategy.RESIDENTIAL, DefaultClassCues.RESIDENTIAL);
@@ -58,6 +81,42 @@ public final class AddressClassifier {
      * @return The class.
      */
     public String classifyStreetAddress(final String input, final int start, final int end) {
+        final ClassDecision decision = decideStreetAddress(input, start, end);
+        return decision == null ? classifyByCues(input, start, end) : decision.className();
+    }
+
+    /**
+     * How the class of a street address is decided, when there is a decision model: by the cue words, or, for an
+     * address they leave {@code role-unknown} or in {@code model} mode, by the model.
+     * @param input The text the address is in.
+     * @param start Where the address starts.
+     * @param end Where the address ends.
+     * @return The decision, or {@code null} when there is no decision model.
+     */
+    public ClassDecision decideStreetAddress(final String input, final int start, final int end) {
+
+        if (model == null) {
+            return null;
+        }
+
+        final Map<Long, ClassDecision> forInput;
+        synchronized (decisions) {
+            forInput = decisions.computeIfAbsent(input, key -> Collections.synchronizedMap(new HashMap<>()));
+        }
+        return forInput.computeIfAbsent(((long) start << 32) | end, key -> {
+            if (!model.asksEveryAddress()) {
+                final String cued = classifyByCues(input, start, end);
+                if (!AbstractFilterStrategy.ROLE_UNKNOWN.equals(cued)) {
+                    return new ClassDecision(cued, null, ClassDecision.CUES, null);
+                }
+            }
+            return model.decide(input, start, end);
+        });
+
+    }
+
+    // The class the cue words give a street address.
+    private String classifyByCues(final String input, final int start, final int end) {
 
         if (CueText.contains(CueText.wordsOf(CueText.before(input, start, windowSize)), residential)
                 || CueText.contains(CueText.after(input, end, windowSize), residential)) {
@@ -88,20 +147,42 @@ public final class AddressClassifier {
      */
     public String classifyZipCode(final String input, final int start, final int zipCodeWindowSize,
                                   final NavigableMap<Integer, Position> addresses) {
+        final Position address = addressBefore(input, start, zipCodeWindowSize, addresses);
+        return address == null ? AbstractFilterStrategy.ROLE_UNKNOWN
+                : classifyStreetAddress(input, address.getStart(), address.getEnd());
+    }
+
+    /**
+     * How the class of a ZIP code is decided, when there is a decision model: as that of the street address before
+     * it, or {@code role-unknown} by the cue word rules when there is none.
+     * @param input The text the ZIP code is in.
+     * @param start Where the ZIP code starts.
+     * @param zipCodeWindowSize The ZIP code filter's window size.
+     * @param addresses The street addresses in the text, by where each ends.
+     * @return The decision, or {@code null} when there is no decision model.
+     */
+    public ClassDecision decideZipCode(final String input, final int start, final int zipCodeWindowSize,
+                                       final NavigableMap<Integer, Position> addresses) {
+        if (model == null) {
+            return null;
+        }
+        final Position address = addressBefore(input, start, zipCodeWindowSize, addresses);
+        return address == null ? new ClassDecision(AbstractFilterStrategy.ROLE_UNKNOWN, null, ClassDecision.CUES, null)
+                : decideStreetAddress(input, address.getStart(), address.getEnd());
+    }
+
+    // The street address that ends within the ZIP code filter's window before a ZIP code, when exactly one does.
+    private static Position addressBefore(final String input, final int start, final int zipCodeWindowSize,
+                                          final NavigableMap<Integer, Position> addresses) {
 
         final List<CueText.Part> words = CueText.before(input, start, zipCodeWindowSize).stream()
                 .filter(CueText.Part::isWord).toList();
         if (words.isEmpty()) {
-            return AbstractFilterStrategy.ROLE_UNKNOWN;
+            return null;
         }
 
         final Map<Integer, Position> near = addresses.subMap(words.get(0).start(), false, start, true);
-        if (near.size() != 1) {
-            return AbstractFilterStrategy.ROLE_UNKNOWN;
-        }
-
-        final Position address = near.values().iterator().next();
-        return classifyStreetAddress(input, address.getStart(), address.getEnd());
+        return near.size() == 1 ? near.values().iterator().next() : null;
 
     }
 

@@ -17,6 +17,7 @@ package ai.philterd.phileas.services.filters.regex;
 
 import ai.philterd.phileas.filters.FilterConfiguration;
 import ai.philterd.phileas.filters.rules.regex.RegexFilter;
+import ai.philterd.phileas.model.filtering.ClassDecision;
 import ai.philterd.phileas.model.filtering.FilterPattern;
 import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Filtered;
@@ -102,9 +103,23 @@ public class StreetAddressFilter extends RegexFilter {
      *                  defaults.
      */
     public StreetAddressFilter(FilterConfiguration filterConfiguration, Map<String, ClassCueWords> classCues) {
+        this(filterConfiguration, classCues, null);
+    }
+
+    /**
+     * Creates a street address filter.
+     * @param filterConfiguration The filter's configuration.
+     * @param classCues The policy's cue words for residential and organizational addresses, or {@code null} for the
+     *                  defaults. Used only when {@code addressClassifier} is {@code null}.
+     * @param addressClassifier Decides the class of an address, shared with the ZIP code filter, or {@code null} to
+     *                          decide it from {@code classCues}.
+     */
+    public StreetAddressFilter(FilterConfiguration filterConfiguration, Map<String, ClassCueWords> classCues,
+                               AddressClassifier addressClassifier) {
         super(FilterType.STREET_ADDRESS, filterConfiguration);
 
-        this.addressClassifier = new AddressClassifier(classCues, windowSize);
+        this.addressClassifier = addressClassifier == null ? new AddressClassifier(classCues, windowSize)
+                : addressClassifier;
 
         final FilterPattern addressFilterPattern = new FilterPattern.FilterPatternBuilder(ADDRESS, 0.85).build();
         final FilterPattern poBoxFilterPattern = new FilterPattern.FilterPatternBuilder(PO_BOX, 0.85).build();
@@ -119,7 +134,21 @@ public class StreetAddressFilter extends RegexFilter {
 
     @Override
     protected SpanClassifier spanClassifier(final String input) {
-        return (start, end) -> Set.of(addressClassifier.classifyStreetAddress(input, start, end));
+        return new SpanClassifier() {
+
+            @Override
+            public Set<String> classify(final int start, final int end) {
+                return Set.of(addressClassifier.classifyStreetAddress(input, start, end));
+            }
+
+            @Override
+            public Decided decide(final int start, final int end) {
+                final ClassDecision decision = addressClassifier.decideStreetAddress(input, start, end);
+                return decision == null ? new Decided(classify(start, end), null)
+                        : new Decided(Set.of(decision.className()), decision);
+            }
+
+        };
     }
 
     @Override

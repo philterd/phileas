@@ -15,6 +15,7 @@ This filter has no required parameters.
 | `streetAddressFilterStrategies` | A list of filter strategies.                                                                                                                                                                                 | None                                                     |
 | `enabled`                       | When set to false, the filter will be disabled and not applied                                                                                                                                               | `true`                                                   |
 | `classCues`                     | Cue words that decide whether an address is residential or organizational. See [Changing the Cue Words](#changing-the-cue-words). | The default cue words |
+| `classifications`               | A question for a decision model about the addresses the cue words do not settle. See [Asking a Decision Model](#asking-a-decision-model). | None |
 | `ignored`                       | A list of terms to be ignored by the filter.                                                                                                                                                                 | None                                                     |
 | `windowSize`                    | Sets the size of the window (in terms) surrounding a span to look for contextual terms. If set, this value overrides the value of `span.window.size` in the configuration.                                   | The value of `span.window.size` which is by default `5`. |
 | `priority`                      | The priority (integer) of this filter. Valid values are any positive integer, where a higher value indicates a higher priority. Priority is used for tie-breaking when two spans may be otherwise identical. | `0`                                                      |
@@ -123,6 +124,86 @@ The following adds a clinic's name to the cue words for business addresses:
 A policy is refused when it is loaded if `classCues` names another class, sets `defaultCueWords` to `false` with no
 `cueWords`, or has a cue word with no letter or digit.
 
+#### Asking a Decision Model
+
+`classifications` asks a decision model whose address an address is, for the addresses the cue words leave
+`role-unknown`. A decision model chooses one answer from a fixed set and returns its confidence. The model runs as a
+server inside your deployment that takes [Strands Decider](https://github.com/strands-labs/strands-decider)'s
+`POST /v1/systemone` requests. It is asked only when a strategy's condition tests the address's class.
+
+The model is named in the policy's top-level `classifiers`:
+
+| Parameter | Description | Default Value |
+|---|---|---|
+| `type` | `decision-model`, the only type. | None |
+| `endpoint` | The server's base URL, which should be inside your deployment. | None |
+| `model` | The model the server should use. | None |
+| `timeoutMs` | The longest wait for an answer, in milliseconds. | None |
+| `windowCharacters` | The characters of text sent on each side of the address. | `300` |
+| `bearerToken` | `env:` and the name of an environment variable holding a token, sent as `Authorization: Bearer`. A token cannot be written in the policy. | None |
+
+`classifications` is a list of one entry:
+
+| Parameter | Description | Default Value |
+|---|---|---|
+| `classifier` | The name of a classifier in `classifiers`. | None |
+| `question` | The question the model answers. The address is in double brackets in the text it gets. | None |
+| `answers` | The model's choices, by the class each means. `role-unknown` and at least one other class are required, and no two classes can have the same answer. | None |
+| `mode` | `cues-then-model` sends only the addresses the cue words leave `role-unknown`. `model` sends every address. | `cues-then-model` |
+| `thresholds` | The confidence an answer for `residential` or `organizational` needs. Below it, the address is `role-unknown`. | None |
+
+The following leaves an address unredacted only when the cue words, or the model at a confidence of at least 0.95, say
+it is a business's:
+
+```
+{
+   "classifiers": {
+      "decider": {
+         "type": "decision-model",
+         "endpoint": "http://decider:8000",
+         "model": "strands-decider",
+         "timeoutMs": 2000
+      }
+   },
+   "identifiers": {
+      "streetAddress": {
+         "classifications": [
+            {
+               "classifier": "decider",
+               "question": "Whose address is in double brackets?",
+               "answers": {
+                  "residential": "a person's home",
+                  "organizational": "a business or office",
+                  "role-unknown": "cannot tell"
+               },
+               "thresholds": {
+                  "organizational": 0.95
+               }
+            }
+         ],
+         "streetAddressFilterStrategies": [
+            {
+               "condition": "token is not \"organizational\"",
+               "strategy": "REDACT"
+            }
+         ]
+      }
+   }
+}
+```
+
+An answer below its threshold, a timeout, an error, or a response that is not one of the answers makes the address
+`role-unknown`, never a confident class. The model never adds or removes an address; it only decides its class. Each
+address's span in the explain output has a `classDecision` with the `class`, the model's `confidence`, the `classifier`,
+and the `model` that answered. An address the cue words settled has the classifier `cues` and no confidence. A
+`role-unknown` with a confidence was an answer below its threshold.
+
+A policy is refused when it is loaded if a classifier or the classification is invalid, as the
+[policy schema](https://github.com/philterd/phisql) describes, or if `bearerToken` names a variable that is not set. The
+variable must also be listed in `policy.env.allowed`: unlike an encryption key, the token is sent to the endpoint the
+policy names, so with no allowlist no variable may be used. See
+[Environment variables in a policy](../../../settings.md#environment-variables-in-a-policy).
+
 ### Limitations
 
 * **An address's class comes from nearby words, so it can be wrong.** A home address right after a firm's name is
@@ -131,6 +212,8 @@ A policy is refused when it is loaded if `classCues` names another class, sets `
 * **Cue words are looked for only in the text filtered with the address.** That is its line in a PDF, its paragraph in a
   Word document, and its cell in a table or CSV file. In a PDF, a firm's name on the line above its address is not seen,
   so the address is `role-unknown`.
+* **A decision model's answers can be wrong too.** Its confidence is the model's own estimate. Measure it on your own
+  documents before choosing a threshold that leaves addresses unredacted.
 
 ## Example Policy
 

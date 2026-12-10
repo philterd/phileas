@@ -21,7 +21,6 @@ import ai.philterd.phileas.PhileasConfiguration;
 import ai.philterd.phileas.policy.config.Analysis;
 import ai.philterd.phileas.policy.config.Splitting;
 import ai.philterd.phileas.policy.filters.AbstractFilter;
-import ai.philterd.phileas.policy.filters.StreetAddress;
 import ai.philterd.phileas.services.FilterPolicyLoader;
 import ai.philterd.phileas.services.strategies.rules.DateFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.ZipCodeFilterStrategy;
@@ -658,16 +657,13 @@ public class SchemaConformanceTest {
             "analysis", Analysis.class,
             "baseFilterStrategy", AbstractFilterStrategy.class,
             "dateFilterStrategy", DateFilterStrategy.class,
-            "policy", Policy.class,
-            "filterStreetAddress", StreetAddress.class);
+            "policy", Policy.class);
 
     /**
      * Conformance gaps that exist today, with why. Each is asserted to still be a gap, so
      * implementing one fails this test until its entry is removed.
      */
-    private static final Map<String, String> EXPECTED_GAPS = Map.of(
-            "policy.classifiers", "Decision-model classifiers are not implemented yet (#564).",
-            "filterStreetAddress.classifications", "Decision-model classifications are not implemented yet (#564).");
+    private static final Map<String, String> EXPECTED_GAPS = Map.of();
 
     /**
      * Identifiers the schema still declares that Phileas has retired, with why. A policy setting one is refused

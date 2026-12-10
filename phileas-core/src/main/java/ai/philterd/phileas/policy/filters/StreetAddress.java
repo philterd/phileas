@@ -35,6 +35,13 @@ public class StreetAddress extends AbstractFilter {
     @Expose
     private Map<String, ClassCueWords> classCues;
 
+    /**
+     * Questions for a decision model about the addresses the cue words leave unsettled. At most one.
+     */
+    @SerializedName("classifications")
+    @Expose
+    private List<StreetAddressClassification> classifications;
+
     public List<StreetAddressFilterStrategy> getStreetAddressFilterStrategies() {
         return streetAddressFilterStrategies;
     }
@@ -49,6 +56,14 @@ public class StreetAddress extends AbstractFilter {
 
     public void setClassCues(Map<String, ClassCueWords> classCues) {
         this.classCues = classCues;
+    }
+
+    public List<StreetAddressClassification> getClassifications() {
+        return classifications;
+    }
+
+    public void setClassifications(List<StreetAddressClassification> classifications) {
+        this.classifications = classifications;
     }
 
 }

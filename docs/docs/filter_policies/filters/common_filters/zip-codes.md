@@ -72,7 +72,10 @@ street address ends within the filter's `windowSize` words before the zip code. 
 around the zip code itself are not looked for.
 
 The street address is found whether or not the policy redacts street addresses, and its class is decided with the
-`streetAddress` filter's `classCues` and `windowSize`, even when that filter is disabled.
+`streetAddress` filter's `classCues`, `windowSize`, and
+[`classifications`](street-address.md#asking-a-decision-model), even when that filter is disabled. A street address and
+its zip code are sent to a decision model once, and the zip code's span in the explain output has the street address's
+`classDecision`.
 
 The street address must be in the text filtered with the zip code. In a PDF, that is the zip code's line, so a zip code
 on the line below its street address is `role-unknown`.

@@ -17,6 +17,7 @@ package ai.philterd.phileas.filters.rules;
 
 import ai.philterd.phileas.filters.Filter;
 import ai.philterd.phileas.filters.FilterConfiguration;
+import ai.philterd.phileas.model.filtering.ClassDecision;
 import ai.philterd.phileas.model.filtering.ConfidenceModifier;
 import ai.philterd.phileas.model.filtering.FilterPattern;
 import ai.philterd.phileas.model.filtering.FilterType;
@@ -242,9 +243,11 @@ public abstract class RulesFilter extends Filter {
                         // Get the span's replacement.
                         final String[] strategyWindow = getStrategyWindow(input, characterStart, characterEnd, window);
                         final double confidence = initialConfidence;
+                        final Decided decided = classifier == null ? null
+                                : classifier.decide(characterStart, characterEnd);
                         final Replacer replacer = replacer(contextService, policy, context, strategyWindow,
                                 confidence, getLabel(filterPattern), filterPattern,
-                                classifier == null ? null : classifier.classify(characterStart, characterEnd));
+                                decided == null ? null : decided.classes());
                         final Replacement replacement = initialReplacement(contextService, replacer, token);
 
                         // Create the span.
@@ -255,6 +258,9 @@ public abstract class RulesFilter extends Filter {
                         span.setColor(replacement.getColor());
                         span.setStrategy(replacement.getStrategy());
                         span.setReplacer(replacer);
+                        if (decided != null) {
+                            span.setClassDecision(decided.decision());
+                        }
 
                         // TODO: Add "format" to Span.make() so we don't have to make a separate call here.
                         span.setPattern(filterPattern.getFormat());
@@ -454,6 +460,25 @@ public abstract class RulesFilter extends Filter {
          */
         Set<String> classify(int characterStart, int characterEnd);
 
+        /**
+         * The classes of a match, and how they were decided when a decision model may have decided them.
+         * @param characterStart The start of the match in the text.
+         * @param characterEnd The end of the match in the text.
+         * @return The classes, and the decision or {@code null}.
+         */
+        default Decided decide(final int characterStart, final int characterEnd) {
+            return new Decided(classify(characterStart, characterEnd), null);
+        }
+
+    }
+
+    /**
+     * The classes of a match, and how they were decided.
+     * @param classes The classes.
+     * @param decision How they were decided, for explain output, or {@code null} unless a decision model may have
+     *                 decided them.
+     */
+    public record Decided(Set<String> classes, ClassDecision decision) {
     }
 
     /**

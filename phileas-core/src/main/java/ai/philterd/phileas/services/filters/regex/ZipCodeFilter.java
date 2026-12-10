@@ -18,6 +18,7 @@ package ai.philterd.phileas.services.filters.regex;
 import ai.philterd.phileas.filters.FilterConfiguration;
 import ai.philterd.phileas.filters.rules.DeadlineCharSequence;
 import ai.philterd.phileas.filters.rules.regex.RegexFilter;
+import ai.philterd.phileas.model.filtering.ClassDecision;
 import ai.philterd.phileas.model.filtering.FilterPattern;
 import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Filtered;
@@ -112,6 +113,16 @@ public class ZipCodeFilter extends RegexFilter {
                     addresses = findStreetAddresses(input);
                 }
                 return Set.of(addressClassifier.classifyZipCode(input, start, windowSize, addresses));
+            }
+
+            @Override
+            public Decided decide(final int start, final int end) {
+                if (addresses == null) {
+                    addresses = findStreetAddresses(input);
+                }
+                final ClassDecision decision = addressClassifier.decideZipCode(input, start, windowSize, addresses);
+                return decision == null ? new Decided(classify(start, end), null)
+                        : new Decided(Set.of(decision.className()), decision);
             }
 
         };
