@@ -25,6 +25,7 @@ import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.policy.filters.ClassCueWords;
 import ai.philterd.phileas.services.Analyzer;
 import ai.philterd.phileas.services.classes.DateClassifier;
+import ai.philterd.phileas.services.classes.SurroundingText;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.validators.SpanValidator;
 
@@ -82,7 +83,12 @@ public class DateFilter extends RegexFilter {
 
     @Override
     protected SpanClassifier spanClassifier(final String input) {
-        return (start, end) -> dateClassifier.classify(input, start, end, getWindow(input, start, end));
+        // In a PDF, the line's column, so cue words on the lines around a date count.
+        final SurroundingText around = SurroundingText.of(input);
+        final String text = around.text();
+        final int offset = around.offset();
+        return (start, end) -> dateClassifier.classify(text, start + offset, end + offset,
+                getWindow(text, start + offset, end + offset));
     }
 
     @Override

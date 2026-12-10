@@ -15,6 +15,7 @@ Full changelogs for each release are available in the [GitHub releases](https://
 * The `streetAddress` and `zipCode` filters support `token is` and `token is not` with `"residential"`, `"organizational"`, and `"role-unknown"`, decided by the words around the address. (issue #395)
 * `classCues` on the `date` and `streetAddress` filters changes the cue words that decide a value's class. Before, it was ignored. (issue #395)
 * `classifications` on the `streetAddress` filter asks a decision model, named in the policy's new `classifiers`, whose address an address is when the cue words do not settle it. Zip codes take their street address's answer. A low-confidence answer, a timeout, or an error gives `role-unknown`. A classifier's `bearerToken` must name an environment variable that `policy.env.allowed` lists. Explain output gives each classified span a `classDecision`. (issue #564)
+* In a PDF, a date's, street address's, or zip code's class is decided from the words around it in its column, across lines and within the same window as in plain text, so a firm's name on the line above its address makes the address `organizational`. Values are still found line by line. A decision model is sent the text across those lines and asked about each address once, not again for each pair of lines it is in. Conditions on a class can give different results for PDFs than before. (issue #634)
 
 ### Fixes
 

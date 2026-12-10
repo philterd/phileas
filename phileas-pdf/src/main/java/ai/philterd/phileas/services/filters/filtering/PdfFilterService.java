@@ -32,6 +32,7 @@ import ai.philterd.phileas.policy.graphical.BoundingBox;
 import ai.philterd.phileas.policy.config.LeftoverCheck;
 import ai.philterd.phileas.services.LeftoverChecker;
 import ai.philterd.phileas.services.ReviewSampler;
+import ai.philterd.phileas.services.classes.SurroundingText;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DocumentContextService;
 import ai.philterd.phileas.services.context.DocumentPasses;
@@ -63,6 +64,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
 
 /**
  * Implementation of {@link FilterService} that filters PDF documents.
@@ -320,12 +322,17 @@ public class PdfFilterService extends BinaryFilterService {
         // Lines a wrapped value reaches, set by the pairs.
         final boolean[] wrapped = new boolean[pdfLines.size()];
 
+        // Each line's column, which the classes of its values are decided from.
+        final Columns columns = Columns.of(pdfLines);
+
         // Lines, and lines detected in pairs, are cut from the page's text, so a value can be cut at their edges.
         DocumentContextService.beginCutParts(contextService);
         try {
 
             // Process each line looking for sensitive information in each line.
-            for (final PdfLine pdfLine : pdfLines) {
+            for (int index = 0; index < pdfLines.size(); index++) {
+
+                final PdfLine pdfLine = pdfLines.get(index);
 
                 final PdfPagePolicies.Assignment assignment = assignmentFor(pagePolicies, pdfLine);
                 final Policy linePolicy = assignment == null ? policy : assignment.policy();
@@ -343,8 +350,10 @@ public class PdfFilterService extends BinaryFilterService {
                 tokens += tokenCounter.countTokens(pdfLine.getText());
 
                 // Process the text.
-                final TextFilterResult textFilterResult = unstructuredDocumentProcessor.process(contextService, vectorService,
-                        linePolicy, filters, postFiltersByAssignment.get(assignment), context, piece, pdfLine.getText());
+                final String lineText = pdfLine.getText();
+                final TextFilterResult textFilterResult = columns.around(index, lineText, () ->
+                        unstructuredDocumentProcessor.process(contextService, vectorService, linePolicy, filters,
+                                postFiltersByAssignment.get(assignment), context, piece, lineText));
 
                 // Add the incremental redactions to the list.
                 incrementalRedactions.addAll(textFilterResult.getIncrementalRedactions());
@@ -357,7 +366,7 @@ public class PdfFilterService extends BinaryFilterService {
             // A value that wraps onto the line below is found by filtering each line together with that line.
             for (int above = 0; above < pdfLines.size(); above++) {
 
-                final int below = PdfLine.lineBelow(pdfLines, above);
+                final int below = columns.below[above];
                 if (below < 0 || lineResults.get(above) == null || lineResults.get(below) == null) {
                     continue;
                 }
@@ -366,9 +375,12 @@ public class PdfFilterService extends BinaryFilterService {
                 final String aboveText = pdfLines.get(above).getText();
                 final String belowText = pdfLines.get(below).getText();
 
-                final TextFilterResult joined = unstructuredDocumentProcessor.process(contextService, vectorService,
-                        assignment == null ? policy : assignment.policy(), filtersByAssignment.get(assignment),
-                        postFiltersByAssignment.get(assignment), context, 0, aboveText + "\n" + belowText);
+                // In the column, the pair is at the line above's offset, so a value in it is decided as on its line.
+                final String pairText = aboveText + "\n" + belowText;
+                final TextFilterResult joined = columns.aroundPair(above, below, pairText, () ->
+                        unstructuredDocumentProcessor.process(contextService, vectorService,
+                                assignment == null ? policy : assignment.policy(), filtersByAssignment.get(assignment),
+                                postFiltersByAssignment.get(assignment), context, 0, pairText));
 
                 // Only a value with text on both lines is new; the rest was found line by line.
                 for (final Span span : joined.getExplanation().appliedSpans()) {
@@ -623,6 +635,84 @@ public class PdfFilterService extends BinaryFilterService {
         }
 
         return LeftoverCheckResult.performed(findings);
+
+    }
+
+    /*
+     * The columns of a document's lines: each line linked to the line below it (PdfLine.lineBelow), and each chain of
+     * two or more lines joined with line breaks. A line is filtered alone, as are the pairs, but the classes of its
+     * values are decided from its column, so a cue word on the line above counts as in plain text. A line that two
+     * lines are above stays with the first.
+     */
+    private static final class Columns {
+
+        // The line below each line, or -1.
+        private final int[] below;
+        // Each line's column, or null for a line with none, and where the line starts in it.
+        private final String[] text;
+        private final int[] offset;
+        // Whether a line's column continues to the line below it.
+        private final boolean[] linked;
+
+        private Columns(final int lines) {
+            this.below = new int[lines];
+            this.text = new String[lines];
+            this.offset = new int[lines];
+            this.linked = new boolean[lines];
+        }
+
+        static Columns of(final List<PdfLine> lines) {
+
+            final Columns columns = new Columns(lines.size());
+            final boolean[] hasAbove = new boolean[lines.size()];
+
+            for (int index = 0; index < lines.size(); index++) {
+                final int below = PdfLine.lineBelow(lines, index);
+                columns.below[index] = below;
+                if (below >= 0 && !hasAbove[below]) {
+                    hasAbove[below] = true;
+                    columns.linked[index] = true;
+                }
+            }
+
+            for (int start = 0; start < lines.size(); start++) {
+                if (hasAbove[start] || !columns.linked[start]) {
+                    continue;
+                }
+                final StringBuilder column = new StringBuilder();
+                final List<Integer> members = new ArrayList<>();
+                for (int index = start; ; index = columns.below[index]) {
+                    if (!members.isEmpty()) {
+                        column.append('\n');
+                    }
+                    columns.offset[index] = column.length();
+                    column.append(lines.get(index).getText());
+                    members.add(index);
+                    if (!columns.linked[index]) {
+                        break;
+                    }
+                }
+                final String joined = column.toString();
+                for (final int member : members) {
+                    columns.text[member] = joined;
+                }
+            }
+
+            return columns;
+
+        }
+
+        // Filters a line with its column around it.
+        <T> T around(final int line, final String lineText, final Callable<T> call) throws Exception {
+            return text[line] == null ? call.call() : SurroundingText.around(lineText, text[line], offset[line], call);
+        }
+
+        // Filters a pair of lines with their column around them, when the pair is in one.
+        <T> T aroundPair(final int above, final int below, final String pairText, final Callable<T> call)
+                throws Exception {
+            return linked[above] && this.below[above] == below
+                    ? SurroundingText.around(pairText, text[above], offset[above], call) : call.call();
+        }
 
     }
 

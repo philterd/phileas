@@ -237,10 +237,10 @@ A policy is refused when it is loaded if `classCues` names another class, sets `
 ### Limitations
 
 * **A date's class comes from nearby words.** A birth date with no cue word near it is not a `birthdate`, and a date
-  near an unrelated cue word is. Cue words are looked for only in the text filtered with the date: in a PDF, its line;
-  in a Word document, its paragraph; in a table or CSV file, its cell, with the column's header when a CSV file is read
-  with `useHeaderContext`. Validate the classes against your own documents
-  before relying on them to leave dates unredacted.
+  near an unrelated cue word is. Cue words are looked for only in the text around the date: in a PDF, its column, across
+  lines; in a Word document, its paragraph; in a table or CSV file, its cell, with the column's header when a CSV file
+  is read with `useHeaderContext`. Validate the classes against your own documents before relying on them to leave dates
+  unredacted.
 * **A number close to a month and day, or followed by a word that is not a listed unit, is taken as the year.** With
   one or two characters between them, any four-digit number is taken, so in `Dose: Mar 3, 2000 mg daily.` the dose is
   redacted with the date. With three or more, a number from 1800 to 2100 is taken unless a listed unit follows it, so
