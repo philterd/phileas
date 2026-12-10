@@ -14,7 +14,7 @@ Full changelogs for each release are available in the [GitHub releases](https://
 
 These change the output of existing policies.
 
-* With `onlyValidCreditCardNumbers`, the default, the credit card filter detects UnionPay, Maestro, Mir, and RuPay numbers, Discover numbers beginning with 644 to 649, and Diners Club numbers beginning with 39 or 3095. Before, they were left in the output. (issue #597)
+* With `onlyValidCreditCardNumbers`, the default, the credit card filter detects UnionPay, Maestro, and Mir numbers, all RuPay numbers instead of only those beginning with 65, Discover numbers beginning with 644 to 649, and Diners Club numbers beginning with 39 or 3095. Before, they were left in the output. (issue #597)
 * The credit card filter detects numbers of 12 to 19 digits, such as a 19-digit Visa or UnionPay number. Before, it detected 13 to 16. With `onlyValidCreditCardNumbers` set to `false`, any number of 12 to 19 digits is redacted. (issue #598)
 
 ### New features

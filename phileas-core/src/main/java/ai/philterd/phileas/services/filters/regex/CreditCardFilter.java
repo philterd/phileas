@@ -42,7 +42,7 @@ public class CreditCardFilter extends RegexFilter {
     protected static final Logger LOGGER = LogManager.getLogger(CreditCardFilter.class);
 
     // A timestamp, with any separate digits that were matched after it. No card number begins this way.
-    private final String UNIX_TIMESTAMP_REGEX = "1[5-8][0-9]{11}(?:[ -].*)?";
+    private static final String UNIX_TIMESTAMP_REGEX = "1[5-8]\\d{11}(?:[ -].*)?";
 
     // Each network's leading digits and lengths. Sources:
     // Discover, Diners Club, and JCB: the IIN range table in Discover Global Network's compliance update,
@@ -51,21 +51,19 @@ public class CreditCardFilter extends RegexFilter {
     // The others: https://en.wikipedia.org/wiki/Payment_card_number
     final Pattern detailedSearch = Pattern.compile("""
                 (
-                    4[0-9]{12}(?:[0-9]{3}){0,2}         # Visa, 13, 16, or 19 digits
-                    |  (?:5[1-5][0-9]{2}                # MasterCard, 16 digits
-                        | 222[1-9]|22[3-9][0-9]|2[3-6][0-9]{2}|27[01][0-9]|2720)[0-9]{12}
-                    |  3[47][0-9]{13}                   # American Express, 15 digits
-                    |  3(?:0[0-5][0-9]|095              # Diners Club, 14 to 19 digits
-                        | [689][0-9]{2})[0-9]{10,15}
-                    |  6(?:011|4[4-9][0-9]|5[0-9]{2})[0-9]{12,15}     # Discover, 16 to 19 digits
-                    |  (?:2131|1800)[0-9]{11}           # JCB, 15 digits
-                    |  35[0-9]{14,17}                   # JCB, 16 to 19 digits
-                    |  62[0-9]{14,17}                   # UnionPay, 16 to 19 digits
-                    |  220[0-4][0-9]{12,15}             # Mir, 16 to 19 digits
-                    |  (?:5018|5020|5038|5893|6304|6390 # Maestro, 12 to 19 digits
-                        | 67[0-9]{2})[0-9]{8,15}
-                    |  (?:508|60[0-9]|65[0-9]           # RuPay, 16 digits
-                        | 8[12][0-9])[0-9]{13}
+                    4\\d{12}(?:\\d{3}){0,2}                      # Visa, 13, 16, or 19 digits
+                    |  (?:5[1-5]\\d{2}                           # MasterCard, 16 digits
+                        | 222[1-9]|22[3-9]\\d|2[3-6]\\d{2}|27[01]\\d|2720)\\d{12}
+                    |  3[47]\\d{13}                              # American Express, 15 digits
+                    |  3(?:0[0-5]\\d|095|[689]\\d{2})\\d{10,15}  # Diners Club, 14 to 19 digits
+                    |  6(?:011|4[4-9]\\d|5\\d{2})\\d{12,15}      # Discover, 16 to 19 digits
+                    |  (?:2131|1800)\\d{11}                      # JCB, 15 digits
+                    |  35\\d{14,17}                              # JCB, 16 to 19 digits
+                    |  62\\d{14,17}                              # UnionPay, 16 to 19 digits
+                    |  220[0-4]\\d{12,15}                        # Mir, 16 to 19 digits
+                    |  (?:5018|5020|5038|5893|6304|6390          # Maestro, 12 to 19 digits
+                        | 67\\d{2})\\d{8,15}
+                    |  (?:508|60\\d|65\\d|8[12]\\d)\\d{13}       # RuPay, 16 digits
                 )
             """, Pattern.CASE_INSENSITIVE | Pattern.COMMENTS);
 

@@ -105,7 +105,10 @@ public class CreditCardAnonymizationService extends AbstractAnonymizationService
      */
     static int brandPrefixLength(final String digits) {
 
-        if (digits.matches("(?:222[1-9]|22[3-9]|2[3-6]|27[01]|2720|220[0-4]|2131|1800|3095|6011|5018|5020|5038|5893|6304|6390).*")) {
+        final int first4 = Integer.parseInt(digits.substring(0, 4));
+
+        if ((first4 >= 2221 && first4 <= 2720)
+                || digits.matches("(?:220[0-4]|2131|1800|3095|6011|5018|5020|5038|5893|6304|6390).*")) {
             return 4;
         } else if (digits.matches("(?:30[0-5]|64[4-9]|508|60[02-9]).*")) {
             return 3;
