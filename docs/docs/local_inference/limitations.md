@@ -11,3 +11,7 @@ Verifying parity surfaced and fixed a real bug: `span_mask` is a boolean tensor 
 ## Accuracy
 
 Detection with these models is probabilistic. A name detector will miss some names and flag some non-names, and accuracy depends on how close your text is to the data the model was trained on. Local inference does not change a model's accuracy: it runs the same model the remote PhEye service would, so the same calibration and recommended thresholds apply. Validate any model on your own text and set thresholds accordingly. You remain responsible for the personal data you process.
+
+## Text with many tokens
+
+Text such as base64 is detected in several model calls, so it takes much longer than prose of the same length: 100 KB of base64 took about two and a half minutes with `ph-eye-pii-en-small` on a CPU. Requests with such text also wait for each other, because one large model call runs at a time by default. See [Large model calls](configuration.md#large-model-calls). In such text, a very long word is scored from its first tokens only, so a value in the middle of one, with no space or punctuation around it, is less likely to be detected. See [Long text and the token limit](how-it-works.md#long-text-and-the-token-limit).

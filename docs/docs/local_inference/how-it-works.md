@@ -29,4 +29,13 @@ The detector returns `PhEyeSpan` results. The `PhEyeFilter` then applies its per
 6. Decode: apply `sigmoid(logits) > threshold`, where `threshold` is the lowest threshold the policy configures for the requested labels, then perform greedy flat (non-overlapping, highest score first) selection.
 7. Map the selected word spans back to character offsets and return them as `PhEyeSpan` results.
 
+### Long text and the token limit
+
+Text with more words than the model reads in one call (`max_len`) is divided into overlapping windows. Each window is also limited by tokens, because the memory one call needs grows steeply with them, and text such as base64 has many tokens in few words.
+
+The limit is 2,048 tokens of text, or twice `max_len` if that is more. The tokens of the prompt (the labels) are in addition. 512 words of English prose are typically 550 to 650 tokens, and 512 words in most other languages are also under the limit, so they run in one call. When a window's text is over the limit:
+
+1. Each word longer than the limit divided by twice `max_width` (85 tokens for a limit of 2,048 and a `max_width` of 12) is shortened to that many tokens. The word is still scored, because the model scores a word by its first token, but the rest of it is not used as context. A warning is logged with the number of words shortened, without their text.
+2. If the text is still over the limit, it is divided into overlapping calls. Every word is scored, and each detection is reported once.
+
 The span width, maximum length, and prompt tokens come from the model's `gliner_config.json`. See [Model Directory](model-directory.md) for the files this requires, and [Limitations and Accuracy](limitations.md) for the parity status of this port.
