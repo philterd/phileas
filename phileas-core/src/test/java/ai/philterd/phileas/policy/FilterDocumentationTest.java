@@ -154,6 +154,10 @@ public class FilterDocumentationTest {
                     if (read.contains("classCues")) {
                         read.addAll(serializedNames(ClassCueWords.class, new HashSet<>()));
                     }
+                    // A classification names a classifier from the policy's top-level classifiers.
+                    if (read.contains("classifications")) {
+                        read.addAll(serializedNames(Classifier.class, new HashSet<>()));
+                    }
                 }
             }
 
