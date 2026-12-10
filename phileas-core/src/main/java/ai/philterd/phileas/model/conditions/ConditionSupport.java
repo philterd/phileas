@@ -30,7 +30,8 @@ public final class ConditionSupport {
 
     private static final Set<String> COMPARISONS = Set.of(">", "<", ">=", "<=", "==", "!=");
     private static final Set<String> TOKEN_OPERATORS = Set.of("==", "!=", "startswith", "is", "is not");
-    private static final Set<String> DATE_CATEGORIES = Set.of("birthdate", "deathdate", "birthdate or deathdate");
+    private static final Set<String> DATE_CLASSES = Set.of("birthdate", "deathdate", "birthdate or deathdate");
+    private static final Set<String> ADDRESS_CLASSES = Set.of("residential", "organizational", "role-unknown");
     private static final Pattern NUMBER = Pattern.compile("[0-9]+(\\.[0-9]+)?");
 
     private ConditionSupport() {
@@ -60,10 +61,7 @@ public final class ConditionSupport {
                 if (!TOKEN_OPERATORS.contains(operator)) {
                     return "token supports ==, !=, startswith, is, and is not, not " + operator + ".";
                 }
-                if (("is".equals(operator) || "is not".equals(operator)) && !DATE_CATEGORIES.contains(unquoted(condition.getValue()))) {
-                    return "token " + operator + " compares with \"birthdate\", \"deathdate\", or \"birthdate or deathdate\" only.";
-                }
-                return null;
+                return isClassTest(condition) ? unsupportedClass(operator, unquoted(condition.getValue()), filterType) : null;
             case "context":
                 return "==".equals(operator) || "!=".equals(operator) ? null
                         : "context supports == and !=, not " + operator + ".";
@@ -83,6 +81,28 @@ public final class ConditionSupport {
                 return "no filter evaluates " + field + ".";
         }
 
+    }
+
+    /**
+     * Whether a condition tests the class of a value, as in {@code token is "birthdate"}.
+     * @param condition The parsed condition.
+     * @return <code>true</code> if it does.
+     */
+    public static boolean isClassTest(final ParsedCondition condition) {
+        return "token".equalsIgnoreCase(condition.getField())
+                && ("is".equals(condition.getOperator()) || "is not".equals(condition.getOperator()));
+    }
+
+    private static String unsupportedClass(final String operator, final String name, final FilterType filterType) {
+        if (filterType == FilterType.DATE) {
+            return DATE_CLASSES.contains(name) ? null
+                    : "token " + operator + " compares with \"birthdate\", \"deathdate\", or \"birthdate or deathdate\" only.";
+        }
+        if (filterType == FilterType.STREET_ADDRESS || filterType == FilterType.ZIP_CODE) {
+            return ADDRESS_CLASSES.contains(name) ? null
+                    : "token " + operator + " compares with \"residential\", \"organizational\", or \"role-unknown\" only.";
+        }
+        return "token " + operator + " applies only to the date, street address, and zip code filters.";
     }
 
     /**

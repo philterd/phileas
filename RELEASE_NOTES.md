@@ -6,6 +6,15 @@ Full changelogs for each release are available in the [GitHub releases](https://
 
 ## Version 4.7.0 - Not yet released
 
+### Breaking changes
+
+* `token is "birthdate"`, `"deathdate"`, and `"birthdate or deathdate"`, and the same with `is not`, are refused when the policy is loaded on any filter other than `date`. Before, other filters accepted them. (issue #395)
+
+### New features
+
+* The `streetAddress` and `zipCode` filters support `token is` and `token is not` with `"residential"`, `"organizational"`, and `"role-unknown"`, decided by the words around the address. (issue #395)
+* `classCues` on the `date` and `streetAddress` filters changes the cue words that decide a value's class. Before, it was ignored. (issue #395)
+
 ### Fixes
 
 * Local PhEye inference limits the tokens in each model call as well as the words, so base64 and other text with many tokens per word no longer runs the process out of memory. Where text is over the limit, words longer than 85 tokens are scored from their first 85. (issue #633)

@@ -75,6 +75,11 @@ public class ZipCodeFilterStrategy extends AbstractFilterStrategy {
 
     @Override
     public boolean evaluateCondition(Policy policy, String context, String token, String[] window, String condition, double confidence) {
+        return evaluateCondition(policy, context, token, window, condition, confidence, null);
+    }
+
+    @Override
+    public boolean evaluateCondition(Policy policy, String context, String token, String[] window, String condition, double confidence, Set<String> classes) {
 
         boolean conditionsSatisfied = false;
 
@@ -115,7 +120,7 @@ public class ZipCodeFilterStrategy extends AbstractFilterStrategy {
 
             } else if(Strings.CI.equals(TOKEN, parsedCondition.getField())) {
 
-                conditionsSatisfied = evaluateTokenCondition(parsedCondition, token, window);
+                conditionsSatisfied = evaluateTokenCondition(parsedCondition, token, window, classes);
 
             } else if(Strings.CI.equals(CONTEXT, parsedCondition.getField())) {
 

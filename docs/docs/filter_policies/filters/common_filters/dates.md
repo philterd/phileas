@@ -30,6 +30,7 @@ This filter has no required parameters.
 |------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------|
 | `dateFilterStrategies` | A list of filter strategies.                                                                                                                                               | None                                                     |
 | `enabled`              | When set to false, the filter will be disabled and not applied                                                                                                             | `true`                                                   |
+| `classCues`            | Cue words that decide whether a date is a birth date or a death date. See [Changing the Cue Words](#changing-the-cue-words). | The default cue words |
 | `ignored`              | A list of terms to be ignored by the filter.                                                                                                                               | None                                                     |
 | `onlyValidDates`       | When set to true, only valid dates will be filtered.                                                                                                                       | `false`                                                  |
 | `windowSize`           | Sets the size of the window (in terms) surrounding a span to look for contextual terms. If set, this value overrides the value of `span.window.size` in the configuration. | The value of `span.window.size` which is by default `5`. |
@@ -182,8 +183,64 @@ The following policy shifts birth dates and redacts every other date:
 }
 ```
 
+#### Changing the Cue Words
+
+The default cue words are:
+
+| Class | Cue words |
+|---|---|
+| `birthdate` | `dob`, `birthday`, `birth day`, `birthdate`, `date of birth`, `birth`, `born`, `born on` |
+| `deathdate` | `deathdate`, `death date`, `death anniversary`, `passed away`, `died on`, `died`, `death` |
+
+They are matched by their letters, so `D.O.B.` is a cue, and a cue inside a longer word counts, such as `born` in
+`newborn`. They are the same words as in [PhiSQL](https://github.com/philterd/phisql).
+
+`classCues` changes the cue words of a class:
+
+| Parameter | Description | Default Value |
+|---|---|---|
+| `cueWords` | A list of cue words or phrases. They are added to the class's default cue words unless `defaultCueWords` is `false`. | None |
+| `defaultCueWords` | Whether the class's default cue words are used along with `cueWords`. `false` requires at least one entry in `cueWords`. | `true` |
+
+A cue word in `cueWords` matches whole words, ignoring case and punctuation, within the filter's `windowSize` words on
+either side of the date. To remove a default cue word, set `defaultCueWords` to `false` and list the words to keep.
+
+The following adds `nac` to the cue words for birth dates and uses only `expired on` for death dates:
+
+```
+{
+   "identifiers": {
+      "date": {
+         "classCues": {
+            "birthdate": {
+               "cueWords": ["nac"]
+            },
+            "deathdate": {
+               "cueWords": ["expired on"],
+               "defaultCueWords": false
+            }
+         },
+         "dateFilterStrategies": [
+            {
+               "condition": "token is \"birthdate or deathdate\"",
+               "strategy": "REDACT"
+            }
+         ]
+      }
+   }
+}
+```
+
+A policy is refused when it is loaded if `classCues` names another class, sets `defaultCueWords` to `false` with no
+`cueWords`, or has a cue word with no letter or digit.
+
 ### Limitations
 
+* **A date's class comes from nearby words.** A birth date with no cue word near it is not a `birthdate`, and a date
+  near an unrelated cue word is. Cue words are looked for only in the text filtered with the date: in a PDF, its line;
+  in a Word document, its paragraph; in a table or CSV file, its cell, with the column's header when a CSV file is read
+  with `useHeaderContext`. Validate the classes against your own documents
+  before relying on them to leave dates unredacted.
 * **A number close to a month and day, or followed by a word that is not a listed unit, is taken as the year.** With
   one or two characters between them, any four-digit number is taken, so in `Dose: Mar 3, 2000 mg daily.` the dose is
   redacted with the date. With three or more, a number from 1800 to 2100 is taken unless a listed unit follows it, so

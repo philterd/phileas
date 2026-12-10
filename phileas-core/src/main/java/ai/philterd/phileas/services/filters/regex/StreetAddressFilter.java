@@ -22,11 +22,15 @@ import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Filtered;
 import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.policy.Policy;
+import ai.philterd.phileas.policy.filters.ClassCueWords;
 import ai.philterd.phileas.services.Analyzer;
+import ai.philterd.phileas.services.classes.AddressClassifier;
 import ai.philterd.phileas.services.context.ContextService;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 public class StreetAddressFilter extends RegexFilter {
@@ -62,30 +66,48 @@ public class StreetAddressFilter extends RegexFilter {
     private static final String UNIT =
             "(?:" + SAME_LINE_UNIT + "|" + NEXT_LINE_UNIT + ")?";
 
+    // A street address: a house number (optionally a range and/or a trailing letter), an optional
+    // leading directional, one to five name words (ordinals, saint/abbreviated names, etc.), a
+    // street type, an optional trailing directional, and an optional unit. The parts are joined by
+    // spaces and tabs only, so a match does not run from one line into the next (a ZIP code at the
+    // end of a line and "Dear Dr." on the next are not an address). Only a unit alone on the next
+    // line is taken past the street's line.
+    private static final Pattern ADDRESS = Pattern.compile(
+            "\\b\\d{1,6}(?:-\\d{1,6})?[A-Za-z]?[ \\t]+" +
+            "(?:" + DIRECTIONAL + "[ \\t]+)?" +
+            "(?:[A-Za-z0-9'.-]+[ \\t]+){1,5}" +
+            STREET_TYPE + "\\b\\.?" +
+            "(?:[ \\t]+" + DIRECTIONAL + "\\b)?" +
+            UNIT,
+            Pattern.CASE_INSENSITIVE);
+
+    // A PO box, e.g. "PO Box 1234", "P.O. Box 56", "Post Office Box 789", on one line.
+    private static final Pattern PO_BOX = Pattern.compile(
+            "\\b(?:P\\.?[ \\t]?O\\.?[ \\t]?Box|Post[ \\t]+Office[ \\t]+Box)[ \\t]+\\d+\\b",
+            Pattern.CASE_INSENSITIVE);
+
+    /** The patterns that find street addresses, in the order they are tried. */
+    static final List<Pattern> PATTERNS = List.of(ADDRESS, PO_BOX);
+
+    private final AddressClassifier addressClassifier;
+
     public StreetAddressFilter(FilterConfiguration filterConfiguration) {
+        this(filterConfiguration, null);
+    }
+
+    /**
+     * Creates a street address filter.
+     * @param filterConfiguration The filter's configuration.
+     * @param classCues The policy's cue words for residential and organizational addresses, or {@code null} for the
+     *                  defaults.
+     */
+    public StreetAddressFilter(FilterConfiguration filterConfiguration, Map<String, ClassCueWords> classCues) {
         super(FilterType.STREET_ADDRESS, filterConfiguration);
 
-        // A street address: a house number (optionally a range and/or a trailing letter), an optional
-        // leading directional, one to five name words (ordinals, saint/abbreviated names, etc.), a
-        // street type, an optional trailing directional, and an optional unit. The parts are joined by
-        // spaces and tabs only, so a match does not run from one line into the next (a ZIP code at the
-        // end of a line and "Dear Dr." on the next are not an address). Only a unit alone on the next
-        // line is taken past the street's line.
-        final Pattern addressPattern = Pattern.compile(
-                "\\b\\d{1,6}(?:-\\d{1,6})?[A-Za-z]?[ \\t]+" +
-                "(?:" + DIRECTIONAL + "[ \\t]+)?" +
-                "(?:[A-Za-z0-9'.-]+[ \\t]+){1,5}" +
-                STREET_TYPE + "\\b\\.?" +
-                "(?:[ \\t]+" + DIRECTIONAL + "\\b)?" +
-                UNIT,
-                Pattern.CASE_INSENSITIVE);
-        final FilterPattern addressFilterPattern = new FilterPattern.FilterPatternBuilder(addressPattern, 0.85).build();
+        this.addressClassifier = new AddressClassifier(classCues, windowSize);
 
-        // A PO box, e.g. "PO Box 1234", "P.O. Box 56", "Post Office Box 789", on one line.
-        final Pattern poBoxPattern = Pattern.compile(
-                "\\b(?:P\\.?[ \\t]?O\\.?[ \\t]?Box|Post[ \\t]+Office[ \\t]+Box)[ \\t]+\\d+\\b",
-                Pattern.CASE_INSENSITIVE);
-        final FilterPattern poBoxFilterPattern = new FilterPattern.FilterPatternBuilder(poBoxPattern, 0.85).build();
+        final FilterPattern addressFilterPattern = new FilterPattern.FilterPatternBuilder(ADDRESS, 0.85).build();
+        final FilterPattern poBoxFilterPattern = new FilterPattern.FilterPatternBuilder(PO_BOX, 0.85).build();
 
         this.contextualTerms = new HashSet<>();
         this.contextualTerms.add("address");
@@ -93,6 +115,11 @@ public class StreetAddressFilter extends RegexFilter {
 
         this.analyzer = new Analyzer(contextualTerms, addressFilterPattern, poBoxFilterPattern);
 
+    }
+
+    @Override
+    protected SpanClassifier spanClassifier(final String input) {
+        return (start, end) -> Set.of(addressClassifier.classifyStreetAddress(input, start, end));
     }
 
     @Override

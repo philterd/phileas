@@ -16,20 +16,29 @@
 package ai.philterd.phileas.services.filters.regex;
 
 import ai.philterd.phileas.filters.FilterConfiguration;
+import ai.philterd.phileas.filters.rules.DeadlineCharSequence;
 import ai.philterd.phileas.filters.rules.regex.RegexFilter;
 import ai.philterd.phileas.model.filtering.FilterPattern;
 import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Filtered;
+import ai.philterd.phileas.model.filtering.Position;
 import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.model.metadata.zipcode.ZipCodeMetadataRequest;
 import ai.philterd.phileas.model.metadata.zipcode.ZipCodeMetadataResult;
 import ai.philterd.phileas.model.metadata.zipcode.ZipCodeMetadataService;
 import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.services.Analyzer;
+import ai.philterd.phileas.services.classes.AddressClassifier;
 import ai.philterd.phileas.services.context.ContextService;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.NavigableMap;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class ZipCodeFilter extends RegexFilter {
@@ -43,9 +52,26 @@ public class ZipCodeFilter extends RegexFilter {
 
     private final boolean validate;
 
+    private final AddressClassifier addressClassifier;
+
     public ZipCodeFilter(FilterConfiguration filterConfiguration, boolean requireDelimiter, boolean validate) {
+        this(filterConfiguration, requireDelimiter, validate,
+                new AddressClassifier(null, filterConfiguration.getWindowSize()));
+    }
+
+    /**
+     * Creates a ZIP code filter.
+     * @param filterConfiguration The filter's configuration.
+     * @param requireDelimiter Whether a ZIP+4 code needs its hyphen.
+     * @param validate Whether to find only ZIP codes that exist.
+     * @param addressClassifier Decides the class of the street address before a ZIP code, as the street address
+     *                          filter would.
+     */
+    public ZipCodeFilter(FilterConfiguration filterConfiguration, boolean requireDelimiter, boolean validate,
+                         AddressClassifier addressClassifier) {
         super(FilterType.ZIP_CODE, filterConfiguration);
 
+        this.addressClassifier = addressClassifier;
         this.validate = validate;
 
         this.contextualTerms = new HashSet<>();
@@ -70,6 +96,48 @@ public class ZipCodeFilter extends RegexFilter {
             this.analyzer = new Analyzer(contextualTerms, zipCode);
 
         }
+
+    }
+
+    @Override
+    protected SpanClassifier spanClassifier(final String input) {
+        return new SpanClassifier() {
+
+            // Found for the first ZIP code, so a text without one is not searched for addresses.
+            private NavigableMap<Integer, Position> addresses;
+
+            @Override
+            public Set<String> classify(final int start, final int end) {
+                if (addresses == null) {
+                    addresses = findStreetAddresses(input);
+                }
+                return Set.of(addressClassifier.classifyZipCode(input, start, windowSize, addresses));
+            }
+
+        };
+    }
+
+    // The street addresses in the text, by where each ends, whether or not the policy redacts street addresses. Of
+    // matches that overlap, the first is kept, so one address is not counted twice.
+    private NavigableMap<Integer, Position> findStreetAddresses(final String input) {
+
+        final List<Position> matches = new ArrayList<>();
+        for (final Pattern pattern : StreetAddressFilter.PATTERNS) {
+            final DeadlineCharSequence guardedInput = new DeadlineCharSequence(input, regexTimeoutMs);
+            final Matcher matcher = pattern.matcher(guardedInput);
+            while (findNext(matcher, guardedInput)) {
+                matches.add(new Position(matcher.start(), matcher.end()));
+            }
+        }
+        matches.sort(Comparator.comparingInt(Position::getStart));
+
+        final NavigableMap<Integer, Position> addresses = new TreeMap<>();
+        for (final Position match : matches) {
+            if (addresses.isEmpty() || match.getStart() >= addresses.lastKey()) {
+                addresses.put(match.getEnd(), match);
+            }
+        }
+        return addresses;
 
     }
 

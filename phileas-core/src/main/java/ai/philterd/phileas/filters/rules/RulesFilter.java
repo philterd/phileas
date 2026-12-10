@@ -90,7 +90,7 @@ public abstract class RulesFilter extends Filter {
      * overflows the stack throws {@link RegexMatchFailedException}, failing the document rather than
      * returning it filtered by every pattern but this one. See issue #357.
      */
-    private boolean findNext(final Matcher matcher, final DeadlineCharSequence guardedInput) {
+    protected boolean findNext(final Matcher matcher, final DeadlineCharSequence guardedInput) {
 
         guardedInput.startClock();
 
@@ -128,6 +128,8 @@ public abstract class RulesFilter extends Filter {
 
         // Is this filter enabled for this policy? If not just return empty list.
         if(policy.getIdentifiers().hasFilter(filterType)) {
+
+            final SpanClassifier classifier = testsClasses ? spanClassifier(input) : null;
 
             for(final FilterPattern filterPattern : analyzer.getFilterPatterns()) {
 
@@ -241,7 +243,8 @@ public abstract class RulesFilter extends Filter {
                         final String[] strategyWindow = getStrategyWindow(input, characterStart, characterEnd, window);
                         final double confidence = initialConfidence;
                         final Replacer replacer = replacer(contextService, policy, context, strategyWindow,
-                                confidence, getLabel(filterPattern), filterPattern);
+                                confidence, getLabel(filterPattern), filterPattern,
+                                classifier == null ? null : classifier.classify(characterStart, characterEnd));
                         final Replacement replacement = initialReplacement(contextService, replacer, token);
 
                         // Create the span.
@@ -437,6 +440,30 @@ public abstract class RulesFilter extends Filter {
     protected String[] getStrategyWindow(final String input, final int characterStart, final int characterEnd,
                                          final String[] window) {
         return window;
+    }
+
+    /** Decides the classes of the matches in one text. */
+    @FunctionalInterface
+    protected interface SpanClassifier {
+
+        /**
+         * The classes of a match, which may be empty.
+         * @param characterStart The start of the match in the text.
+         * @param characterEnd The end of the match in the text.
+         * @return The classes.
+         */
+        Set<String> classify(int characterStart, int characterEnd);
+
+    }
+
+    /**
+     * The classifier for the matches in a text, for conditions such as {@code token is "birthdate"}. Called once per
+     * text, and only when a strategy's condition tests a class.
+     * @param input The text input.
+     * @return The classifier, or {@code null} when the filter's values have no classes.
+     */
+    protected SpanClassifier spanClassifier(final String input) {
+        return null;
     }
 
     /**

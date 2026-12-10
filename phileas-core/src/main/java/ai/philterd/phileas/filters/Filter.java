@@ -138,6 +138,9 @@ public abstract class Filter {
      */
     protected int windowSize;
 
+    /** Whether a strategy's condition tests the class of a value, as in {@code token is "birthdate"}. */
+    protected boolean testsClasses;
+
     /**
      * The priority of the filter.
      */
@@ -279,6 +282,7 @@ public abstract class Filter {
                                 "Strategy %d of the %s filter has a condition that is not supported: %s",
                                 i + 1, filterType.getType(), reason), null);
                     }
+                    testsClasses |= ConditionSupport.isClassTest(clause);
                 }
             }
         }
@@ -628,6 +632,22 @@ public abstract class Filter {
      */
     public Selection select(final Policy policy, final String context, final String token, final String[] window,
                             final double confidence) {
+        return select(policy, context, token, window, confidence, null);
+    }
+
+    /**
+     * Chooses the strategy for a token whose classes are known, as
+     * {@link #select(Policy, String, String, String[], double)} does.
+     * @param policy The policy that's being applied.
+     * @param context The context.
+     * @param token The token.
+     * @param window The window surrounding the token.
+     * @param confidence The confidence of the item.
+     * @param classes The token's classes, or {@code null} if they were not decided.
+     * @return The {@link Selection}, which is {@link Selection#NONE} if no strategy applies.
+     */
+    public Selection select(final Policy policy, final String context, final String token, final String[] window,
+                            final double confidence, final Set<String> classes) {
 
         if(strategies == null || strategies.isEmpty()) {
 
@@ -642,7 +662,7 @@ public abstract class Filter {
             // Get the condition. (There might not be one.)
             final String condition = strategy.getCondition();
 
-            if(StringUtils.isEmpty(condition) || strategy.evaluateCondition(policy, context, token, window, condition, confidence)) {
+            if(StringUtils.isEmpty(condition) || strategy.evaluateCondition(policy, context, token, window, condition, confidence, classes)) {
                 return new StrategySelection(strategy);
             }
 
@@ -697,6 +717,25 @@ public abstract class Filter {
     protected Replacer replacer(final ContextService contextService, final Policy policy, final String context,
                                 final String[] window, final double confidence, final String classification,
                                 final FilterPattern filterPattern) {
+        return replacer(contextService, policy, context, window, confidence, classification, filterPattern, null);
+    }
+
+    /**
+     * A {@link Replacer} for a span whose classes are known, as
+     * {@link #replacer(ContextService, Policy, String, String[], double, String, FilterPattern)} makes it.
+     * @param contextService The context service the filter was given; a detection-only marker is unwrapped.
+     * @param policy The policy that's being applied.
+     * @param context The context.
+     * @param window The window surrounding the token, as the strategies see it.
+     * @param confidence The confidence of the item.
+     * @param classification The classification of the item.
+     * @param filterPattern The pattern that found the token, or {@code null}.
+     * @param classes The token's classes, or {@code null} if they were not decided.
+     * @return The {@link Replacer}.
+     */
+    protected Replacer replacer(final ContextService contextService, final Policy policy, final String context,
+                                final String[] window, final double confidence, final String classification,
+                                final FilterPattern filterPattern, final Set<String> classes) {
 
         final ContextService unwrapped = DetectionContextService.unwrap(contextService);
 
@@ -704,7 +743,7 @@ public abstract class Filter {
 
             @Override
             public Selection select(final String token) {
-                return Filter.this.select(policy, context, token, window, confidence);
+                return Filter.this.select(policy, context, token, window, confidence, classes);
             }
 
             @Override

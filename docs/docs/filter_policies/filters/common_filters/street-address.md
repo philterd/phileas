@@ -14,6 +14,7 @@ This filter has no required parameters.
 |---------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------|
 | `streetAddressFilterStrategies` | A list of filter strategies.                                                                                                                                                                                 | None                                                     |
 | `enabled`                       | When set to false, the filter will be disabled and not applied                                                                                                                                               | `true`                                                   |
+| `classCues`                     | Cue words that decide whether an address is residential or organizational. See [Changing the Cue Words](#changing-the-cue-words). | The default cue words |
 | `ignored`                       | A list of terms to be ignored by the filter.                                                                                                                                                                 | None                                                     |
 | `windowSize`                    | Sets the size of the window (in terms) surrounding a span to look for contextual terms. If set, this value overrides the value of `span.window.size` in the configuration.                                   | The value of `span.window.size` which is by default `5`. |
 | `priority`                      | The priority (integer) of this filter. Valid values are any positive integer, where a higher value indicates a higher priority. Priority is used for tie-breaking when two spans may be otherwise identical. | `0`                                                      |
@@ -44,8 +45,92 @@ Each filter strategy may have one condition. See [Conditions](#conditions) for d
 | Conditional  | Description                                                              | Operators                          |
 |--------------|--------------------------------------------------------------------------|------------------------------------|
 | `TOKEN`      | Compares the value of the sensitive text.                                | `==`, `!=`, `startswith`           |
+| `TOKEN`      | Whether the address is residential or organizational. See below.         | `is`, `is not`                     |
 | `CONTEXT`    | Compares the filtering context.                                          | `==` , `!=`                        |
 | `CONFIDENCE` | Compares the confidence in the sensitive text against a threshold value. | `<` , `<=`, `>` , `>=`, `==`, `!=` |
+
+#### Differentiating Between Home and Business Addresses
+
+The words around an address decide its class. Each address has exactly one:
+
+| Class | The address has | Default cue words |
+|---|---|---|
+| `residential` | A cue within the filter's `windowSize` words before or after it. | `resides at`, `residing at`, `lives at`, `home address` |
+| `organizational` | A cue right before it, with only whitespace and punctuation between them. | `LLP`, `PLLC`, `Law Office of` or `Law Offices of` and a name, `Bar No.` and a number |
+| `role-unknown` | Neither. | |
+
+An address with both kinds of cue is `residential`. The cue words match whole words, ignoring case and punctuation, so
+`L.L.P.` is the same as `LLP`. The name after `Law Offices of` is up to seven capitalized words on the same line, so
+`Law Offices of Dana Cole, 200 Oak Avenue` is `organizational` and `Law Offices of Dana Cole for Pat Avery, 12 Elm Street`
+is not. They are the same cue words as in [PhiSQL](https://github.com/philterd/phisql).
+
+Most addresses have no cue word, so most are `role-unknown`. To leave business addresses in a document, redact every
+address that is not `organizational`, as the following policy does, rather than only the `residential` ones:
+
+```
+{
+   "identifiers": {
+      "streetAddress": {
+         "streetAddressFilterStrategies": [
+            {
+               "condition": "token is not \"organizational\"",
+               "strategy": "REDACT"
+            }
+         ]
+      }
+   }
+}
+```
+
+The value must be in double quotes. ZIP codes have the same classes. See [Zip Codes](zip-codes.md).
+
+#### Changing the Cue Words
+
+`classCues` changes the cue words of `residential` and `organizational`:
+
+| Parameter | Description | Default Value |
+|---|---|---|
+| `cueWords` | A list of cue words or phrases. They are added to the class's default cue words unless `defaultCueWords` is `false`. | None |
+| `defaultCueWords` | Whether the class's default cue words are used along with `cueWords`. `false` requires at least one entry in `cueWords`. | `true` |
+
+Cue words in `cueWords` match in the same way and in the same place as the class's default ones, so one for
+`organizational` counts only right before the address. To remove a default cue word, set `defaultCueWords` to `false` and
+list the ones to keep. Those that need a name or a number after them, such as `Law Offices of`, cannot be listed, since
+an entry in `cueWords` is only words.
+
+The following adds a clinic's name to the cue words for business addresses:
+
+```
+{
+   "identifiers": {
+      "streetAddress": {
+         "classCues": {
+            "organizational": {
+               "cueWords": ["Community Health Clinic"]
+            }
+         },
+         "streetAddressFilterStrategies": [
+            {
+               "condition": "token is not \"organizational\"",
+               "strategy": "REDACT"
+            }
+         ]
+      }
+   }
+}
+```
+
+A policy is refused when it is loaded if `classCues` names another class, sets `defaultCueWords` to `false` with no
+`cueWords`, or has a cue word with no letter or digit.
+
+### Limitations
+
+* **An address's class comes from nearby words, so it can be wrong.** A home address right after a firm's name is
+  `organizational`, as in `Pat Avery, paralegal at Cole LLP, 12 Elm Street`. Validate the classes against your own
+  documents before relying on them to leave addresses unredacted.
+* **Cue words are looked for only in the text filtered with the address.** That is its line in a PDF, its paragraph in a
+  Word document, and its cell in a table or CSV file. In a PDF, a firm's name on the line above its address is not seen,
+  so the address is `role-unknown`.
 
 ## Example Policy
 
