@@ -2,7 +2,25 @@
 
 ## Filter
 
-This filter identifies credit cards such as `378282246310005` in text.
+This filter identifies credit cards such as `378282246310005` in text. A number may have spaces or hyphens between its digits.
+
+With `onlyValidCreditCardNumbers`, the default, a number is identified when it passes the [Luhn](https://en.wikipedia.org/wiki/Luhn_algorithm) check and begins with the digits, and has the length, of one of these networks:
+
+| Network          | Begins with                                                  | Digits       |
+|------------------|--------------------------------------------------------------|--------------|
+| American Express | 34, 37                                                       | 15           |
+| Diners Club      | 300 to 305, 3095, 36, 38, 39                                 | 14 to 19     |
+| Discover         | 6011, 644 to 649, 65                                         | 16 to 19     |
+| JCB              | 35                                                           | 16 to 19     |
+| JCB              | 1800, 2131                                                   | 15           |
+| Maestro          | 5018, 5020, 5038, 5893, 6304, 6390, 67                       | 12 to 19     |
+| MasterCard       | 51 to 55, 2221 to 2720                                       | 16           |
+| Mir              | 2200 to 2204                                                 | 16 to 19     |
+| RuPay            | 508, 60, 65, 81, 82                                          | 16           |
+| UnionPay         | 62                                                           | 16 to 19     |
+| Visa             | 4                                                            | 13, 16, 19   |
+
+With `onlyValidCreditCardNumbers` set to `false`, any number of 12 to 19 digits is identified as a credit card, including account numbers, order numbers, and other numbers that are not cards. Digits that follow a card after a space, such as an expiration date or a security code, can be redacted with it.
 
 ### Required Parameters
 
@@ -15,7 +33,7 @@ This filter has no required parameters.
 | `creditCardFilterStrategies` | A list of filter strategies.                                                                                                                                                                                                                                                                                                                                                                                | None                                                     |
 | `enabled`                    | When set to false, the filter will be disabled and not applied                                                                                                                                                                                                                                                                                                                                              | `true`                                                   |
 | `ignored`                    | A list of terms to be ignored by the filter.                                                                                                                                                                                                                                                                                                                                                                | None                                                     |
-| `onlyValidCreditCardNumbers` | When set to true, only credit card numbers satisfying a [Luhn](https://en.wikipedia.org/wiki/Luhn_algorithm) check will be filtered.                                                                                                                                                                                                                                                                        | `true`                                                   |
+| `onlyValidCreditCardNumbers` | When set to true, only numbers that pass the Luhn check and match a network in the table above will be filtered.                                                                                                                                                                                                                                                                                            | `true`                                                   |
 | `ignoreWhenInUnixTimestamp`  | When set to true, only credit card numbers that do not match the pattern for a Unix timestamp will be filtered.                                                                                                                                                                                                                                                                                             | `false`                                                  |
 | `onlyWordBoundaries`         | When set to true, only credit card numbers at [regex word boundaries](https://www.regular-expressions.info/wordboundaries.html) are considered. If `false` then preceding and succeeding characters will be ignored. This can have performance impacts on large documents with many large numbers in them. The `onlyValidCreditCardNumbers` option must be set to `true` for this parameter to have effect. | `true`                                                   |
 | `windowSize`                 | Sets the size of the window (in terms) surrounding a span to look for contextual terms. If set, this value overrides the value of `span.window.size` in the configuration.                                                                                                                                                                                                                                  | The value of `span.window.size` which is by default `5`. |

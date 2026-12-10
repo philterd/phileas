@@ -10,6 +10,13 @@ Full changelogs for each release are available in the [GitHub releases](https://
 
 * `token is "birthdate"`, `"deathdate"`, and `"birthdate or deathdate"`, and the same with `is not`, are refused when the policy is loaded on any filter other than `date`. Before, other filters accepted them. (issue #395)
 
+### Changes to detection and output
+
+These change the output of existing policies.
+
+* With `onlyValidCreditCardNumbers`, the default, the credit card filter detects UnionPay, Maestro, Mir, and RuPay numbers, Discover numbers beginning with 644 to 649, and Diners Club numbers beginning with 39 or 3095. Before, they were left in the output. (issue #597)
+* The credit card filter detects numbers of 12 to 19 digits, such as a 19-digit Visa or UnionPay number. Before, it detected 13 to 16. With `onlyValidCreditCardNumbers` set to `false`, any number of 12 to 19 digits is redacted. (issue #598)
+
 ### New features
 
 * The `streetAddress` and `zipCode` filters support `token is` and `token is not` with `"residential"`, `"organizational"`, and `"role-unknown"`, decided by the words around the address. (issue #395)

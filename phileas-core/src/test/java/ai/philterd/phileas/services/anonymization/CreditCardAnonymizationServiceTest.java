@@ -92,6 +92,20 @@ public class CreditCardAnonymizationServiceTest {
         Assertions.assertEquals(4, CreditCardAnonymizationService.brandPrefixLength("213100000000000"));
         Assertions.assertEquals(4, CreditCardAnonymizationService.brandPrefixLength("180000000000000"));
 
+        // Discover's 644 to 649, Diners Club's 39 and 3095, UnionPay, Mir, Maestro, and RuPay.
+        Assertions.assertEquals(3, CreditCardAnonymizationService.brandPrefixLength("6440000000000005"));
+        Assertions.assertEquals(3, CreditCardAnonymizationService.brandPrefixLength("6499999999999996"));
+        Assertions.assertEquals(2, CreditCardAnonymizationService.brandPrefixLength("39000000000005"));
+        Assertions.assertEquals(4, CreditCardAnonymizationService.brandPrefixLength("30950000000000"));
+        Assertions.assertEquals(2, CreditCardAnonymizationService.brandPrefixLength("6200000000000005"));
+        Assertions.assertEquals(4, CreditCardAnonymizationService.brandPrefixLength("2200000000000004"));
+        Assertions.assertEquals(4, CreditCardAnonymizationService.brandPrefixLength("2204999999999991"));
+        Assertions.assertEquals(4, CreditCardAnonymizationService.brandPrefixLength("501800000009"));
+        Assertions.assertEquals(2, CreditCardAnonymizationService.brandPrefixLength("675900000000"));
+        Assertions.assertEquals(3, CreditCardAnonymizationService.brandPrefixLength("5080000000000002"));
+        Assertions.assertEquals(3, CreditCardAnonymizationService.brandPrefixLength("6080000000000000"));
+        Assertions.assertEquals(2, CreditCardAnonymizationService.brandPrefixLength("8200000000000001"));
+
         // Numbers of no known brand keep only their first digit.
         for (final String digits : new String[]{"2220000000000000", "2721000000000000", "3060000000000000", "3300000000000000",
                 "5000000000000000", "5600000000000000", "6012000000000000", "6400000000000000", "1234567890123456", "9999999999999999"}) {
