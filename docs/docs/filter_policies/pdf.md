@@ -95,11 +95,13 @@ an address on one line only, so a street address that wraps onto the next line i
 filtered twice, a `pheyes` filter makes about twice as many requests for a PDF as for the same text on its own.
 
 A value's class, which conditions such as `token is "organizational"` and `token is "birthdate"` test, is decided from
-the words around it in its column, by the same rules and within the same window as in plain text, whichever line they
-are on. A cue word on the line above an address or a date counts, a zip code takes the class of a street address on the
-line above it, and a [decision model](filters/common_filters/street-address.md#asking-a-decision-model) is sent the text
-around an address across those lines and asked about it once. Values are still found line by line, so this changes
-neither the values found nor the requests a `pheyes` filter makes.
+the words around it in its column on its page, by the same rules and within the same window as in plain text, whichever
+line they are on. The column continues across blank lines and paragraph breaks, which are read as a blank line, but not
+into another column or onto another page. A cue word on the line above an address or a date counts, a zip code takes the
+class of a street address on the line above it, and a
+[decision model](filters/common_filters/street-address.md#asking-a-decision-model) is sent the text around an address
+across those lines and paragraphs and asked about it once. Values are still found line by line, so this changes neither
+the values found nor the requests a `pheyes` filter makes.
 
 ## Different Policies for Different Pages
 

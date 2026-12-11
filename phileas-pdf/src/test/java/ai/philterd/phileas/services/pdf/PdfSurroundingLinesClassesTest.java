@@ -86,10 +86,7 @@ public class PdfSurroundingLinesClassesTest {
 
         final Policy policy = policy("");
         final Map<String, String> pdf = replacements(filter(policy, column(LETTERHEAD)));
-        final Map<String, String> text = new PlainTextFilterService(new PhileasConfiguration(new Properties()),
-                new DefaultContextService(), new InMemoryVectorService(), null)
-                .filter(policy, "context", String.join("\n", LETTERHEAD)).getExplanation().appliedSpans().stream()
-                .collect(Collectors.toMap(Span::getText, Span::getReplacement));
+        final Map<String, String> text = plainText(policy, String.join("\n", LETTERHEAD));
 
         Assertions.assertEquals(text, pdf);
 
@@ -169,13 +166,38 @@ public class PdfSurroundingLinesClassesTest {
     }
 
     @Test
-    public void aCueAcrossAGapDoesNotCount() throws Exception {
+    public void aCueAcrossAParagraphBreakCountsAsInPlainText() throws Exception {
 
-        // Two and a half ems apart, as between paragraphs.
+        // Two and a half ems apart, as between paragraphs, and read as plain text with a blank line between.
         final byte[] input = document(new Object[][]{{72f, 700f, "Law Offices of Dana Cole"},
                 {72f, 700 - 2.5f * FONT_SIZE, "200 Oak Avenue"}});
 
-        Assertions.assertEquals("<role-unknown>", replacements(filter(policy(""), input)).get("200 Oak Avenue"));
+        final Map<String, String> replaced = replacements(filter(policy(""), input));
+        Assertions.assertEquals("<organizational>", replaced.get("200 Oak Avenue"));
+        Assertions.assertEquals(plainText(policy(""), "Law Offices of Dana Cole\n\n200 Oak Avenue"), replaced);
+
+    }
+
+    @Test
+    public void aLineStaysWithTheLineRightAboveIt() throws Exception {
+
+        // "Notes", in the right column and first in reading order, has the wide address line under it too, a paragraph
+        // below. The address stays with the firm's name right above it.
+        final byte[] input = document(new Object[][]{
+                {320f, 700f, "Notes"},
+                {72f, 700 - 2 * LEADING, "Law Offices of Dana Cole"},
+                {72f, 700 - 3 * LEADING, "200 Oak Avenue, Suite 5, in the building by the river"}});
+
+        Assertions.assertEquals("<organizational>",
+                replacements(filter(policy(""), input)).get("200 Oak Avenue, Suite 5"));
+
+    }
+
+    @Test
+    public void aBirthDateCueAcrossABlankLineCounts() throws Exception {
+
+        Assertions.assertEquals("<birthdate>", replacements(filter(policy(""),
+                column("The applicant was born on", "", "March 3, 1961"))).get("March 3, 1961"));
 
     }
 
@@ -259,6 +281,45 @@ public class PdfSurroundingLinesClassesTest {
     public void aDecisionModelSeesTheLinesAroundAnAddressAndIsAskedOnce() throws Exception {
 
         final List<JsonObject> requests = new CopyOnWriteArrayList<>();
+
+        // No cue word: the firm's name has none, so the model decides.
+        final BinaryDocumentFilterResult result = filterWithStubDecider(
+                column("Cole and Reyes Consulting", "200 Oak Avenue", "Salem, OR 97301"), requests);
+
+        final Span address = result.getExplanation().appliedSpans().stream()
+                .filter(span -> span.getFilterType() == FilterType.STREET_ADDRESS).findFirst().orElseThrow();
+        Assertions.assertEquals("<organizational>", address.getReplacement());
+        Assertions.assertEquals(new ClassDecision("organizational", 0.97, "decider", "stub-decider"),
+                address.getClassDecision());
+
+        // Asked once, not again for each pair of lines the address is in, about the column.
+        Assertions.assertEquals(1, requests.size());
+        Assertions.assertEquals("Cole and Reyes Consulting\n[[200 Oak Avenue]]\nSalem, OR 97301",
+                requests.get(0).get("state").getAsString());
+
+    }
+
+    @Test
+    public void aDecisionModelSeesTheParagraphsAboveAndBelowAnAddressBlock() throws Exception {
+
+        final List<JsonObject> requests = new CopyOnWriteArrayList<>();
+
+        // A pay stub's name and address block, a paragraph apart from the lines that say whose it is.
+        filterWithStubDecider(column("EARNINGS STATEMENT", "Employee: Pat Avery    Employee ID: E01234", "",
+                "PAT AVERY", "12 Elm Street, Springfield, IL 62704", "", "Earnings: Regular 40.00 hrs"), requests);
+
+        Assertions.assertEquals(1, requests.size());
+        Assertions.assertEquals("EARNINGS STATEMENT\nEmployee: Pat Avery    Employee ID: E01234\n\nPAT AVERY\n"
+                + "[[12 Elm Street]], Springfield, IL 62704\n\nEarnings: Regular 40.00 hrs",
+                requests.get(0).get("state").getAsString());
+
+    }
+
+    // Filters with a policy whose street addresses a stub decision model, which answers "a business or office" at 0.97,
+    // decides, adding each request it gets to requests.
+    private static BinaryDocumentFilterResult filterWithStubDecider(final byte[] input, final List<JsonObject> requests)
+            throws Exception {
+
         final HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/systemone", exchange -> {
             requests.add(JsonParser.parseString(new String(exchange.getRequestBody().readAllBytes(),
@@ -273,7 +334,6 @@ public class PdfSurroundingLinesClassesTest {
         server.start();
 
         try {
-
             final String policy = "{\"classifiers\": {\"decider\": {\"type\": \"decision-model\", \"endpoint\": "
                     + "\"http://127.0.0.1:" + server.getAddress().getPort() + "\", \"model\": \"stub-decider\", "
                     + "\"timeoutMs\": 2000}}, \"identifiers\": {\"streetAddress\": {\"classifications\": [{"
@@ -281,22 +341,7 @@ public class PdfSurroundingLinesClassesTest {
                     + "\"answers\": {\"residential\": \"a person's home\", \"organizational\": \"a business or office\", "
                     + "\"role-unknown\": \"cannot tell\"}}], \"streetAddressFilterStrategies\": "
                     + strategies("residential", "organizational", "role-unknown") + "}}}";
-
-            // No cue word: the firm's name has none, so the model decides.
-            final BinaryDocumentFilterResult result = filter(new Gson().fromJson(policy, Policy.class),
-                    column("Cole and Reyes Consulting", "200 Oak Avenue", "Salem, OR 97301"));
-
-            final Span address = result.getExplanation().appliedSpans().stream()
-                    .filter(span -> span.getFilterType() == FilterType.STREET_ADDRESS).findFirst().orElseThrow();
-            Assertions.assertEquals("<organizational>", address.getReplacement());
-            Assertions.assertEquals(new ClassDecision("organizational", 0.97, "decider", "stub-decider"),
-                    address.getClassDecision());
-
-            // Asked once, not again for each pair of lines the address is in, about the column.
-            Assertions.assertEquals(1, requests.size());
-            Assertions.assertEquals("Cole and Reyes Consulting\n[[200 Oak Avenue]]\nSalem, OR 97301",
-                    requests.get(0).get("state").getAsString());
-
+            return filter(new Gson().fromJson(policy, Policy.class), input);
         } finally {
             server.stop(0);
         }
@@ -332,6 +377,13 @@ public class PdfSurroundingLinesClassesTest {
     private static BinaryDocumentFilterResult filter(final Policy policy, final byte[] input) throws Exception {
         return new PdfFilterService(new PhileasConfiguration(new Properties()), new DefaultContextService(),
                 new InMemoryVectorService(), null).filter(policy, "context", input, MimeType.APPLICATION_PDF);
+    }
+
+    // Each value's replacement when the text is filtered as plain text.
+    private static Map<String, String> plainText(final Policy policy, final String text) throws Exception {
+        return new PlainTextFilterService(new PhileasConfiguration(new Properties()), new DefaultContextService(),
+                new InMemoryVectorService(), null).filter(policy, "context", text).getExplanation().appliedSpans()
+                .stream().collect(Collectors.toMap(Span::getText, Span::getReplacement));
     }
 
     private static Map<String, String> replacements(final BinaryDocumentFilterResult result) {

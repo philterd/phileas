@@ -77,8 +77,8 @@ The street address is found whether or not the policy redacts street addresses, 
 its zip code are sent to a decision model once, and the zip code's span in the explain output has the street address's
 `classDecision`.
 
-The street address must be in the text around the zip code. In a PDF, that is the zip code's column, across lines, so a
-zip code on the line below its street address takes the address's class.
+The street address must be in the text around the zip code. In a PDF, that is the zip code's column on its page, across
+lines and paragraphs, so a zip code on the line below its street address takes the address's class.
 
 ## Example Policy
 

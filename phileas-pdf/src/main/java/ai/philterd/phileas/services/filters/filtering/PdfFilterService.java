@@ -265,7 +265,8 @@ public class PdfFilterService extends BinaryFilterService {
         // Get the lines of text from the PDF file, once for both passes of a call with a document step.
         final Extracted extracted = DocumentContextService.reuseAcrossPasses(contextService, ByteBuffer.wrap(input), () -> {
             final PdfTextExtractor extractor = new PdfTextExtractor(maxPages, maxPixelsPerPage, maxStreamBytes);
-            return new Extracted(extractor, extractor.getLines(input));
+            // An ArrayList, since lines are read by index, and the extractor's list is linked.
+            return new Extracted(extractor, new ArrayList<>(extractor.getLines(input)));
         });
         final PdfTextExtractor pdfTextExtractor = extracted.extractor();
         final List<PdfLine> pdfLines = extracted.lines();
@@ -639,15 +640,19 @@ public class PdfFilterService extends BinaryFilterService {
     }
 
     /*
-     * The columns of a document's lines: each line linked to the line below it (PdfLine.lineBelow), and each chain of
-     * two or more lines joined with line breaks. A line is filtered alone, as are the pairs, but the classes of its
-     * values are decided from its column, so a cue word on the line above counts as in plain text. A line that two
-     * lines are above stays with the first.
+     * The columns of a document's lines: each line linked to the line under it (PdfLine.lineUnder), across paragraph
+     * breaks, and each chain of two or more lines joined with a line break, or with a blank line across a paragraph
+     * break (where PdfLine.lineBelow, which a value can wrap across, finds no line). A line is filtered alone, as are
+     * the pairs a value can wrap across, but the classes of its values are decided from its column, so a cue word in
+     * the paragraph above counts as in plain text. A line that two lines are above stays with the one a value can wrap
+     * from, and otherwise with the first.
      */
     private static final class Columns {
 
-        // The line below each line, or -1.
+        // The line below each line that a value can wrap onto, or -1.
         private final int[] below;
+        // The line under each line in its column, or -1.
+        private final int[] under;
         // Each line's column, or null for a line with none, and where the line starts in it.
         private final String[] text;
         private final int[] offset;
@@ -656,6 +661,7 @@ public class PdfFilterService extends BinaryFilterService {
 
         private Columns(final int lines) {
             this.below = new int[lines];
+            this.under = new int[lines];
             this.text = new String[lines];
             this.offset = new int[lines];
             this.linked = new boolean[lines];
@@ -667,11 +673,20 @@ public class PdfFilterService extends BinaryFilterService {
             final boolean[] hasAbove = new boolean[lines.size()];
 
             for (int index = 0; index < lines.size(); index++) {
-                final int below = PdfLine.lineBelow(lines, index);
-                columns.below[index] = below;
-                if (below >= 0 && !hasAbove[below]) {
-                    hasAbove[below] = true;
-                    columns.linked[index] = true;
+                columns.below[index] = PdfLine.lineBelow(lines, index);
+                columns.under[index] = PdfLine.lineUnder(lines, index);
+            }
+
+            // The lines a value can wrap across first, so a line farther up, such as in another column, cannot take
+            // the line under one right above it. lineUnder finds the line lineBelow does, where lineBelow finds one.
+            for (final boolean wrapping : new boolean[]{true, false}) {
+                for (int index = 0; index < lines.size(); index++) {
+                    final int under = columns.under[index];
+                    if (!columns.linked[index] && under >= 0 && !hasAbove[under]
+                            && (columns.below[index] == under) == wrapping) {
+                        hasAbove[under] = true;
+                        columns.linked[index] = true;
+                    }
                 }
             }
 
@@ -681,9 +696,10 @@ public class PdfFilterService extends BinaryFilterService {
                 }
                 final StringBuilder column = new StringBuilder();
                 final List<Integer> members = new ArrayList<>();
-                for (int index = start; ; index = columns.below[index]) {
-                    if (!members.isEmpty()) {
-                        column.append('\n');
+                for (int index = start, previous = -1; ; previous = index, index = columns.under[index]) {
+                    if (previous >= 0) {
+                        // A blank line across a paragraph break, as plain text has.
+                        column.append(columns.below[previous] == index ? "\n" : "\n\n");
                     }
                     columns.offset[index] = column.length();
                     column.append(lines.get(index).getText());
@@ -710,7 +726,7 @@ public class PdfFilterService extends BinaryFilterService {
         // Filters a pair of lines with their column around them, when the pair is in one.
         <T> T aroundPair(final int above, final int below, final String pairText, final Callable<T> call)
                 throws Exception {
-            return linked[above] && this.below[above] == below
+            return linked[above] && under[above] == below
                     ? SurroundingText.around(pairText, text[above], offset[above], call) : call.call();
         }
 

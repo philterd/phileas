@@ -209,9 +209,9 @@ policy names, so with no allowlist no variable may be used. See
 * **An address's class comes from nearby words, so it can be wrong.** A home address right after a firm's name is
   `organizational`, as in `Pat Avery, paralegal at Cole LLP, 12 Elm Street`. Validate the classes against your own
   documents before relying on them to leave addresses unredacted.
-* **Cue words are looked for only in the text around the address.** In a PDF, that is the address's column, across
-  lines, but not a line in another column, across a blank line, or more than two ems away. In a Word document it is the
-  address's paragraph, and in a table or CSV file its cell.
+* **Cue words are looked for only in the text around the address.** In a PDF, that is the address's column on its
+  page, across lines and paragraphs, but not another column. In a Word document it is the address's paragraph, and in a
+  table or CSV file its cell.
 * **A decision model's answers can be wrong too.** Its confidence is the model's own estimate. Measure it on your own
   documents before choosing a threshold that leaves addresses unredacted.
 
