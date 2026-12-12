@@ -3,7 +3,10 @@
 ## Filter
 
 This filter identifies IBAN (international banking account numbers) Codes such as `HU4211773016111110180000000` in text.
-Driver's license number formats for all 50 US states are supported.
+IBANs of every country in the IBAN registry are supported, from Norway's 15 characters to Russia's 33.
+
+With `onlyValidIBANCodes`, a value is detected only when it has its country's length and structure and correct check digits.
+The letters are checked in upper case, so an IBAN written in lower case, such as `de27100200300012345678`, is detected too.
 
 ### Required Parameters
 
@@ -13,7 +16,7 @@ This filter has no required parameters.
 
 | Parameter                  | Description                                                                                                                                                                                                  | Default Value                                            |
 |----------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------|
-| `allowSpaces`              | When `true`, IBAN codes will be allowed to contain spaces and grouped in sections of 4. Set to `false` to disallow spaces in IBAN codes.                                                                     | `true`                                                   |
+| `allowSpaces`              | When `true`, an IBAN is detected written without spaces or printed in groups of four characters, the last group one to four characters long, such as `FR95 3000 6000 0100 0123 456X 789`. A printed IBAN ends at its country's IBAN length, so a word or a group of digits after it is not part of the span. Set to `false` to detect only IBANs written without spaces. | `true`                                                   |
 | `ibanCodeFilterStrategies` | A list of filter strategies.                                                                                                                                                                                 | None                                                     |
 | `enabled`                  | When set to false, the filter will be disabled and not applied                                                                                                                                               | `true`                                                   |
 | `ignored`                  | A list of terms to be ignored by the filter.                                                                                                                                                                 | None                                                     |

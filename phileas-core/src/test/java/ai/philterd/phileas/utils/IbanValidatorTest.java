@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -112,6 +113,19 @@ public class IbanValidatorTest {
         }
 
         Assertions.assertEquals(105, countryCodes.size(), "expected one IBAN per country code");
+
+    }
+
+    @Test
+    public void theLengthOfEachCountrysIbanIsTheLengthOfItsValidExample() {
+
+        final Map<String, Integer> lengths = IbanValidator.getLengthsByCountry();
+
+        Assertions.assertEquals(VALID_IBANS.length, lengths.size());
+
+        for (final String iban : VALID_IBANS) {
+            Assertions.assertEquals(iban.length(), lengths.get(iban.substring(0, 2)), iban);
+        }
 
     }
 
