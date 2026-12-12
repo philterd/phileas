@@ -20,7 +20,22 @@ With `onlyValidCreditCardNumbers`, the default, a number is identified when it p
 | UnionPay         | 62                                                           | 16 to 19     |
 | Visa             | 4                                                            | 13, 16, 19   |
 
-With `onlyValidCreditCardNumbers` set to `false`, any number of 12 to 19 digits is identified as a credit card, including account numbers, order numbers, and other numbers that are not cards. Digits that follow a card after a space, such as an expiration date or a security code, can be redacted with it.
+Some numbers that are not cards pass these checks by chance, such as order, account, or transaction numbers. About one number in ten passes the Luhn check, so the share of random numbers identified as cards depends on how many begin like a card of their length:
+
+| Digits | Random numbers identified |
+|--------|---------------------------|
+| 12     | about 0.1%                |
+| 13     | about 1.1%                |
+| 14     | about 0.5%                |
+| 15     | about 0.7%                |
+| 16     | about 3.1%                |
+| 17     | about 0.8%                |
+| 18     | about 0.8%                |
+| 19     | about 1.8%                |
+
+A security code that follows a card after only a space is sometimes redacted with it. For example, `4111 1111 1111 1111 003` passes the checks as a 19-digit Visa number, so the whole value is identified, where `4111 1111 1111 1111 123` is identified as the card alone. A comma or other punctuation between the card and the code keeps the code out of the span.
+
+With `onlyValidCreditCardNumbers` set to `false`, any number of 12 to 19 digits is identified as a credit card, including account numbers, order numbers, and other numbers that are not cards. Digits that follow a card after a space, such as an expiration date or a security code, can be redacted with it, in whole or in part: with `4111 1111 1111 1111 12/27`, the `12` is redacted with the card and the `/27` is left.
 
 ### Required Parameters
 
@@ -35,7 +50,7 @@ This filter has no required parameters.
 | `ignored`                    | A list of terms to be ignored by the filter.                                                                                                                                                                                                                                                                                                                                                                | None                                                     |
 | `onlyValidCreditCardNumbers` | When set to true, only numbers that pass the Luhn check and match a network in the table above will be filtered.                                                                                                                                                                                                                                                                                            | `true`                                                   |
 | `ignoreWhenInUnixTimestamp`  | When set to true, only credit card numbers that do not match the pattern for a Unix timestamp will be filtered.                                                                                                                                                                                                                                                                                             | `false`                                                  |
-| `onlyWordBoundaries`         | When set to true, only credit card numbers at [regex word boundaries](https://www.regular-expressions.info/wordboundaries.html) are considered. If `false` then preceding and succeeding characters will be ignored. This can have performance impacts on large documents with many large numbers in them. The `onlyValidCreditCardNumbers` option must be set to `true` for this parameter to have effect. | `true`                                                   |
+| `onlyWordBoundaries`         | When set to true, only credit card numbers at [regex word boundaries](https://www.regular-expressions.info/wordboundaries.html) are considered. If `false` then preceding and succeeding characters will be ignored for numbers of 13 to 16 digits, so such a number is also found inside a longer run of digits or next to letters. Numbers of 12 or 17 to 19 digits are found only at word boundaries either way. This can have performance impacts on large documents with many large numbers in them. The `onlyValidCreditCardNumbers` option must be set to `true` for this parameter to have effect. | `true`                                                   |
 | `windowSize`                 | Sets the size of the window (in terms) surrounding a span to look for contextual terms. If set, this value overrides the value of `span.window.size` in the configuration.                                                                                                                                                                                                                                  | The value of `span.window.size` which is by default `5`. |
 | `priority`                   | The priority (integer) of this filter. Valid values are any positive integer, where a higher value indicates a higher priority. Priority is used for tie-breaking when two spans may be otherwise identical.                                                                                                                                                                                                | `0`                                                      |
 
