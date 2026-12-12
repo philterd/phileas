@@ -6,7 +6,18 @@ This filter identifies tracking numbers in text. FedEx, UPS, and USPS tracking n
 
 UPS tracking numbers are recognized as `1Z` followed by 16 letters or digits, `T` followed by 10 digits, or 26 digits. A standalone 9-digit number is not detected as a UPS tracking number.
 
-USPS tracking numbers are recognized both as a continuous string of digits (for example, `9400100000000000000000`) and in the space-separated grouped form (for example, `9400 1000 0000 0000 0000`).
+USPS tracking numbers are recognized as a continuous string of digits (for example, `9400100000000000000000`).
+
+Tracking numbers are also recognized in the groups carriers print on labels, receipts, and emails, without setting `allowSpaces`:
+
+| Carrier | Printed form                                                    | Example                       |
+|---------|-----------------------------------------------------------------|-------------------------------|
+| UPS     | `1Z` followed by groups of 3, 3, 2, 4, and 4 letters or digits  | `1Z 999 AA1 01 2345 6784`     |
+| USPS    | 20 digits in groups of four                                     | `9400 1000 0000 0000 0000`    |
+| USPS    | 22 digits in groups of four with a final group of two           | `9400 1000 0000 0000 0000 00` |
+| FedEx   | 12 digits in groups of four                                     | `1234 5678 9012`              |
+
+Because groups of digits are common in other text, a printed form is detected only when one of the filter's contextual terms (`tracking`, `shipment`, `shipping`, `mailing`, `sent`, or `delivered`) is within the window around it. A printed form inside a longer grouped number, such as `1234 5678 9012 3456`, is not detected, so a match does not end before the last group of a number.
 
 ### Required Parameters
 
