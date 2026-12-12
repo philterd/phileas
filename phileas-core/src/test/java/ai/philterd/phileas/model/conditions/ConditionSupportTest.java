@@ -30,10 +30,19 @@ public class ConditionSupportTest {
     public void everyEvaluatedConditionIsSupported() {
         for (final String condition : new String[]{
                 "token == \"a\"", "token != \"a\"", "token startswith \"a\"",
-                "token is \"birthdate\"", "token is not \"deathdate\"", "token is \"BIRTHDATE OR DEATHDATE\"",
                 "context == \"c\"", "context != \"c\"",
                 "confidence > 0.5", "confidence < 0.5", "confidence >= 0.5", "confidence <= 0.5", "confidence == 1", "confidence != 1"}) {
             Assertions.assertNull(reason(condition, FilterType.SSN), condition);
+        }
+        for (final String name : new String[]{"birthdate", "deathdate", "BIRTHDATE OR DEATHDATE"}) {
+            Assertions.assertNull(reason("token is \"" + name + "\"", FilterType.DATE), name);
+            Assertions.assertNull(reason("token is not \"" + name + "\"", FilterType.DATE), name);
+        }
+        for (final String name : new String[]{"residential", "organizational", "ROLE-UNKNOWN"}) {
+            for (final FilterType filterType : new FilterType[]{FilterType.STREET_ADDRESS, FilterType.ZIP_CODE}) {
+                Assertions.assertNull(reason("token is \"" + name + "\"", filterType), name);
+                Assertions.assertNull(reason("token is not \"" + name + "\"", filterType), name);
+            }
         }
         for (final String operator : new String[]{">", "<", ">=", "<=", "==", "!="}) {
             Assertions.assertNull(reason("population " + operator + " 4500", FilterType.ZIP_CODE), operator);
@@ -48,7 +57,15 @@ public class ConditionSupportTest {
     public void aConditionNoStrategyEvaluatesIsNotSupported() {
         Assertions.assertEquals("token supports ==, !=, startswith, is, and is not, not >.", reason("token > \"a\"", FilterType.SSN));
         Assertions.assertEquals("token is compares with \"birthdate\", \"deathdate\", or \"birthdate or deathdate\" only.",
-                reason("token is \"123-45-6789\"", FilterType.SSN));
+                reason("token is \"residential\"", FilterType.DATE));
+        Assertions.assertEquals("token is compares with \"residential\", \"organizational\", or \"role-unknown\" only.",
+                reason("token is \"birthdate\"", FilterType.STREET_ADDRESS));
+        Assertions.assertEquals("token is not compares with \"residential\", \"organizational\", or \"role-unknown\" only.",
+                reason("token is not \"minor\"", FilterType.ZIP_CODE));
+        Assertions.assertEquals("token is applies only to the date, street address, and zip code filters.",
+                reason("token is \"birthdate\"", FilterType.SSN));
+        Assertions.assertEquals("token is not applies only to the date, street address, and zip code filters.",
+                reason("token is not \"residential\"", FilterType.EMAIL_ADDRESS));
         Assertions.assertEquals("token is not compares with \"birthdate\", \"deathdate\", or \"birthdate or deathdate\" only.",
                 reason("token is not \"birthday\"", FilterType.DATE));
         Assertions.assertEquals("context supports == and !=, not startswith.", reason("context startswith \"c\"", FilterType.SSN));

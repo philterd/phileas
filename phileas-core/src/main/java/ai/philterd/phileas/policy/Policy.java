@@ -114,6 +114,10 @@ public class Policy {
     @Expose
     private Map<String, Generator> generators = Collections.emptyMap();
 
+    @SerializedName("classifiers")
+    @Expose
+    private Map<String, Classifier> classifiers = Collections.emptyMap();
+
     // Memoized cache key. transient/static so it is excluded from JSON serialization and from
     // reflectionEquals.
     private static final Gson CACHE_KEY_GSON = new Gson();
@@ -309,6 +313,14 @@ public class Policy {
 
     public void setGenerators(Map<String, Generator> generators) {
         this.generators = generators;
+    }
+
+    public Map<String, Classifier> getClassifiers() {
+        return classifiers;
+    }
+
+    public void setClassifiers(Map<String, Classifier> classifiers) {
+        this.classifiers = classifiers;
     }
 
 }

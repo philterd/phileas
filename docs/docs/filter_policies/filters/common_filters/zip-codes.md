@@ -59,9 +59,26 @@ Census data and is an approximation. Please use the `POPULATION` conditional wit
 | Conditional  | Description                                                              | Operators                          |
 |--------------|--------------------------------------------------------------------------|------------------------------------|
 | `TOKEN`      | Compares the value of the sensitive text.                                | `==`, `!=`, `startswith`           |
+| `TOKEN`      | Whether the zip code's address is residential or organizational. See below. | `is`, `is not`                  |
 | `CONTEXT`    | Compares the filtering context.                                          | `==` , `!=`                        |
 | `CONFIDENCE` | Compares the confidence in the sensitive text against a threshold value. | `<` , `<=`, `>` , `>=`, `==`, `!=` |
 | `POPULATION` | Compares the population of the zip code against the 2020 US Census values. | `<` , `<=`, `>` , `>=`, `==`, `!=` |
+
+#### Differentiating Between Home and Business Addresses
+
+A zip code is `residential`, `organizational`, or `role-unknown`, as in `token is "organizational"`. It has the class of
+the [street address](street-address.md#differentiating-between-home-and-business-addresses) before it, when exactly one
+street address ends within the filter's `windowSize` words before the zip code. Otherwise it is `role-unknown`. Cue words
+around the zip code itself are not looked for.
+
+The street address is found whether or not the policy redacts street addresses, and its class is decided with the
+`streetAddress` filter's `classCues`, `windowSize`, and
+[`classifications`](street-address.md#asking-a-decision-model), even when that filter is disabled. A street address and
+its zip code are sent to a decision model once, and the zip code's span in the explain output has the street address's
+`classDecision`.
+
+The street address must be in the text around the zip code. In a PDF, that is the zip code's column on its page, across
+lines and paragraphs, so a zip code on the line below its street address takes the address's class.
 
 ## Example Policy
 

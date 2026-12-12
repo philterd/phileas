@@ -260,6 +260,46 @@ public class PdfLine {
 
     }
 
+    /**
+     * The line that continues a line's column, for the words around a value: the next line that is not blank below it
+     * in the same column, on the same page, with its baseline below the line's by more than a quarter of the line's em
+     * and overlapping it across the page, however far below. Blank lines, and lines beside it in another column, are
+     * passed over. Where {@link #lineBelow} finds a line, this finds the same one.
+     * @param lines A document's lines, in reading order.
+     * @param above The index of a line.
+     * @return The index of the line under it, or -1 if there is none.
+     */
+    public static int lineUnder(final List<PdfLine> lines, final int above) {
+
+        final PdfLine line = lines.get(above);
+        if (line.getText().isBlank() || line.textPositions == null || line.textPositions.isEmpty()) {
+            return -1;
+        }
+
+        final float em = Math.abs(line.textPositions.get(0).getXScale());
+        final float baseline = line.textPositions.get(0).getYDirAdj();
+
+        for (int index = above + 1; index < lines.size(); index++) {
+
+            final PdfLine next = lines.get(index);
+            if (next.pageNumber != line.pageNumber) {
+                return -1;
+            }
+            if (next.textPositions == null || next.textPositions.isEmpty() || next.getText().isBlank()) {
+                continue;
+            }
+
+            final float drop = next.textPositions.get(0).getYDirAdj() - baseline;
+            if (drop > em / 4 && next.left() < line.right() && next.right() > line.left()) {
+                return index;
+            }
+
+        }
+
+        return -1;
+
+    }
+
     private float left() {
         float left = Float.MAX_VALUE;
         for (final TextPosition position : textPositions) {

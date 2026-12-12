@@ -25,6 +25,7 @@ import ai.philterd.phileas.policy.Hmac;
 import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.services.anonymization.AnonymizationMethod;
 import ai.philterd.phileas.services.anonymization.AnonymizationService;
+import ai.philterd.phileas.services.classes.DefaultClassCues;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DocumentContextService;
 import ai.philterd.phileas.services.generators.ReplacementGenerator;
@@ -94,6 +95,9 @@ public abstract class AbstractFilterStrategy {
     public static final String BIRTHDATE = "birthdate";
     public static final String DEATHDATE = "deathdate";
     public static final String BIRTHDATE_OR_DEATHDATE = "birthdate or deathdate";
+    public static final String RESIDENTIAL = "residential";
+    public static final String ORGANIZATIONAL = "organizational";
+    public static final String ROLE_UNKNOWN = "role-unknown";
 
     // Conditions comparators
     public static final String STARTSWITH = "startswith";
@@ -287,6 +291,23 @@ public abstract class AbstractFilterStrategy {
     public abstract boolean evaluateCondition(Policy policy, String context, String token,
                                               String[] window, String condition, double confidence);
 
+    /**
+     * Evaluates the condition on a token whose classes are known, for {@code token is "birthdate"} and the like. Only
+     * the strategies of filters whose values have classes use them.
+     * @param policy The policy being applied.
+     * @param context The name of the context.
+     * @param token The token.
+     * @param window The window containing the token.
+     * @param condition The condition to evaluate.
+     * @param confidence The span's confidence.
+     * @param classes The token's classes, or <code>null</code> if they were not decided.
+     * @return <code>true</code> if the condition matches; otherwise <code>false</code>.
+     */
+    public boolean evaluateCondition(Policy policy, String context, String token, String[] window, String condition,
+                                     double confidence, Set<String> classes) {
+        return evaluateCondition(policy, context, token, window, condition, confidence);
+    }
+
     public abstract FilterType getFilterType();
 
     protected String getRedactedToken(String token, String label, FilterType filterType) {
@@ -314,6 +335,20 @@ public abstract class AbstractFilterStrategy {
      * @return <code>true</code> if the condition is satisfied; otherwise <code>false</code>.
      */
     protected boolean evaluateTokenCondition(ParsedCondition parsedCondition, String token, String[] window) {
+        return evaluateTokenCondition(parsedCondition, token, window, null);
+    }
+
+    /**
+     * Evaluates a token condition.
+     * @param parsedCondition The {@link ParsedCondition} to evaluate.
+     * @param token The token.
+     * @param window The window surrounding the token.
+     * @param classes The token's classes, or <code>null</code> to decide a date's from its window and the default
+     *                cue words.
+     * @return <code>true</code> if the condition is satisfied; otherwise <code>false</code>.
+     */
+    protected boolean evaluateTokenCondition(ParsedCondition parsedCondition, String token, String[] window,
+                                             Set<String> classes) {
 
         boolean conditionSatisfied = false;
 
@@ -330,22 +365,10 @@ public abstract class AbstractFilterStrategy {
                 conditionSatisfied = !(token.equalsIgnoreCase(value));
                 break;
             case IS:
-                if(value.equalsIgnoreCase(BIRTHDATE)) {
-                    conditionSatisfied = isBirthdate(window);
-                } else if(value.equalsIgnoreCase(DEATHDATE)) {
-                    conditionSatisfied = isDeathdate(window);
-                } else if(value.equalsIgnoreCase(BIRTHDATE_OR_DEATHDATE)) {
-                    conditionSatisfied = isBirthdate(window) || isDeathdate(window);
-                }
+                conditionSatisfied = isInClass(value, window, classes);
                 break;
             case IS_NOT:
-                if(value.equalsIgnoreCase(BIRTHDATE)) {
-                    conditionSatisfied = !isBirthdate(window);
-                } else if(value.equalsIgnoreCase(DEATHDATE)) {
-                    conditionSatisfied = !isDeathdate(window);
-                } else if(value.equalsIgnoreCase(BIRTHDATE_OR_DEATHDATE)) {
-                    conditionSatisfied = !(isBirthdate(window) || isDeathdate(window));
-                }
+                conditionSatisfied = !isInClass(value, window, classes);
                 break;
 
         }
@@ -354,55 +377,45 @@ public abstract class AbstractFilterStrategy {
 
     }
 
+    private boolean isInClass(final String value, final String[] window, final Set<String> classes) {
+        return switch (value.toLowerCase(Locale.ROOT)) {
+            case BIRTHDATE -> classes == null ? isBirthdate(window) : classes.contains(BIRTHDATE);
+            case DEATHDATE -> classes == null ? isDeathdate(window) : classes.contains(DEATHDATE);
+            case BIRTHDATE_OR_DEATHDATE -> isInClass(BIRTHDATE, window, classes) || isInClass(DEATHDATE, window, classes);
+            default -> {
+                // Other values are refused when the policy loads.
+                if (classes == null) {
+                    throw new IllegalStateException("The class of a " + getFilterType().getType() + " was not decided.");
+                }
+                yield classes.contains(value.toLowerCase(Locale.ROOT));
+            }
+        };
+    }
+
+    /**
+     * Joins the window tokens and strips them down to lower-cased letters and spaces, ready for
+     * keyword matching. Uses a precompiled pattern.
+     */
+    public static String cleanWindow(final String[] window) {
+        return WINDOW_LETTERS_ONLY.matcher(StringUtils.join(window, " ")).replaceAll("").toLowerCase();
+    }
+
     /**
      * Determines if a token (date) is a birthdate based on the context.
      * @param window The window surrounding the token.
      * @return <code>true</code> if the date is found to be a birthdate, otherwise <code>false</code>.
      */
-    /**
-     * Joins the window tokens and strips them down to lower-cased letters and spaces, ready for
-     * keyword matching. Uses a precompiled pattern.
-     */
-    private static String cleanWindow(final String[] window) {
-        return WINDOW_LETTERS_ONLY.matcher(StringUtils.join(window, " ")).replaceAll("").toLowerCase();
-    }
-
     protected boolean isBirthdate(String[] window) {
-
-        // PHL-165: Is this a birthday?
-        final String joinedWindow = cleanWindow(window);
-
-        return
-                joinedWindow.contains("dob") ||
-                        joinedWindow.contains("birthday") ||
-                        joinedWindow.contains("birth day") ||
-                        joinedWindow.contains("birthdate") ||
-                        joinedWindow.contains("date of birth") ||
-                        joinedWindow.contains("birth") ||
-                        joinedWindow.contains("born") ||
-                        joinedWindow.contains("born on");
-
+        return DefaultClassCues.isBirthdate(cleanWindow(window));
     }
 
     /**
      * Determines if a token (date) is a death date based on the context.
      * @param window The window surrounding the token.
-     * @return <code>true</code> if the date is found to be a birthdate, otherwise <code>false</code>.
+     * @return <code>true</code> if the date is found to be a death date, otherwise <code>false</code>.
      */
     protected boolean isDeathdate(String[] window) {
-
-        // PHL-165: Is this a death date?
-        final String joinedWindow = cleanWindow(window);
-
-        return
-                joinedWindow.contains("deathdate") ||
-                        joinedWindow.contains("death date") ||
-                        joinedWindow.contains("death anniversary") ||
-                        joinedWindow.contains("passed away") ||
-                        joinedWindow.contains("died on") ||
-                        joinedWindow.contains("died") ||
-                        joinedWindow.contains("death");
-
+        return DefaultClassCues.isDeathdate(cleanWindow(window));
     }
 
     /**

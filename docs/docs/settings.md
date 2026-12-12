@@ -70,4 +70,6 @@ A policy can name an environment variable as `env:NAME` for a `crypto` `key` or 
 
 Set the allowlist once at startup with `PolicyEnvironment.restrictTo(names)`, or with `policy.env.allowed`, a comma-separated list read from an environment variable or system property of that name. An empty list allows no variable. When neither sets it, every variable may be named, as before.
 
+A classifier's `bearerToken` is the exception: its value is sent to the endpoint the policy names, so its variable must be on the allowlist, and with no allowlist set none may be named. See [Asking a Decision Model](filter_policies/filters/common_filters/street-address.md#asking-a-decision-model).
+
 With the allowlist set, a policy naming any other variable throws `InvalidPolicyEnvironmentException` when the policy is loaded, and whenever a key is resolved, without reading the variable, so the message is the same whether or not it exists. `PlaceholderDeserializer` leaves such a placeholder as written. The allowlist applies to the whole process, so every policy may use each listed variable.

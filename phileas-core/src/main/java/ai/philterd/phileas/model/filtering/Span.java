@@ -79,6 +79,10 @@ public final class Span {
     @Expose
     private int priority;
 
+    // How the value's class was decided, when its filter asks a decision model; otherwise null.
+    @Expose
+    private ClassDecision classDecision;
+
     // Redaction bar color from the applying strategy. Only used when rendering a PDF.
     private transient String color;
 
@@ -212,6 +216,7 @@ public final class Span {
         copy.setPageAssignment(pageAssignment);
         copy.setYieldsTo(yieldsTo);
         copy.setCue(cue);
+        copy.setClassDecision(classDecision);
         copy.setReplacer(replacer);
         copy.setMatchedText(matchedText);
         copy.pending = pending;
@@ -752,6 +757,7 @@ public final class Span {
                 append(ignored).
                 append(applied).
                 append(classification).
+                append(classDecision).
                 append(priority).
                 append(lowerLeftX).
                 append(lowerLeftY).
@@ -805,6 +811,7 @@ public final class Span {
                 .append(replacement, span.replacement)
                 .append(salt, span.salt)
                 .append(classification, span.classification)
+                .append(classDecision, span.classDecision)
                 .append(pageAssignment, span.pageAssignment)
                 .isEquals();
 
@@ -976,6 +983,22 @@ public final class Span {
      */
     public void setCue(final Cue cue) {
         this.cue = cue;
+    }
+
+    /**
+     * How the value's class was decided.
+     * @return The decision, or null unless the span's filter asks a decision model.
+     */
+    public ClassDecision getClassDecision() {
+        return classDecision;
+    }
+
+    /**
+     * Sets how the value's class was decided.
+     * @param classDecision The decision.
+     */
+    public void setClassDecision(final ClassDecision classDecision) {
+        this.classDecision = classDecision;
     }
 
     /**

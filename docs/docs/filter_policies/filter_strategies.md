@@ -595,7 +595,7 @@ A condition compares a field to a value. The values compared with the identified
 | `!=` | The identified text does not equal the value, ignoring case. | `token != "127.0.0.1"` |
 | `startswith` | The identified text begins with the value. This comparison is case-sensitive. | `token startswith "3000"` |
 
-The date filter also supports the `is` and `is not` operators for `token`, to tell birth and death dates apart, as in `token is "birthdate"`. See [Dates](filters/common_filters/dates.md).
+The date filter also supports the `is` and `is not` operators for `token`, to tell birth and death dates apart, as in `token is "birthdate"`. See [Dates](filters/common_filters/dates.md). The street address and zip code filters support them to tell home and business addresses apart, as in `token is "residential"`. See [Street Addresses](filters/common_filters/street-address.md#differentiating-between-home-and-business-addresses).
 
 The age filter also compares the age in years with a number written without quotes, with `<`, `<=`, `>`, `>=`, `==`, and `!=`, as in `token > 89`. See [Ages](filters/common_filters/ages.md#comparing-the-age).
 
@@ -605,12 +605,12 @@ A condition is also refused when no strategy evaluates it, even though it parses
 
 | Field | Operators |
 |---|---|
-| `token` | `==`, `!=`, and `startswith`; `is` and `is not` with `"birthdate"`, `"deathdate"`, or `"birthdate or deathdate"`; `<`, `<=`, `>`, `>=`, `==`, and `!=` with a number, on the age filter only |
+| `token` | `==`, `!=`, and `startswith`; `is` and `is not` with `"birthdate"`, `"deathdate"`, or `"birthdate or deathdate"` on the date filter, and with `"residential"`, `"organizational"`, or `"role-unknown"` on the street address and zip code filters; `<`, `<=`, `>`, `>=`, `==`, and `!=` with a number, on the age filter only |
 | `context` | `==` and `!=` |
 | `confidence` | `<`, `<=`, `>`, `>=`, `==`, and `!=` |
 | `population` | `<`, `<=`, `>`, `>=`, `==`, and `!=` with a whole number, on the zip code filter only |
 
-Any other condition, such as `context startswith "a"`, `token is "x"`, `population > 4500` on a filter other than zip codes, `token > 89` on a filter other than ages, or any condition on `type`, refuses the policy when it is loaded, with a message naming the field and operator. Previously such a condition was never satisfied on its own, so its strategy was skipped, and after a satisfied clause joined with `and` it was ignored, so its strategy applied more widely than written.
+Any other condition, such as `context startswith "a"`, `token is "x"`, `token is "birthdate"` on a filter other than dates, `population > 4500` on a filter other than zip codes, `token > 89` on a filter other than ages, or any condition on `type`, refuses the policy when it is loaded, with a message naming the field and operator. Previously such a condition was never satisfied on its own, so its strategy was skipped, and after a satisfied clause joined with `and` it was ignored, so its strategy applied more widely than written.
 
 The following is an example policy for credit cards that contains a condition to only redact credit card numbers that start with the digits `3000`:
 

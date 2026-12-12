@@ -28,9 +28,14 @@ import ai.philterd.phileas.services.context.ContextService;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 public class TrackingNumberFilter extends RegexFilter {
+
+    // The patterns for numbers in their printed groups. Groups of digits are common in other text, so
+    // these need a contextual term near the match.
+    private final Set<FilterPattern> printedPatterns = new HashSet<>();
 
     public TrackingNumberFilter(FilterConfiguration filterConfiguration, final boolean ups, final boolean fedex, final boolean usps) {
         this(filterConfiguration, ups, fedex, usps, false);
@@ -75,6 +80,9 @@ public class TrackingNumberFilter extends RegexFilter {
             final FilterPattern fedex4FilterPattern = new FilterPattern.FilterPatternBuilder(fedex4, 0.75).withClassification("fedex").build();
             filterPatterns.add(fedex4FilterPattern);
 
+            // As printed on labels and receipts: 12 digits in groups of four.
+            filterPatterns.add(printed("\\d{4} \\d{4} \\d{4}", 0.75, "fedex"));
+
         }
 
         if(ups) {
@@ -84,6 +92,9 @@ public class TrackingNumberFilter extends RegexFilter {
             final Pattern ups1 = Pattern.compile("\\b(1Z)" + sp + run("[\\dA-Z]", 16, allowSpaces) + "\\b", Pattern.CASE_INSENSITIVE);
             final FilterPattern ups1FilterPattern = new FilterPattern.FilterPatternBuilder(ups1, 0.90).withClassification("ups").build();
             filterPatterns.add(ups1FilterPattern);
+
+            // As printed on labels and receipts: 1Z followed by groups of 3, 3, 2, 4, and 4.
+            filterPatterns.add(printed("1Z [\\dA-Z]{3} [\\dA-Z]{3} [\\dA-Z]{2} [\\dA-Z]{4} [\\dA-Z]{4}", 0.90, "ups"));
 
             // Digits only after the T, so an 11-letter word starting with "t" is not matched.
             final Pattern ups2 = Pattern.compile("\\bT" + sp + run("\\d", 10, allowSpaces) + "\\b", Pattern.CASE_INSENSITIVE);
@@ -111,11 +122,9 @@ public class TrackingNumberFilter extends RegexFilter {
             final FilterPattern usps2FilterPattern = new FilterPattern.FilterPatternBuilder(usps2, 0.90).withClassification("usps").build();
             filterPatterns.add(usps2FilterPattern);
 
-            // The same "94/93/92/95"-prefixed number is often written in space-separated groups of
-            // four digits (e.g. "9400 1000 0000 0000 0000"). Match that grouped form as a single span.
-            final Pattern usps2Grouped = Pattern.compile("\\b(94|93|92|95)\\d{2}( \\d{4}){4}\\b", Pattern.CASE_INSENSITIVE);
-            final FilterPattern usps2GroupedFilterPattern = new FilterPattern.FilterPatternBuilder(usps2Grouped, 0.90).withClassification("usps").build();
-            filterPatterns.add(usps2GroupedFilterPattern);
+            // As printed on labels and receipts: 20 digits in groups of four, or 22 with a final group of two.
+            filterPatterns.add(printed("(94|93|92|95)\\d{2}( \\d{4}){4}", 0.90, "usps"));
+            filterPatterns.add(printed("(94|93|92|95)\\d{2}( \\d{4}){4} \\d{2}", 0.90, "usps"));
 
             final Pattern usps3 = Pattern.compile("\\b(70|14|23|03)" + sp + run("\\d", 14, allowSpaces) + "\\b", Pattern.CASE_INSENSITIVE);
             final FilterPattern usps3FilterPattern = new FilterPattern.FilterPatternBuilder(usps3, 0.90).withClassification("usps").build();
@@ -153,6 +162,32 @@ public class TrackingNumberFilter extends RegexFilter {
 
         this.analyzer = new Analyzer(contextualTerms, filterPatterns);
 
+    }
+
+    /**
+     * Makes a pattern for a number in its printed groups. The match may not start or end inside a longer
+     * number, including one that continues after a space, so a match never ends before the last group.
+     * @param groups The pattern for the grouped number.
+     * @param confidence The initial confidence.
+     * @param classification The carrier.
+     * @return The pattern, which is also recorded as needing a contextual term.
+     */
+    private FilterPattern printed(final String groups, final double confidence, final String classification) {
+
+        final Pattern pattern = Pattern.compile("(?<![\\dA-Z])(?<!\\d )" + groups + "(?![\\dA-Z])(?! \\d)",
+                Pattern.CASE_INSENSITIVE);
+        final FilterPattern filterPattern = new FilterPattern.FilterPatternBuilder(pattern, confidence)
+                .withClassification(classification).build();
+        printedPatterns.add(filterPattern);
+        return filterPattern;
+
+    }
+
+    @Override
+    protected boolean accepts(final String input, final int characterStart, final int characterEnd,
+                              final FilterPattern filterPattern) {
+        return !printedPatterns.contains(filterPattern)
+                || hasContextualTerm(contextualTerms, input, characterStart, characterEnd);
     }
 
     /**
