@@ -26,6 +26,7 @@ import ai.philterd.phileas.utils.IbanValidator;
 import com.google.gson.Gson;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -154,6 +155,32 @@ public class RandomReplaceRealisticTest {
                         service().filter(onlyValid, "context", "card " + replacement + " ok.").getFilteredText().trim(), card + " -> " + replacement);
 
             }
+
+        }
+
+    }
+
+    /** A card of each network whose replacement keeps its leading digits, its length, and its layout. */
+    @ParameterizedTest
+    @CsvSource({
+            "6440000000000005, 644", "2200000000000004, 2200", "675900000000, 67", "5018 0000 0009, 5018",
+            "6390 0000 0000 0000 9, 6390", "6080000000000000, 608", "5080000000000002, 508", "8100000000000002, 81",
+            "39000000000005, 39", "30950000000000, 3095", "6200-0000-0000-0005, 62", "6211 1111 1111 1111 116, 62",
+            "4111111111111111110, 4"})
+    public void creditCardReplacementKeepsTheNetwork(final String card, final String prefix) throws Exception {
+
+        final String replace = "{ \"identifiers\": { \"creditCard\": { \"creditCardFilterStrategies\": [ { \"strategy\": \"RANDOM_REPLACE\" } ] } } }";
+        final Policy onlyValid = new Gson().fromJson("{ \"identifiers\": { \"creditCard\": { \"onlyValidCreditCardNumbers\": true } } }", Policy.class);
+
+        for (int run = 0; run < RUNS; run++) {
+
+            final String replacement = replacement(replace, "card ", card, " ok.");
+
+            Assertions.assertNotEquals(card, replacement);
+            Assertions.assertTrue(replacement.startsWith(prefix), card + " -> " + replacement);
+            Assertions.assertEquals(card.replaceAll("[0-9]", "0"), replacement.replaceAll("[0-9]", "0"), card + " -> " + replacement);
+            Assertions.assertEquals("card {{{REDACTED-credit-card}}} ok.",
+                    service().filter(onlyValid, "context", "card " + replacement + " ok.").getFilteredText().trim(), card + " -> " + replacement);
 
         }
 

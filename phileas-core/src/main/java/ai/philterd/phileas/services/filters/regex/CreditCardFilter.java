@@ -41,19 +41,42 @@ public class CreditCardFilter extends RegexFilter {
     private final boolean ignoreWhenInUnixTimestamp;
     protected static final Logger LOGGER = LogManager.getLogger(CreditCardFilter.class);
 
-    private final String UNIX_TIMESTAMP_REGEX = "1[5-8][0-9]{11}";
+    // A timestamp, with any separate digits that were matched after it. No card number begins this way.
+    private static final String UNIX_TIMESTAMP_REGEX = "1[5-8]\\d{11}(?:[ -].*)?";
 
+    // Each network's leading digits and lengths. Sources:
+    // Discover, Diners Club, and JCB: the IIN range table in Discover Global Network's compliance update,
+    // https://web.archive.org/web/20170822221741/https://www.discovernetwork.com/downloads/IPP_VAR_Compliance.pdf
+    // Maestro 6390 and 67: https://developer.mastercard.com/bin-lookup/documentation/support/
+    // The others: https://en.wikipedia.org/wiki/Payment_card_number
     final Pattern detailedSearch = Pattern.compile("""
                 (
-                    4[0-9]{12}(?:[0-9]{3})?             # Visa
-                    |  (?:5[1-5][0-9]{2}                # MasterCard
-                        | 222[1-9]|22[3-9][0-9]|2[3-6][0-9]{2}|27[01][0-9]|2720)[0-9]{12}
-                    |  3[47][0-9]{13}                   # American Express
-                    |  3(?:0[0-5]|[68][0-9])[0-9]{11}   # Diners Club
-                    |  6(?:011|5[0-9]{2})[0-9]{12}      # Discover
-                    |  (?:2131|1800|35\\d{3})\\d{11}    # JCB
+                    4\\d{12}(?:\\d{3}){0,2}                      # Visa, 13, 16, or 19 digits
+                    |  (?:5[1-5]\\d{2}                           # MasterCard, 16 digits
+                        | 222[1-9]|22[3-9]\\d|2[3-6]\\d{2}|27[01]\\d|2720)\\d{12}
+                    |  3[47]\\d{13}                              # American Express, 15 digits
+                    |  3(?:0[0-5]\\d|095|[689]\\d{2})\\d{10,15}  # Diners Club, 14 to 19 digits
+                    |  6(?:011|4[4-9]\\d|5\\d{2})\\d{12,15}      # Discover, 16 to 19 digits
+                    |  (?:2131|1800)\\d{11}                      # JCB, 15 digits
+                    |  35\\d{14,17}                              # JCB, 16 to 19 digits
+                    |  62\\d{14,17}                              # UnionPay, 16 to 19 digits
+                    |  220[0-4]\\d{12,15}                        # Mir, 16 to 19 digits
+                    |  (?:5018|5020|5038|5893|6304|6390          # Maestro, 12 to 19 digits
+                        | 67\\d{2})\\d{8,15}
+                    |  (?:508|60\\d|65\\d|8[12]\\d)\\d{13}       # RuPay, 16 digits
                 )
             """, Pattern.CASE_INSENSITIVE | Pattern.COMMENTS);
+
+    // A number of 13 to 16 digits with any spaces or hyphens. It ends at the first word boundary from the 13th digit
+    // on, so an expiration date or a security code after a card is not taken with it.
+    private static final String SEPARATED_CARD = "(?:\\d[ -]*?){13,16}";
+
+    // A number of 12 to 19 digits with no separators. Whatever digits are near it, it is one number.
+    private static final String UNSEPARATED_CARD = "\\b\\d{12,19}\\b";
+
+    // As many digits as there are up to 19, for a longer card with separators. It neither starts nor ends at a hyphen
+    // between digits, so it is not cut out of two phone numbers next to each other.
+    private static final String LONGEST_SEPARATED_CARD = "(?<!\\d-)\\b\\d(?:[ -]*+\\d){11,18}\\b(?!-\\d)";
 
     public CreditCardFilter(FilterConfiguration filterConfiguration, boolean onlyValidCreditCardNumbers,
                             boolean ignoreWhenInUnixTimestamp, boolean onlyWordBoundaries) {
@@ -68,30 +91,30 @@ public class CreditCardFilter extends RegexFilter {
                 new ConfidenceModifier(0.6, ConfidenceModifier.ConfidenceCondition.CHARACTER_SEQUENCE_AFTER, "-"),
                 new ConfidenceModifier(0.5, ConfidenceModifier.ConfidenceCondition.CHARACTER_SEQUENCE_SURROUNDING, "-")));
 
-        // See http://regular-expressions.info/creditcard.html
-        final String genericCards = "(?:\\d[ -]*?){13,16}";
-
-        double initialConfidence;
-        Pattern creditCard;
-        FilterPattern creditCardPattern;
+        final double initialConfidence;
+        final FilterPattern separatedCard;
 
         if (onlyWordBoundaries) {
-            creditCard = Pattern.compile("\\b" + genericCards + "\\b", Pattern.CASE_INSENSITIVE);
             initialConfidence = 0.9;
-            creditCardPattern = new FilterPattern.FilterPatternBuilder(creditCard, initialConfidence)
+            separatedCard = new FilterPattern.FilterPatternBuilder(Pattern.compile("\\b" + SEPARATED_CARD + "\\b"), initialConfidence)
                     .withConfidenceModifiers(confidenceModifiers).build();
         } else {
-            creditCard = Pattern.compile("(?=(" + genericCards + "))", Pattern.CASE_INSENSITIVE);
             initialConfidence = 0.7;
             confidenceModifiers.add(
                     new ConfidenceModifier(
                             ConfidenceModifier.ConfidenceCondition.CHARACTER_REGEX_SURROUNDING,
                             0.2, Pattern.compile("[\\s\\-]"))
             );
-            creditCardPattern = new FilterPattern.FilterPatternBuilder(creditCard, initialConfidence)
+            // Only this pattern looks inside a longer run of digits. With 12 to 19 digits from every position, too many
+            // numbers pass the checks by chance, and a longer one that overlaps the card hides it.
+            separatedCard = new FilterPattern.FilterPatternBuilder(Pattern.compile("(?=(" + SEPARATED_CARD + "))"), initialConfidence)
                     .withConfidenceModifiers(confidenceModifiers).withGroupNumber(1).build();
         }
 
+        final FilterPattern unseparatedCard = new FilterPattern.FilterPatternBuilder(Pattern.compile(UNSEPARATED_CARD), initialConfidence)
+                .withConfidenceModifiers(confidenceModifiers).build();
+        final FilterPattern longestSeparatedCard = new FilterPattern.FilterPatternBuilder(Pattern.compile(LONGEST_SEPARATED_CARD), initialConfidence)
+                .withConfidenceModifiers(confidenceModifiers).build();
 
         this.contextualTerms = new HashSet<>();
         this.contextualTerms.add("credit");
@@ -102,7 +125,7 @@ public class CreditCardFilter extends RegexFilter {
         this.contextualTerms.add("jcb");
         this.contextualTerms.add("diners");
 
-        this.analyzer = new Analyzer(contextualTerms, creditCardPattern);
+        this.analyzer = new Analyzer(contextualTerms, separatedCard, unseparatedCard, longestSeparatedCard);
 
     }
 
@@ -136,7 +159,8 @@ public class CreditCardFilter extends RegexFilter {
 
         }
 
-        return new Filtered(context, spans);
+        // The patterns can find the same card with and without the digits after it.
+        return new Filtered(context, Span.dropOverlappingSpans(spans));
 
     }
 

@@ -14,6 +14,11 @@ Full changelogs for each release are available in the [GitHub releases](https://
 
 These change the output of existing policies.
 
+* The tracking number filter detects numbers written in the groups carriers print, without `allowSpaces`: UPS as `1Z` followed by groups of 3, 3, 2, 4, and 4 (`1Z 999 AA1 01 2345 6784`), USPS as 20 digits in groups of four or 22 with a final group of two (`9400 1000 0000 0000 0000 00`), and FedEx as 12 digits in groups of four (`1234 5678 9012`). A printed form needs one of the filter's contextual terms, such as `tracking` or `shipment`, within its window, and is not detected inside a longer grouped number. The 20-digit USPS grouped form, detected before without a contextual term, now needs one, and a 22-digit USPS number is redacted whole, where its last group of two was left. (issue #624)
+* With `allowSpaces` on, the default, the IBAN filter detects the IBANs of every country in its registry, whatever their length, written without spaces or printed in groups of four. Only 22-character IBANs, such as German and British ones, were detected, and IBANs of other countries, such as `FR95 3000 6000 0100 0123 456X 789` or `CH0300700110000123456`, were left in the output. A printed IBAN ends at its country's IBAN length, so a word or a group of digits after it is not part of the span. With `onlyValidIBANCodes`, an IBAN written in lower case is detected too. A value must be at least 15 characters, the shortest any country's IBAN is, so with `onlyValidIBANCodes` off, shorter values such as `FY2024Q3` or `CA90210` are not detected. (issue #614)
+* A date with a month name and no four-digit year, such as `January 15`, `March 3rd`, `15 Jan 90`, or `15-Jan-90`, no longer takes the space or other character after it into its span, so the replacement no longer runs into the next word, as in `on {{{REDACTED-date}}}ok`. (issue #607)
+* With `onlyValidCreditCardNumbers`, the default, the credit card filter detects UnionPay, Maestro, and Mir numbers, all RuPay numbers instead of only those beginning with 65, Discover numbers beginning with 644 to 649, and Diners Club numbers beginning with 39 or 3095. Before, they were left in the output. (issue #597)
+* The credit card filter detects numbers of 12 to 19 digits, such as a 19-digit Visa or UnionPay number. Before, it detected 13 to 16. With `onlyValidCreditCardNumbers` set to `false`, any number of 12 to 19 digits is redacted. (issue #598)
 * The `ssn`, `itin`, `ein`, and `canadaSin` filters detect values with whitespace before a hyphen, such as `123 - 45 - 6789`, and values with dots between the groups, such as `123.45.6789`, `912.70.1234`, `12.3456789`, and `112.345.673`. Before, they were left in the output. Both separators must still be the same kind, and a dotted value inside a longer run of dotted numbers, such as an IP address or a version string, is not detected. A decimal with two digits before the point and seven after, such as the coordinate `40.7127753`, is now detected as an EIN, and a nine-digit number with dots between its thousands that passes the Luhn check as a SIN. (issue #600)
 
 ### New features
@@ -126,7 +131,7 @@ Review:
 
 Modules:
 
-* `ai.philterd:phileas` is split into `phileas-core`, for text redaction without PDFBox, and `phileas-pdf`. Depending on `phileas` resolves the same libraries as before. (issue #425)
+* `ai.philterd:phileas` is split into `phileas-core`, for text redaction without PDFBox, and `phileas-pdf`. Depending on `phileas` resolves the same libraries as before. A build that does not resolve transitive dependencies has to add `ai.philterd:phileas-core` and `ai.philterd:phileas-pdf` itself, since the `phileas` jar holds no classes; [Modules](https://philterd.github.io/phileas/latest/modules/#builds-that-do-not-resolve-transitive-dependencies) shows how to list their runtime dependencies, and no BOM or shaded jar is published for this. (issue #425)
 
 ### Other changes
 
