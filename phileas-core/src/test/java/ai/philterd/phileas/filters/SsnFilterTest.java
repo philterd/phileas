@@ -596,4 +596,57 @@ public class SsnFilterTest extends AbstractFilterTest {
 
     }
 
+    @Test
+    public void filterSsnSpaceBeforeAHyphen() throws Exception {
+
+        // OCR output often puts a space on both sides of a hyphen. https://github.com/philterd/phileas/issues/600
+        final SsnFilter filter = new SsnFilter(getSsnFilterConfiguration());
+
+        final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "The number is 123 - 45 - 6789 today.");
+        Assertions.assertEquals(1, filtered.getSpans().size());
+        Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 14, 29, FilterType.SSN));
+        Assertions.assertEquals("123 - 45 - 6789", filtered.getSpans().get(0).getText());
+
+        for (final String ssn : List.of("123 -45 -6789", "123\t-\t45\t-\t6789", "123 ‑ 45 ‑ 6789", "123 – 45 – 6789", "123 -\n45 - 6789")) {
+            final Filtered spaced = filter.filter(contextService, getPolicy(), "context", PIECE, "the ssn is " + ssn + ".");
+            Assertions.assertEquals(1, spaced.getSpans().size(), ssn);
+            Assertions.assertEquals(ssn, spaced.getSpans().get(0).getText());
+        }
+
+        // Both separators are still the same kind.
+        for (final String mismatched : List.of("123 - 45 6789", "123 45 - 6789", "123 - 456789", "12345 - 6789")) {
+            Assertions.assertEquals(0, filter.filter(contextService, getPolicy(), "context", PIECE, "the value is " + mismatched + ".").getSpans().size(), mismatched);
+        }
+
+    }
+
+    @Test
+    public void filterSsnDotSeparators() throws Exception {
+
+        // https://github.com/philterd/phileas/issues/600
+        final SsnFilter filter = new SsnFilter(getSsnFilterConfiguration());
+
+        final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "The number is 123.45.6789 today.");
+        Assertions.assertEquals(1, filtered.getSpans().size());
+        Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 14, 25, FilterType.SSN));
+        Assertions.assertEquals("123.45.6789", filtered.getSpans().get(0).getText());
+
+        // A period that ends the sentence is not part of the SSN.
+        final Filtered end = filter.filter(contextService, getPolicy(), "context", PIECE, "the ssn is 123.45.6789.");
+        Assertions.assertEquals(1, end.getSpans().size());
+        Assertions.assertEquals("123.45.6789", end.getSpans().get(0).getText());
+
+        // Mixed separators, a ZIP+4, a version string, a decimal amount, a value inside a longer dotted
+        // token, the range checks, a value beginning with 9 (an ITIN), and slashes.
+        for (final String input : List.of("The number is 123.45-6789 today.", "The number is 123-45.6789 today.",
+                "The number is 123.456789 today.", "The number is 12345.6789 today.", "The number is 123 45.6789 today.",
+                "The number is 52168-1208 today.", "Running version 1.2.3 today.", "The total is 4567.89 today.",
+                "Running version 10.123.45.6789 today.", "Running version 123.45.6789.10 today.",
+                "The number is 000.45.6789 today.", "The number is 666.45.6789 today.", "The number is 123.00.6789 today.",
+                "The number is 123.45.0000 today.", "The number is 912.70.1234 today.", "The number is 123/45/6789 today.")) {
+            Assertions.assertEquals(0, filter.filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size(), input);
+        }
+
+    }
+
 }

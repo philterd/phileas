@@ -4,11 +4,13 @@
 
 This filter identifies US Employer Identification Numbers (EIN), the federal tax ID, in the canonical form `NN-NNNNNNN` (two digits, a hyphen, then seven digits) such as `12-3456789`.
 
-Only the hyphenated form is detected. A bare nine-digit run is ambiguous with an SSN and is not claimed as an EIN; the hyphen after the second digit is what distinguishes an EIN from an SSN (whose canonical form hyphenates after the third and fifth digits). This is the only filter that detects the `NN-NNNNNNN` form: the [SSN filter](ssns-and-tins.md) does not, so a policy must enable `ein` to detect EINs.
+Only the hyphenated form, and the same form with a dot in place of the hyphen (`12.3456789`), is detected. A bare nine-digit run is ambiguous with an SSN and is not claimed as an EIN; the separator after the second digit is what distinguishes an EIN from an SSN (whose canonical form hyphenates after the third and fifth digits). This is the only filter that detects the `NN-NNNNNNN` form: the [SSN filter](ssns-and-tins.md) does not, so a policy must enable `ein` to detect EINs.
 
 ### Separators
 
-In place of the ASCII hyphen the filter also accepts the soft hyphen (U+00AD), the dashes U+2010 through U+2015 (which include the non-breaking hyphen U+2011), the minus sign (U+2212), and the small and fullwidth hyphen-minus forms (U+FE58, U+FE63, U+FF0D), the same hyphens the SSN filter accepts.
+In place of the ASCII hyphen the filter also accepts the soft hyphen (U+00AD), the dashes U+2010 through U+2015 (which include the non-breaking hyphen U+2011), the minus sign (U+2212), and the small and fullwidth hyphen-minus forms (U+FE58, U+FE63, U+FF0D), the same hyphens the SSN filter accepts. The hyphen may have horizontal whitespace before it, after it, or both, as in `12 - 3456789`.
+
+A dot may take the hyphen's place, as in `12.3456789`. A dotted EIN may not be part of a longer run of dotted numbers, such as `1.12.3456789` or `12.3456789.5`, and a period that ends a sentence is not part of the span. A decimal number with two digits before the point and exactly seven after, such as a map coordinate like `40.7127753`, has the same form and is detected as an EIN. Slashes are not accepted.
 
 An EIN wrapped across a line break is detected when the break follows the hyphen:
 

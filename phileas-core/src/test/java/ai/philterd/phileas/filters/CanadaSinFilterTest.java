@@ -202,4 +202,28 @@ public class CanadaSinFilterTest extends AbstractFilterTest {
 
     }
 
+    @Test
+    public void filterSinSpaceBeforeAHyphenAndDotSeparators() throws Exception {
+
+        // https://github.com/philterd/phileas/issues/600
+        final CanadaSinFilter filter = filter(false);
+
+        for (final String sin : List.of("112 - 345 - 673", "112.345.673", "046 - 454 - 286", "046.454.286")) {
+            final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "The number is " + sin + " today.");
+            Assertions.assertEquals(1, filtered.getSpans().size(), sin);
+            Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 14, 14 + sin.length(), FilterType.CANADA_SIN), sin);
+            Assertions.assertEquals(sin, filtered.getSpans().get(0).getText());
+        }
+
+        // The Luhn check still applies, and so do the boundaries: an IP address, a version string, a decimal
+        // amount, mixed separators, and slashes are not SINs.
+        for (final String input : List.of("The number is 112.345.674 today.", "The number is 112 - 345 - 674 today.",
+                "Connect to 10.112.345.673 today.", "Running version 112.345.673.1 today.", "Running version 1.2.3 today.",
+                "The total is 4567.89 today.", "The number is 112.345-673 today.", "The number is 112 - 345673 today.",
+                "The number is 112/345/673 today.")) {
+            Assertions.assertEquals(0, filter.filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size(), input);
+        }
+
+    }
+
 }

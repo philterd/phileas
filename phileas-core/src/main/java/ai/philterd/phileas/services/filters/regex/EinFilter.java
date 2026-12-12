@@ -35,11 +35,11 @@ import java.util.regex.Pattern;
  * {@code NN-NNNNNNN} (two digits, hyphen, seven digits).
  *
  * <p>This is the only filter that detects the {@code NN-NNNNNNN} form. The hyphen may be any hyphen
- * substitute the SSN filter accepts, and the EIN may be wrapped across a line break after it (see
- * {@link IdentifierSeparators}). The hyphen is required: a bare nine-digit run is deliberately not
- * claimed because it is ambiguous with SSN and other identifiers, and the hyphen after the second
- * digit is what distinguishes an EIN from an SSN (whose canonical form hyphenates after the third and
- * fifth digits).</p>
+ * substitute the SSN filter accepts, with whitespace around it, or a dot, and the EIN may be wrapped
+ * across a line break after a hyphen (see {@link IdentifierSeparators}). A separator is required: a
+ * bare nine-digit run is deliberately not claimed because it is ambiguous with SSN and other
+ * identifiers, and the separator after the second digit is what distinguishes an EIN from an SSN
+ * (whose canonical form hyphenates after the third and fifth digits).</p>
  */
 public class EinFilter extends RegexFilter {
 
@@ -70,13 +70,14 @@ public class EinFilter extends RegexFilter {
 
         this.onlyValidPrefixes = onlyValidPrefixes;
 
-        // NN-NNNNNNN, with the hyphen required. It may be a hyphen substitute, and the EIN may be
-        // wrapped across a line break after it. A joining hyphen counts as part of a longer token, so
+        // NN-NNNNNNN, with the hyphen required. It may be a hyphen substitute, with whitespace around
+        // it, and the EIN may be wrapped across a line break after it. A dot may take the hyphen's
+        // place, as in NN.NNNNNNN (issue #600). A joining hyphen counts as part of a longer token, so
         // a match may not begin or end next to one: without that, "45-6789123" out of
         // "123-45-6789123-45-6789" was an EIN.
         final String joining = IdentifierSeparators.JOINING_HYPHENS;
-        final Pattern einPattern = Pattern.compile("(?<![\\w" + joining + "])\\d{2}" + IdentifierSeparators.WRAP
-                + "\\d{7}(?![\\w" + joining + "])");
+        final Pattern einPattern = Pattern.compile("(?<![\\w" + joining + "])(?:\\d{2}" + IdentifierSeparators.WRAP
+                + "\\d{7}|" + IdentifierSeparators.dotted("\\d{2}", "\\d{7}") + ")(?![\\w" + joining + "])");
         final FilterPattern ein1 = new FilterPattern.FilterPatternBuilder(einPattern, 0.90).build();
 
         this.contextualTerms = new HashSet<>();

@@ -41,19 +41,34 @@ public final class IdentifierSeparators {
 
     /**
      * A hyphen the identifier may be wrapped across. Requiring the hyphen before the line break keeps
-     * numbers on separate lines from matching. Whitespace is never part of a digit group, so the runs
-     * are possessive.
+     * numbers on separate lines from matching. Horizontal whitespace may come before the hyphen as well
+     * as after it, as in {@code 123 - 45 - 6789}, which OCR output often gives. See issue #600.
+     * Whitespace is never part of a digit group, so the runs are possessive.
      */
-    public static final String WRAP = "[" + HYPHENS + "]\\h*+(?:\\R\\h*+)?+";
+    public static final String WRAP = "\\h*+[" + HYPHENS + "]\\h*+(?:\\R\\h*+)?+";
+
+    /**
+     * Joins an identifier's digit groups with a dot between each, as in {@code 123.45.6789}. A match
+     * may not be part of a longer run of dotted numbers, such as an IP address, a version string, or
+     * a larger number with dots between its thousands, so it may not follow a digit and a dot or be followed
+     * by a dot and a digit. A period that ends a sentence is not part of the match. See issue #600.
+     *
+     * <p>Slashes are not accepted between groups: digit groups joined by slashes are dates, fractions,
+     * and case or reference numbers far more often than these identifiers.</p>
+     */
+    public static String dotted(final String... groups) {
+        return "(?<!\\d\\.)" + String.join("\\.", groups) + "(?!\\.\\d)";
+    }
 
     /**
      * Joins an identifier's three digit groups. Both separators are the same kind: a hyphen, wrapped
-     * or not, one horizontal space, or nothing. Allowing each to be chosen on its own let a ZIP+4 such
-     * as {@code 52168-1208} match as an SSN, with nothing after the first group and a hyphen after the
-     * second. See issue #460.
+     * or not, with or without whitespace around it, one horizontal space, a dot, or nothing. Allowing
+     * each to be chosen on its own let a ZIP+4 such as {@code 52168-1208} match as an SSN, with nothing
+     * after the first group and a hyphen after the second. See issues #460 and #600.
      */
     public static String join(final String first, final String second, final String third) {
-        return first + "(?:" + WRAP + second + WRAP + "|\\h" + second + "\\h|" + second + ")" + third;
+        return "(?:" + first + "(?:" + WRAP + second + WRAP + "|\\h" + second + "\\h|" + second + ")" + third
+                + "|" + dotted(first, second, third) + ")";
     }
 
     /**

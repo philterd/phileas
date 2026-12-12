@@ -12,18 +12,24 @@ The filter's contextual terms are `ssn`, `social security`, and `ssid`. A value 
 
 ### Separators
 
-Between the digit groups of an SSN the filter accepts a hyphen, a single horizontal whitespace
-character (a space, a tab, or a non-breaking space), or nothing at all. In place of the ASCII
-hyphen it also accepts the soft hyphen (U+00AD), the dashes U+2010 through U+2015 (which include
-the non-breaking hyphen U+2011), the minus sign (U+2212), and the small and fullwidth hyphen-minus
-forms (U+FE58, U+FE63, U+FF0D).
+Between the digit groups of an SSN the filter accepts a hyphen, a dot, a single horizontal
+whitespace character (a space, a tab, or a non-breaking space), or nothing at all. In place of the
+ASCII hyphen it also accepts the soft hyphen (U+00AD), the dashes U+2010 through U+2015 (which
+include the non-breaking hyphen U+2011), the minus sign (U+2212), and the small and fullwidth
+hyphen-minus forms (U+FE58, U+FE63, U+FF0D). A hyphen may have horizontal whitespace before it, after
+it, or both, as in `123 - 45 - 6789`, which OCR output often gives.
 
-Both separators must be the same kind: both hyphens, both single whitespace characters, or both
-absent. So `123-45-6789`, `123 45 6789`, and `123456789` are detected, but `123-456789`,
-`12345-6789`, and `123 45-6789` are not. This keeps a ZIP+4 code such as `52168-1208` from being
-reported as an SSN. The two hyphens may be different hyphen characters, such as an ASCII hyphen
-and a non-breaking hyphen. The [ITIN](itin.md) and [Canadian SIN](canada-sin.md) filters follow
-the same rule.
+Both separators must be the same kind: both hyphens, both dots, both single whitespace characters,
+or both absent. So `123-45-6789`, `123 - 45 - 6789`, `123.45.6789`, `123 45 6789`, and `123456789`
+are detected, but `123-456789`, `12345-6789`, `123 45-6789`, and `123.45-6789` are not. This keeps a
+ZIP+4 code such as `52168-1208` from being reported as an SSN. The two hyphens may be different
+hyphen characters, such as an ASCII hyphen and a non-breaking hyphen. The [ITIN](itin.md) and
+[Canadian SIN](canada-sin.md) filters follow the same rule.
+
+A dotted identifier may not be part of a longer run of dotted numbers, such as an IP address or a
+version string: `123.45.6789` in `10.123.45.6789` or `123.45.6789.1` is not detected. A period that
+ends a sentence is not part of the span. Slashes are not accepted between groups, because digit
+groups joined by slashes are far more often dates, fractions, or case and reference numbers.
 
 An identifier wrapped across a line break is detected when the break follows a hyphen:
 
