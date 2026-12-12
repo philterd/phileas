@@ -207,7 +207,7 @@ public class PdfTextOutputTest {
         // One request for each of the three lines, and one for page 1's two lines together, for a value that wraps.
         Assertions.assertEquals(4, textCalls.get());
         Assertions.assertEquals(documentCalls.get(), textCalls.get());
-        Assertions.assertEquals("{{{REDACTED-pheye}}} was seen today.\n{{{REDACTED-pheye}}} called back.",
+        Assertions.assertEquals("{{{REDACTED-person}}} was seen today.\n{{{REDACTED-person}}} called back.",
                 text.getText().getSegments().get(0).getText());
 
     }
