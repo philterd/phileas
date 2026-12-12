@@ -17,7 +17,7 @@ Tracking numbers are also recognized in the groups carriers print on labels, rec
 | USPS    | 22 digits in groups of four with a final group of two           | `9400 1000 0000 0000 0000 00` |
 | FedEx   | 12 digits in groups of four                                     | `1234 5678 9012`              |
 
-Because groups of digits are common in other text, a printed form is detected only when one of the filter's contextual terms (`tracking`, `shipment`, `shipping`, `mailing`, `sent`, or `delivered`) is within the window around it. A printed form inside a longer grouped number, such as `1234 5678 9012 3456`, is not detected, so a match does not end before the last group of a number.
+Because groups of digits are common in other text, a printed UPS or FedEx form is detected only when one of the filter's contextual terms (`tracking`, `shipment`, `shipping`, `mailing`, `sent`, or `delivered`) is within the window around it. A printed USPS form, which starts with `92`, `93`, `94`, or `95` and has an exact length, is detected without a contextual term. A printed form inside a longer grouped number, such as `1234 5678 9012 3456`, is not detected, so a match does not end before the last group of a number.
 
 ### Required Parameters
 

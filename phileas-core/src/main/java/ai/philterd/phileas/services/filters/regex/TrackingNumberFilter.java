@@ -33,8 +33,9 @@ import java.util.regex.Pattern;
 
 public class TrackingNumberFilter extends RegexFilter {
 
-    // The patterns for numbers in their printed groups. Groups of digits are common in other text, so
-    // these need a contextual term near the match.
+    // The patterns for numbers in their printed groups that need a contextual term near the match, since
+    // groups of digits are common in other text. The USPS printed forms are not among them: their 92 to 95
+    // prefix and exact length make them specific enough, and they were detected without one before.
     private final Set<FilterPattern> printedPatterns = new HashSet<>();
 
     public TrackingNumberFilter(FilterConfiguration filterConfiguration, final boolean ups, final boolean fedex, final boolean usps) {
@@ -81,7 +82,7 @@ public class TrackingNumberFilter extends RegexFilter {
             filterPatterns.add(fedex4FilterPattern);
 
             // As printed on labels and receipts: 12 digits in groups of four.
-            filterPatterns.add(printed("\\d{4} \\d{4} \\d{4}", 0.75, "fedex"));
+            filterPatterns.add(printed("\\d{4} \\d{4} \\d{4}", 0.75, "fedex", true));
 
         }
 
@@ -94,7 +95,7 @@ public class TrackingNumberFilter extends RegexFilter {
             filterPatterns.add(ups1FilterPattern);
 
             // As printed on labels and receipts: 1Z followed by groups of 3, 3, 2, 4, and 4.
-            filterPatterns.add(printed("1Z [\\dA-Z]{3} [\\dA-Z]{3} [\\dA-Z]{2} [\\dA-Z]{4} [\\dA-Z]{4}", 0.90, "ups"));
+            filterPatterns.add(printed("1Z [\\dA-Z]{3} [\\dA-Z]{3} [\\dA-Z]{2} [\\dA-Z]{4} [\\dA-Z]{4}", 0.90, "ups", true));
 
             // Digits only after the T, so an 11-letter word starting with "t" is not matched.
             final Pattern ups2 = Pattern.compile("\\bT" + sp + run("\\d", 10, allowSpaces) + "\\b", Pattern.CASE_INSENSITIVE);
@@ -123,8 +124,9 @@ public class TrackingNumberFilter extends RegexFilter {
             filterPatterns.add(usps2FilterPattern);
 
             // As printed on labels and receipts: 20 digits in groups of four, or 22 with a final group of two.
-            filterPatterns.add(printed("(94|93|92|95)\\d{2}( \\d{4}){4}", 0.90, "usps"));
-            filterPatterns.add(printed("(94|93|92|95)\\d{2}( \\d{4}){4} \\d{2}", 0.90, "usps"));
+            // The prefix and length make these specific, so they need no contextual term.
+            filterPatterns.add(printed("(94|93|92|95)\\d{2}( \\d{4}){4}", 0.90, "usps", false));
+            filterPatterns.add(printed("(94|93|92|95)\\d{2}( \\d{4}){4} \\d{2}", 0.90, "usps", false));
 
             final Pattern usps3 = Pattern.compile("\\b(70|14|23|03)" + sp + run("\\d", 14, allowSpaces) + "\\b", Pattern.CASE_INSENSITIVE);
             final FilterPattern usps3FilterPattern = new FilterPattern.FilterPatternBuilder(usps3, 0.90).withClassification("usps").build();
@@ -170,15 +172,19 @@ public class TrackingNumberFilter extends RegexFilter {
      * @param groups The pattern for the grouped number.
      * @param confidence The initial confidence.
      * @param classification The carrier.
-     * @return The pattern, which is also recorded as needing a contextual term.
+     * @param needsContextualTerm Whether a match needs one of the filter's contextual terms near it.
+     * @return The pattern, recorded as needing a contextual term when {@code needsContextualTerm} is true.
      */
-    private FilterPattern printed(final String groups, final double confidence, final String classification) {
+    private FilterPattern printed(final String groups, final double confidence, final String classification,
+                                  final boolean needsContextualTerm) {
 
         final Pattern pattern = Pattern.compile("(?<![\\dA-Z])(?<!\\d )" + groups + "(?![\\dA-Z])(?! \\d)",
                 Pattern.CASE_INSENSITIVE);
         final FilterPattern filterPattern = new FilterPattern.FilterPatternBuilder(pattern, confidence)
                 .withClassification(classification).build();
-        printedPatterns.add(filterPattern);
+        if (needsContextualTerm) {
+            printedPatterns.add(filterPattern);
+        }
         return filterPattern;
 
     }

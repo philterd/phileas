@@ -53,16 +53,46 @@ public class TrackingNumberPrintedFormTest extends AbstractFilterTest {
 
     }
 
-    // Without a contextual term near it, a printed form is not detected.
+    // Without a contextual term near it, a printed UPS or FedEx form is not detected.
     @ParameterizedTest(name = "{0}")
     @ValueSource(strings = {
             "call 1234 5678 9012 now",
             "the years 2019 2020 2021 were busy",
             "reference 1Z 999 AA1 01 2345 6784 on file",
-            "reference 9400 1000 0000 0000 0000 00 on file",
-            "reference 9400 1000 0000 0000 0000 on file",
     })
     void printedFormNeedsAContextualTerm(final String input) throws Exception {
+
+        Assertions.assertEquals(List.of(), filter(input));
+
+    }
+
+    // A printed USPS form, with its 92 to 95 prefix and exact length, is detected whole without a
+    // contextual term, as the 20-digit form was before printed forms were added.
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', value = {
+            "reference 9400 1000 0000 0000 0000 00 on file | 9400 1000 0000 0000 0000 00",
+            "reference 9400 1000 0000 0000 0000 on file    | 9400 1000 0000 0000 0000",
+            "Ship 9400 1000 0000 0000 0000 today           | 9400 1000 0000 0000 0000",
+            "USPS 9400 1000 0000 0000 0000.                | 9400 1000 0000 0000 0000",
+    })
+    void printedUspsFormNeedsNoContextualTerm(final String input, final String expected) throws Exception {
+
+        final List<Span> spans = filter(input);
+
+        Assertions.assertEquals(1, spans.size(), spans.toString());
+        Assertions.assertEquals(expected, spans.get(0).getText());
+        Assertions.assertEquals("usps", spans.get(0).getClassification());
+
+    }
+
+    // Without a contextual term, a USPS-prefixed number inside a longer grouped number is not detected either.
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+            "reference 9400 1000 0000 0000 0000 0000 on file",
+            "reference 9400 1000 0000 0000 0000 00 12 on file",
+            "reference 1111 9400 1000 0000 0000 0000 on file",
+    })
+    void printedUspsFormInsideALongerNumberIsNotDetected(final String input) throws Exception {
 
         Assertions.assertEquals(List.of(), filter(input));
 
