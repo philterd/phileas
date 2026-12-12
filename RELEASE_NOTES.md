@@ -101,7 +101,7 @@ Review:
 
 Modules:
 
-* `ai.philterd:phileas` is split into `phileas-core`, for text redaction without PDFBox, and `phileas-pdf`. Depending on `phileas` resolves the same libraries as before. A build that does not resolve transitive dependencies has to add `ai.philterd:phileas-core` and `ai.philterd:phileas-pdf` itself, since the `phileas` jar holds no classes; [Modules](https://philterd.github.io/phileas/modules/#builds-that-do-not-resolve-transitive-dependencies) shows how to list their runtime dependencies, and no BOM or shaded jar is published for this. (issue #425)
+* `ai.philterd:phileas` is split into `phileas-core`, for text redaction without PDFBox, and `phileas-pdf`. Depending on `phileas` resolves the same libraries as before. A build that does not resolve transitive dependencies has to add `ai.philterd:phileas-core` and `ai.philterd:phileas-pdf` itself, since the `phileas` jar holds no classes; [Modules](https://philterd.github.io/phileas/latest/modules/#builds-that-do-not-resolve-transitive-dependencies) shows how to list their runtime dependencies, and no BOM or shaded jar is published for this. (issue #425)
 
 ### Other changes
 

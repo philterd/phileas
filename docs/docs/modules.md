@@ -44,10 +44,10 @@ To produce the list for a release from its published POMs, rather than copying i
 Then run:
 
 ```
-mvn dependency:list -DincludeScope=runtime -DoutputFile=runtime.txt
+mvn -B dependency:list -DincludeScope=runtime -DoutputFile=runtime.txt
 ```
 
-`-DincludeScope=runtime` includes the compile and runtime dependencies and leaves out the test and provided ones, which is the set the build has to list. Each line of `runtime.txt` is one jar, as `groupId:artifactId:type:version:scope`, for example `ai.philterd:phileas-core:jar:4.6.0:compile`; a line may end with the artifact's Java module name, which can be ignored. A Gradle build can find the same jars with the `dependencies` task on the `runtimeClasspath` configuration of a project that depends on the same modules and not on the OpenSearch build tools.
+`-DincludeScope=runtime` includes the compile and runtime dependencies and leaves out the test and provided ones, which is the set the build has to list. `-B` runs Maven in batch mode, which keeps Maven 3.9 from writing terminal color codes into `runtime.txt`. After a header line, `The following files have been resolved:`, each line of `runtime.txt` is one jar, indented, as `groupId:artifactId:type:version:scope`, for example `ai.philterd:phileas-core:jar:4.6.0:compile`; a line may end with the artifact's Java module name, which can be ignored. A Gradle build can find the same jars with the `dependencies` task on the `runtimeClasspath` configuration of a project that depends on the same modules and not on the OpenSearch build tools.
 
 Repeat this for each release. The list changes when Phileas changes a dependency or a version, and a build that lists an old set fails when Phileas reaches a class in a library it does not have.
 
