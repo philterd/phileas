@@ -41,7 +41,7 @@ Phileas uses several methods to identify person's names.
 | [Canadian Social Insurance Numbers (SIN)](filters/common_filters/canada-sin.md) | Identifies Canadian Social Insurance Numbers such as `046-454-286` |
 | [Cities](filters/locations/cities.md)                                    | Identifies common cities                                                        |
 | [Counties](filters/locations/counties.md)                                | Identifies common counties                                                      |
-| [Credit Card Numbers](filters/common_filters/creditcards.md)                 | Identifies VISA, American Express, MasterCard, and Discover credit card numbers |
+| [Credit Card Numbers](filters/common_filters/creditcards.md)                 | Identifies VISA, American Express, MasterCard, Discover, Diners Club, JCB, UnionPay, Maestro, Mir, and RuPay credit card numbers |
 | [Currency](filters/common_filters/currency.md)                                | Identifies monetary amounts such as `$100.00`                                    |
 | [Dates](filters/common_filters/dates.md)                                      | Identifies dates in many formats such as May 22, 1999                           |
 | [DEA Registration Numbers](filters/common_filters/dea-numbers.md)                | Identifies DEA registration numbers such as `AB1234563`                         |

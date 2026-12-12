@@ -97,18 +97,22 @@ public class CreditCardAnonymizationService extends AbstractAnonymizationService
     /**
      * How many leading digits identify the card brand, following the brand patterns the credit card
      * filter's {@code onlyValid} option checks: Visa (4), MasterCard (51 to 55, and 2221 to 2720),
-     * American Express (34, 37), Diners Club (300 to 305, 36, 38), Discover (6011, 65), and JCB (35,
-     * 2131, 1800). Only the first digit is kept for a number of no known brand.
+     * American Express (34, 37), Diners Club (300 to 305, 3095, 36, 38, 39), Discover (6011, 644 to
+     * 649, 65), JCB (35, 2131, 1800), UnionPay (62), Mir (2200 to 2204), Maestro (5018, 5020, 5038,
+     * 5893, 6304, 6390, 67), and RuPay (508, 60, 81, 82). For RuPay's 60 a third digit is kept, so the
+     * replacement does not become a Discover number. Only the first digit is kept for a number of no
+     * known brand.
      */
     static int brandPrefixLength(final String digits) {
 
         final int first4 = Integer.parseInt(digits.substring(0, 4));
 
-        if ((first4 >= 2221 && first4 <= 2720) || first4 == 2131 || first4 == 1800 || first4 == 6011) {
+        if ((first4 >= 2221 && first4 <= 2720)
+                || digits.matches("(?:220[0-4]|2131|1800|3095|6011|5018|5020|5038|5893|6304|6390).*")) {
             return 4;
-        } else if (first4 >= 3000 && first4 <= 3059) {
+        } else if (digits.matches("(?:30[0-5]|64[4-9]|508|60[02-9]).*")) {
             return 3;
-        } else if (digits.matches("(?:3[4-8]|5[1-5]|65).*")) {
+        } else if (digits.matches("(?:3[4-9]|5[1-5]|6[257]|8[12]).*")) {
             return 2;
         } else {
             return 1;
