@@ -10,6 +10,12 @@ Full changelogs for each release are available in the [GitHub releases](https://
 
 * `token is "birthdate"`, `"deathdate"`, and `"birthdate or deathdate"`, and the same with `is not`, are refused when the policy is loaded on any filter other than `date`. Before, other filters accepted them. (issue #395)
 
+### Changes to detection and output
+
+These change the output of existing policies.
+
+* The tracking number filter detects numbers written in the groups carriers print, without `allowSpaces`: UPS as `1Z` followed by groups of 3, 3, 2, 4, and 4 (`1Z 999 AA1 01 2345 6784`), USPS as 20 digits in groups of four or 22 with a final group of two (`9400 1000 0000 0000 0000 00`), and FedEx as 12 digits in groups of four (`1234 5678 9012`). A printed form needs one of the filter's contextual terms, such as `tracking` or `shipment`, within its window, and is not detected inside a longer grouped number. The 20-digit USPS grouped form, detected before without a contextual term, now needs one, and a 22-digit USPS number is redacted whole, where its last group of two was left. (issue #624)
+
 ### New features
 
 * The `streetAddress` and `zipCode` filters support `token is` and `token is not` with `"residential"`, `"organizational"`, and `"role-unknown"`, decided by the words around the address. (issue #395)
