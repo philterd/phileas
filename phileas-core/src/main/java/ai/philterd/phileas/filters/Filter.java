@@ -693,13 +693,25 @@ public abstract class Filter {
 
         if(strategy == null) {
             LOGGER.debug("No filter strategies found for filter {}. Defaulting to redaction.", describe());
-            return new Replacement(AbstractFilterStrategy.DEFAULT_REDACTION.replace("%t", filterType.getType()))
+            return new Replacement(AbstractFilterStrategy.DEFAULT_REDACTION.replace("%t",
+                    defaultRedactionType(classification)))
                     .withStrategy(AbstractFilterStrategy.REDACT);
         }
 
         return withColor(strategy, strategy.getReplacement(contextService, classification, context, token, window,
                 crypto, fpe, strategy.getAnonymizationService(), filterPattern));
 
+    }
+
+    /**
+     * The type named in the placeholder when the filter has no strategies and redacts by default: the filter's
+     * own type. A filter whose spans carry a more specific classification, as a PhEye filter's spans carry the
+     * model's label, overrides this so the placeholder names that instead.
+     * @param classification The classification of the item.
+     * @return The type to print for {@code %t} in the default redaction.
+     */
+    protected String defaultRedactionType(final String classification) {
+        return filterType.getType();
     }
 
     /**
