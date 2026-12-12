@@ -26,12 +26,29 @@ import ai.philterd.phileas.services.Analyzer;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.utils.IbanValidator;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.StringJoiner;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 public class IbanCodeFilter extends RegexFilter {
+
+    // An IBAN with no spaces: the country code, the check digits, and up to 30 more characters.
+    private static final String COMPACT_IBAN = "[A-Z]{2}\\d{2}[A-Z0-9]{1,30}";
+
+    // The same, but at least 15 characters long, the shortest any country's IBAN is. The allowSpaces pattern
+    // uses it, so a shorter value such as FY2024Q3 or CA90210 is not a candidate there, even when
+    // onlyValidIBANCodes is off and nothing validates it.
+    private static final String COMPACT_IBAN_MIN_LENGTH = "[A-Z]{2}\\d{2}[A-Z0-9]{11,30}";
+
+    private static final Pattern COMPACT_IBAN_PATTERN = Pattern.compile("\\b" + COMPACT_IBAN + "\\b", Pattern.CASE_INSENSITIVE);
+
+    private static final Pattern PRINTED_IBAN_PATTERN = Pattern.compile(printedIbanRegex(), Pattern.CASE_INSENSITIVE);
 
     private final boolean validate;
 
@@ -47,13 +64,7 @@ public class IbanCodeFilter extends RegexFilter {
         // https://fexco.com/fexco/news/swift-bic-iban-explained/
 
         // See https://stackoverflow.com/q/44656264
-        final Pattern ibanPattern;
-
-        if(allowSpaces) {
-            ibanPattern = Pattern.compile("\\b[A-Z]{2}[0-9]{2}[\\s]?[A-Z0-9]{4}[\\s]{0,1}[A-Z0-9]{4}[\\s]?[A-Z0-9]{4}[\\s]?[A-Z0-9]{4}[\\s]?[A-Z0-9]{2}\\b", Pattern.CASE_INSENSITIVE);
-        } else {
-            ibanPattern = Pattern.compile("\\b[A-Z]{2}[0-9]{2}[A-Z0-9]{1,30}\\b", Pattern.CASE_INSENSITIVE);
-        }
+        final Pattern ibanPattern = allowSpaces ? PRINTED_IBAN_PATTERN : COMPACT_IBAN_PATTERN;
 
         final FilterPattern iban = new FilterPattern.FilterPatternBuilder(ibanPattern, 0.90).build();
 
@@ -78,7 +89,8 @@ public class IbanCodeFilter extends RegexFilter {
 
             for (final Span span : spans) {
 
-                final boolean valid = IbanValidator.isValid(span.getText().replaceAll("\\s", ""));
+                // An IBAN's letters are upper case, but one written in lower case is still the account number.
+                final boolean valid = IbanValidator.isValid(span.getText().replaceAll("\\s", "").toUpperCase(Locale.ROOT));
 
                 if(valid) {
                     validSpans.add(span);
@@ -93,6 +105,49 @@ public class IbanCodeFilter extends RegexFilter {
         }
 
         return new Filtered(context, validSpans);
+
+    }
+
+    /**
+     * The pattern for an IBAN written compact or printed in groups of four characters, the last group
+     * one to four characters long. IBANs run from 15 to 34 characters and each country's IBAN has one
+     * length, so for each length there is an alternative that takes exactly that many characters after
+     * the country codes with that length. A printed IBAN followed by a word or another group of digits
+     * then ends where the IBAN ends, rather than taking the next group and failing validation. A compact
+     * value of any other length or country is still matched whole, so validation rejects it rather than
+     * a shorter IBAN being cut out of it. See issue #614.
+     * @return The regular expression.
+     */
+    private static String printedIbanRegex() {
+
+        final Map<Integer, List<String>> countriesByLength = new TreeMap<>();
+
+        IbanValidator.getLengthsByCountry().forEach((country, length) ->
+                countriesByLength.computeIfAbsent(length, l -> new ArrayList<>()).add(country));
+
+        final StringJoiner alternatives = new StringJoiner("|");
+
+        countriesByLength.forEach((length, countries) -> {
+
+            // The characters after the country code and the check digits.
+            final int rest = length - 4;
+
+            final StringBuilder alternative = new StringBuilder()
+                    .append("(?:").append(String.join("|", countries)).append(")\\d{2}")
+                    .append("(?:\\s?[A-Z0-9]{4}){").append(rest / 4).append('}');
+
+            if(rest % 4 != 0) {
+                alternative.append("\\s?[A-Z0-9]{").append(rest % 4).append('}');
+            }
+
+            alternatives.add(alternative);
+
+        });
+
+        alternatives.add(COMPACT_IBAN_MIN_LENGTH);
+
+        // The lookahead passes over words that cannot start an IBAN before any alternative is tried.
+        return "\\b(?=[A-Z]{2}\\d{2})(?:" + alternatives + ")\\b";
 
     }
 

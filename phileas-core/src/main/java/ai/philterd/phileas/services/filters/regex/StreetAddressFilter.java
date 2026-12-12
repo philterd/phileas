@@ -26,6 +26,7 @@ import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.policy.filters.ClassCueWords;
 import ai.philterd.phileas.services.Analyzer;
 import ai.philterd.phileas.services.classes.AddressClassifier;
+import ai.philterd.phileas.services.classes.SurroundingText;
 import ai.philterd.phileas.services.context.ContextService;
 
 import java.util.HashSet;
@@ -134,16 +135,21 @@ public class StreetAddressFilter extends RegexFilter {
 
     @Override
     protected SpanClassifier spanClassifier(final String input) {
+        // In a PDF, the line's column, so cue words on the lines around an address count.
+        final SurroundingText around = SurroundingText.of(input);
+        final String text = around.text();
+        final int offset = around.offset();
         return new SpanClassifier() {
 
             @Override
             public Set<String> classify(final int start, final int end) {
-                return Set.of(addressClassifier.classifyStreetAddress(input, start, end));
+                return Set.of(addressClassifier.classifyStreetAddress(text, start + offset, end + offset));
             }
 
             @Override
             public Decided decide(final int start, final int end) {
-                final ClassDecision decision = addressClassifier.decideStreetAddress(input, start, end);
+                final ClassDecision decision = addressClassifier.decideStreetAddress(text, start + offset,
+                        end + offset);
                 return decision == null ? new Decided(classify(start, end), null)
                         : new Decided(Set.of(decision.className()), decision);
             }

@@ -25,6 +25,7 @@ import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.policy.filters.ClassCueWords;
 import ai.philterd.phileas.services.Analyzer;
 import ai.philterd.phileas.services.classes.DateClassifier;
+import ai.philterd.phileas.services.classes.SurroundingText;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.validators.SpanValidator;
 
@@ -82,7 +83,12 @@ public class DateFilter extends RegexFilter {
 
     @Override
     protected SpanClassifier spanClassifier(final String input) {
-        return (start, end) -> dateClassifier.classify(input, start, end, getWindow(input, start, end));
+        // In a PDF, the line's column, so cue words on the lines around a date count.
+        final SurroundingText around = SurroundingText.of(input);
+        final String text = around.text();
+        final int offset = around.offset();
+        return (start, end) -> dateClassifier.classify(text, start + offset, end + offset,
+                getWindow(text, start + offset, end + offset));
     }
 
     @Override
@@ -222,7 +228,7 @@ public class DateFilter extends RegexFilter {
                 filterPatterns.add(new FilterPattern.FilterPatternBuilder(Pattern.compile("\\b\\d{1,2}" + d + "\\d{2,4}" + noMoreDigits), 0.75).withFormat("M-u".replace("-", delimiter)).build());
             }
 
-            filterPatterns.add(new FilterPattern.FilterPatternBuilder(Pattern.compile("(?i)(\\b\\d{1,2}\\D{0,3})?\\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember|t)?|Oct(?:ober)?|(Nov|Dec)(?:ember)?)(\\.)?\\D?(\\d{1,2}(\\D?(st|nd|rd|th))?\\D?)(\\D?(\\d{4}|\\d{2}))?\\b"), 0.75).withFormat("MMMM-dd".replaceAll("-", delimiter)).withAlwaysValid(true).build());
+            filterPatterns.add(new FilterPattern.FilterPatternBuilder(Pattern.compile("(?i)(\\b\\d{1,2}\\D{0,3})?\\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember|t)?|Oct(?:ober)?|(Nov|Dec)(?:ember)?)(\\.)?\\D?(\\d{1,2}(\\D?(st|nd|rd|th))?)(\\D{0,2}(\\d{4}|\\d{2}))?\\b"), 0.75).withFormat("MMMM-dd".replaceAll("-", delimiter)).withAlwaysValid(true).build()); // NOSONAR java:S5843: one pattern for every month-name date form, its complexity predates #607
 
         }
 
