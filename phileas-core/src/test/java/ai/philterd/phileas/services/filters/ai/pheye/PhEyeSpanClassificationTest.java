@@ -93,6 +93,28 @@ public class PhEyeSpanClassificationTest {
 
     }
 
+    /**
+     * Issue #589: with no strategies the filter redacts by default, and the placeholder names the model's
+     * label in lower case, as a {@code REDACT} strategy's does, rather than the filter itself ({@code pheye}).
+     */
+    @ParameterizedTest(name = "[{index}] {0}")
+    @CsvSource(delimiter = '|', value = {
+            // label | detected text
+            "name     | Ann",
+            "Person   | Ann",
+            "hospital | Mercy"
+    })
+    public void aFilterWithNoStrategiesRedactsWithTheLabel(final String label, final String text) throws Exception {
+
+        final Span withoutStrategies = onlySpan(remoteFilter(label, text,
+                new FilterConfiguration.FilterConfigurationBuilder().build()));
+        final Span withRedactStrategy = onlySpan(remoteFilter(label, text));
+
+        Assertions.assertEquals("{{{REDACTED-" + label.toLowerCase() + "}}}", withoutStrategies.getReplacement());
+        Assertions.assertEquals(withRedactStrategy.getReplacement(), withoutStrategies.getReplacement());
+
+    }
+
     private static Span onlySpan(final List<Span> spans) {
         Assertions.assertEquals(1, spans.size(), spans.toString());
         return spans.get(0);
@@ -110,6 +132,11 @@ public class PhEyeSpanClassificationTest {
 
     /** The spans a filter calling a PhEye service finds when the service returns one span of the label. */
     private static List<Span> remoteFilter(final String label, final String text) throws Exception {
+        return remoteFilter(label, text, filterConfiguration());
+    }
+
+    private static List<Span> remoteFilter(final String label, final String text,
+                                           final FilterConfiguration filterConfiguration) throws Exception {
 
         final int start = INPUT.indexOf(text);
         final String response = "[{\"start\": " + start + ", \"end\": " + (start + text.length()) + ", \"label\": \""
@@ -127,7 +154,7 @@ public class PhEyeSpanClassificationTest {
         final PhEyeConfiguration configuration = new PhEyeConfiguration("http://localhost:18080");
         configuration.setLabels(List.of(label));
 
-        final PhEyeFilter filter = new PhEyeFilter(filterConfiguration(), configuration, false, new HashMap<>(),
+        final PhEyeFilter filter = new PhEyeFilter(filterConfiguration, configuration, false, new HashMap<>(),
                 FilterType.PH_EYE, httpClient);
 
         return filter.filter(new DefaultContextService(), null, "context", 0, INPUT).getSpans();

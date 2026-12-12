@@ -37,6 +37,7 @@ import java.util.Collection;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.TreeMap;
@@ -110,6 +111,17 @@ public class PhEyeFilter extends NerFilter {
 
         return new RemotePhEyeDetector(phEyeConfiguration, httpClient);
 
+    }
+
+    /**
+     * A PhEye span's classification is the model's label, and a {@code REDACT} strategy prints that label in
+     * lower case for {@code %t}. The no-strategy default does the same, so a policy gets the same placeholder
+     * with or without a strategy, instead of one naming the filter itself ({@code pheye}).
+     */
+    @Override
+    protected String defaultRedactionType(final String classification) {
+        return StringUtils.isBlank(classification) ? super.defaultRedactionType(classification)
+                : classification.toLowerCase(Locale.ROOT);
     }
 
     @Override
