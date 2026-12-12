@@ -39,7 +39,12 @@ import java.util.regex.Pattern;
 public class IbanCodeFilter extends RegexFilter {
 
     // An IBAN with no spaces: the country code, the check digits, and up to 30 more characters.
-    private static final String COMPACT_IBAN = "[A-Z]{2}[0-9]{2}[A-Z0-9]{1,30}";
+    private static final String COMPACT_IBAN = "[A-Z]{2}\\d{2}[A-Z0-9]{1,30}";
+
+    // The same, but at least 15 characters long, the shortest any country's IBAN is. The allowSpaces pattern
+    // uses it, so a shorter value such as FY2024Q3 or CA90210 is not a candidate there, even when
+    // onlyValidIBANCodes is off and nothing validates it.
+    private static final String COMPACT_IBAN_MIN_LENGTH = "[A-Z]{2}\\d{2}[A-Z0-9]{11,30}";
 
     private static final Pattern COMPACT_IBAN_PATTERN = Pattern.compile("\\b" + COMPACT_IBAN + "\\b", Pattern.CASE_INSENSITIVE);
 
@@ -128,7 +133,7 @@ public class IbanCodeFilter extends RegexFilter {
             final int rest = length - 4;
 
             final StringBuilder alternative = new StringBuilder()
-                    .append("(?:").append(String.join("|", countries)).append(")[0-9]{2}")
+                    .append("(?:").append(String.join("|", countries)).append(")\\d{2}")
                     .append("(?:\\s?[A-Z0-9]{4}){").append(rest / 4).append('}');
 
             if(rest % 4 != 0) {
@@ -139,10 +144,10 @@ public class IbanCodeFilter extends RegexFilter {
 
         });
 
-        alternatives.add(COMPACT_IBAN);
+        alternatives.add(COMPACT_IBAN_MIN_LENGTH);
 
         // The lookahead passes over words that cannot start an IBAN before any alternative is tried.
-        return "\\b(?=[A-Z]{2}[0-9]{2})(?:" + alternatives + ")\\b";
+        return "\\b(?=[A-Z]{2}\\d{2})(?:" + alternatives + ")\\b";
 
     }
 

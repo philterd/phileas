@@ -226,4 +226,18 @@ public class IbanCodeFilterTest extends AbstractFilterTest {
         Assertions.assertEquals(List.of(iban), spanTexts(true, true, "pay to " + iban + " today"), iban);
     }
 
+    // No IBAN is shorter than 15 characters, so with allowSpaces on, shorter values that start with two
+    // letters and two digits are not candidates, even when onlyValidIBANCodes is off and nothing validates them.
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "results for FY2024Q3 were filed",
+            "order AB12C shipped",
+            "ship to CA90210 today",
+            "part DE2024 is in stock",
+            "pay to DE271002 0030 0012 3456 7 today"
+    })
+    public void aValueShorterThanAnyIbanIsNotDetected(final String text) throws Exception {
+        Assertions.assertEquals(List.of(), spanTexts(false, true, text), text);
+    }
+
 }
