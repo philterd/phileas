@@ -63,13 +63,17 @@ public class ItinFilter extends RegexFilter {
                 new String[]{"9", digit, digit}, new String[]{digit, digit}, new String[]{digit, digit, digit, digit}));
         final FilterPattern itin2 = new FilterPattern.FilterPatternBuilder(spacedPattern, IdentifierSeparators.SPACED_DIGITS_CONFIDENCE).build();
 
+        // Dots between the groups, at a lower confidence. See issue #600.
+        final Pattern dottedPattern = Pattern.compile("(?<!\\w)" + IdentifierSeparators.dotted("9\\d{2}", "\\d{2}", "\\d{4}") + "(?!\\w)");
+        final FilterPattern itin3 = new FilterPattern.FilterPatternBuilder(dottedPattern, IdentifierSeparators.DOTTED_CONFIDENCE).build();
+
         this.contextualTerms = new HashSet<>();
         this.contextualTerms.add("itin");
         this.contextualTerms.add("tin");
         this.contextualTerms.add("taxpayer");
         this.contextualTerms.add("tax");
 
-        this.analyzer = new Analyzer(contextualTerms, itin1, itin2);
+        this.analyzer = new Analyzer(contextualTerms, itin1, itin2, itin3);
 
     }
 

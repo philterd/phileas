@@ -307,4 +307,37 @@ public class ItinFilterTest extends AbstractFilterTest {
 
     }
 
+    @Test
+    public void filterItinSpaceBeforeAHyphenAndDotSeparators() throws Exception {
+
+        // https://github.com/philterd/phileas/issues/600
+        final ItinFilter filter = filter(false);
+
+        for (final String itin : List.of("912 - 70 - 1234", "912.70.1234")) {
+            final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "The number is " + itin + " today.");
+            Assertions.assertEquals(1, filtered.getSpans().size(), itin);
+            Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 14, 14 + itin.length(), FilterType.ITIN), itin);
+            Assertions.assertEquals(itin, filtered.getSpans().get(0).getText());
+        }
+
+        // onlyValidRanges reads the digits of either form: 93 is used for ATINs.
+        Assertions.assertEquals(1, filter(true).filter(contextService, getPolicy(), "context", PIECE, "the itin is 912.70.1234.").getSpans().size());
+        Assertions.assertEquals(0, filter(true).filter(contextService, getPolicy(), "context", PIECE, "the itin is 912.93.1234.").getSpans().size());
+        Assertions.assertEquals(0, filter(true).filter(contextService, getPolicy(), "context", PIECE, "the itin is 912 - 93 - 1234.").getSpans().size());
+
+        for (final String input : List.of("Running version 1.2.3 today.", "The total is 4567.89 today.", "The number is 912.70-1234 today.",
+                "The number is 912 - 70 1234 today.", "The number is 912/70/1234 today.", "Running version 1.912.70.1234 today.",
+                "Running version 912.70.1234.5 today.")) {
+            Assertions.assertEquals(0, filter.filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size(), input);
+        }
+
+    }
+
+    // https://github.com/philterd/phileas/issues/600
+    @Test
+    public void filterItinDottedConfidence() throws Exception {
+        Assertions.assertEquals(0.70, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The number is 912.70.1234 today.").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.75, filter(false).filter(contextService, getPolicy(), "context", PIECE, "My itin is 912.70.1234 today.").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.90, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The number is 912-70-1234 today.").getSpans().get(0).getConfidence(), 0.0001);
+    }
 }

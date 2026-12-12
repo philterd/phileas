@@ -36,7 +36,10 @@ public class SsnFilter extends RegexFilter {
 
         // Between the groups of an SSN: both a hyphen or hyphen substitute, wrapped or not, both one
         // horizontal space, or both nothing.
-        final String ssn = IdentifierSeparators.join("(?!000|666)[0-8]\\d{2}", "(?!00)\\d{2}", "(?!0000)\\d{4}");
+        final String area = "(?!000|666)[0-8]\\d{2}";
+        final String group = "(?!00)\\d{2}";
+        final String serial = "(?!0000)\\d{4}";
+        final String ssn = IdentifierSeparators.join(area, group, serial);
 
         // A match may not begin or end partway through a longer run of digits: that is what let a
         // fragment straddling two unseparated SSNs match while neither SSN did. Repeating the SSN
@@ -56,13 +59,17 @@ public class SsnFilter extends RegexFilter {
                 new String[]{"(?!0\\h0\\h0\\h0)" + digit, digit, digit, digit}));
         final FilterPattern ssn2 = new FilterPattern.FilterPatternBuilder(spacedPattern, IdentifierSeparators.SPACED_DIGITS_CONFIDENCE).build();
 
+        // Dots between the groups, at a lower confidence. See issue #600.
+        final Pattern dottedPattern = Pattern.compile("(?<!\\w)" + IdentifierSeparators.dotted(area, group, serial) + "(?!\\w)");
+        final FilterPattern ssn3 = new FilterPattern.FilterPatternBuilder(dottedPattern, IdentifierSeparators.DOTTED_CONFIDENCE).build();
+
         this.contextualTerms = new HashSet<>();
         this.contextualTerms.add("ssn");
         // Two words, so "social insurance", a Canadian SIN term, does not also raise an SSN.
         this.contextualTerms.add("social security");
         this.contextualTerms.add("ssid");
 
-        this.analyzer = new Analyzer(contextualTerms, ssn1, ssn2);
+        this.analyzer = new Analyzer(contextualTerms, ssn1, ssn2, ssn3);
 
     }
 

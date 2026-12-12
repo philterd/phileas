@@ -285,4 +285,44 @@ public class EinFilterTest extends AbstractFilterTest {
 
     }
 
+    @Test
+    public void filterEinSpaceBeforeAHyphenAndDotSeparator() throws Exception {
+
+        // https://github.com/philterd/phileas/issues/600
+        for (final String ein : List.of("12 - 3456789", "12.3456789", "12 ‑ 3456789", "12 -\n3456789")) {
+            final Filtered filtered = filter(false).filter(contextService, getPolicy(), "context", PIECE, "The number is " + ein + " today.");
+            Assertions.assertEquals(1, filtered.getSpans().size(), ein);
+            Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 14, 14 + ein.length(), FilterType.EIN), ein);
+            Assertions.assertEquals(ein, filtered.getSpans().get(0).getText());
+        }
+
+        // A period that ends the sentence is not part of the EIN.
+        final Filtered end = filter(false).filter(contextService, getPolicy(), "context", PIECE, "the ein is 12.3456789.");
+        Assertions.assertEquals(1, end.getSpans().size());
+        Assertions.assertEquals("12.3456789", end.getSpans().get(0).getText());
+
+        // onlyValidPrefixes reads the prefix of either form: 07 is not an IRS-issued prefix.
+        for (final String ein : List.of("07.1234567", "07 - 1234567")) {
+            Assertions.assertEquals(0, filter(true).filter(contextService, getPolicy(), "context", PIECE, "the ein is " + ein + ".").getSpans().size(), ein);
+            Assertions.assertEquals(1, filter(false).filter(contextService, getPolicy(), "context", PIECE, "the ein is " + ein + ".").getSpans().size(), ein);
+        }
+
+        // A version string, a decimal amount, a decimal with more or fewer digits, a value inside a longer
+        // dotted token, and a slash.
+        for (final String input : List.of("Running version 1.2.3 today.", "The total is 4567.89 today.", "The total is 12.34567890 today.",
+                "The total is 123.3456789 today.", "The total is 12.345678 today.", "Running version 1.12.3456789 today.",
+                "Running version 12.3456789.5 today.", "The number is 12/3456789 today.")) {
+            Assertions.assertEquals(0, filter(false).filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size(), input);
+        }
+
+    }
+
+    // A decimal such as a map coordinate has a dotted EIN's shape, so the dotted form has a lower confidence.
+    // https://github.com/philterd/phileas/issues/600
+    @Test
+    public void filterEinDottedConfidence() throws Exception {
+        Assertions.assertEquals(0.70, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The office is at 40.7127753 north.").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.75, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The ein is 12.3456789 today.").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.90, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The number is 12 - 3456789 today.").getSpans().get(0).getConfidence(), 0.0001);
+    }
 }
