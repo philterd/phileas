@@ -12,18 +12,29 @@ The filter's contextual terms are `ssn`, `social security`, and `ssid`. A value 
 
 ### Separators
 
-Between the digit groups of an SSN the filter accepts a hyphen, a single horizontal whitespace
-character (a space, a tab, or a non-breaking space), or nothing at all. In place of the ASCII
-hyphen it also accepts the soft hyphen (U+00AD), the dashes U+2010 through U+2015 (which include
-the non-breaking hyphen U+2011), the minus sign (U+2212), and the small and fullwidth hyphen-minus
-forms (U+FE58, U+FE63, U+FF0D).
+Between the digit groups of an SSN the filter accepts a hyphen, a dot, a single horizontal
+whitespace character (a space, a tab, or a non-breaking space), or nothing at all. In place of the
+ASCII hyphen it also accepts the soft hyphen (U+00AD), the dashes U+2010 through U+2015 (which
+include the non-breaking hyphen U+2011), the minus sign (U+2212), and the small and fullwidth
+hyphen-minus forms (U+FE58, U+FE63, U+FF0D). A hyphen may have horizontal whitespace before it, after
+it, or both, as in `123 - 45 - 6789`, which OCR output often gives.
 
-Both separators must be the same kind: both hyphens, both single whitespace characters, or both
-absent. So `123-45-6789`, `123 45 6789`, and `123456789` are detected, but `123-456789`,
-`12345-6789`, and `123 45-6789` are not. This keeps a ZIP+4 code such as `52168-1208` from being
-reported as an SSN. The two hyphens may be different hyphen characters, such as an ASCII hyphen
-and a non-breaking hyphen. The [ITIN](itin.md) and [Canadian SIN](canada-sin.md) filters follow
-the same rule.
+Both separators must be the same kind: both hyphens, both dots, both single whitespace characters,
+or both absent. So `123-45-6789`, `123 - 45 - 6789`, `123.45.6789`, `123 45 6789`, and `123456789`
+are detected, but `123-456789`, `12345-6789`, `123 45-6789`, and `123.45-6789` are not. This keeps a
+ZIP+4 code such as `52168-1208` from being reported as an SSN. The two hyphens may be different
+hyphen characters, such as an ASCII hyphen and a non-breaking hyphen. The [ITIN](itin.md) and
+[Canadian SIN](canada-sin.md) filters follow the same rule.
+
+A dotted identifier may not be part of a longer run of dotted numbers, such as an IP address or a
+version string: `123.45.6789` in `10.123.45.6789` or `123.45.6789.1` is not detected. A period that
+ends a sentence is not part of the span. Slashes are not accepted between groups, because digit
+groups joined by slashes are far more often dates, fractions, or case and reference numbers.
+
+Ordinary numbers can take a dotted identifier's shape, so a dotted value has a confidence of `0.7`
+instead of the `0.9` of the hyphenated, spaced, and unformatted forms. A contextual term near it, such
+as an `SSN` label, raises it by `0.05` to `0.75`, so a strategy with the condition `confidence >= 0.75`
+redacts a dotted value only when a term is near it, and still redacts the other forms.
 
 An identifier wrapped across a line break is detected when the break follows a hyphen:
 
@@ -69,8 +80,9 @@ the space is wider, as with small digits in wide boxes or extra space between gr
 separate pieces (see [How a PDF's Text Is Read](../../pdf.md#how-a-pdfs-text-is-read)), so the SSN may not be detected.
 
 Any nine single digits written this way match, such as a row of scores in a table, so these spans
-have a confidence of `0.75` instead of the `0.9` of the other forms. A strategy condition can tell
-them apart: a strategy with the condition `confidence >= 0.9` applies only to the other forms. A
+have a confidence of `0.75` instead of the `0.9` of the hyphenated, spaced, and unformatted forms. A
+strategy condition can tell them apart: a strategy with the condition `confidence >= 0.9` applies only
+to those forms. A
 contextual term near a value, such as an `SSN` label, raises its confidence by `0.05` (see
 [Filters](../../filters.md)), to `0.8` for this form, so such a condition still leaves an SSN written
 one digit to a box in a form field unredacted.

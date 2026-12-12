@@ -2,9 +2,9 @@
 
 ## Filter
 
-This filter identifies Canadian Social Insurance Numbers (SIN): nine digits, unformatted (`046454286`) or in three groups of three separated by a hyphen or a single space (`046-454-286`, `046 454 286`). Detected values are reported with the span type `canada-sin`.
+This filter identifies Canadian Social Insurance Numbers (SIN): nine digits, unformatted (`046454286`) or in three groups of three separated by a hyphen, a dot, or a single space (`046-454-286`, `046.454.286`, `046 454 286`). Detected values are reported with the span type `canada-sin`.
 
-The filter accepts the same separators as the [SSN filter](ssns-and-tins.md), including the Unicode hyphen substitutes, and the same line-wrap handling, so `046-454-` at the end of one line followed by `286` on the next is detected as one SIN. A match may not begin or end partway through a longer run of digits.
+The filter accepts the same separators as the [SSN filter](ssns-and-tins.md), including the Unicode hyphen substitutes, whitespace around a hyphen (`046 - 454 - 286`), and the same line-wrap handling, so `046-454-` at the end of one line followed by `286` on the next is detected as one SIN. A match may not begin or end partway through a longer run of digits, and a dotted SIN may not be part of a longer run of dotted numbers, such as an IP address. A nine-digit number written with dots or spaces between its thousands, such as `123.456.789`, has the same form as a SIN and is detected when it passes the Luhn check. A dotted value has a confidence of `0.7` instead of `0.9`, and `0.75` with a contextual term such as `SIN` near it, so a strategy with the condition `confidence >= 0.75` redacts a dotted value only when a term is near it.
 
 Every match must pass the Luhn (mod 10) check. There is no option to turn the check off. SINs beginning with 9, which are issued to temporary residents, are detected like any other.
 

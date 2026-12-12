@@ -57,13 +57,18 @@ public class CanadaSinFilter extends RegexFilter {
         final Pattern sinPattern = Pattern.compile("(?<!\\w)" + IdentifierSeparators.join("\\d{3}", "\\d{3}", "\\d{3}") + "(?!\\w)");
         final FilterPattern sin1 = new FilterPattern.FilterPatternBuilder(sinPattern, 0.90).build();
 
+        // Dots between the groups, at a lower confidence: an amount with dots between its thousands has the
+        // same shape. See issue #600.
+        final Pattern dottedPattern = Pattern.compile("(?<!\\w)" + IdentifierSeparators.dotted("\\d{3}", "\\d{3}", "\\d{3}") + "(?!\\w)");
+        final FilterPattern sin2 = new FilterPattern.FilterPatternBuilder(dottedPattern, IdentifierSeparators.DOTTED_CONFIDENCE).build();
+
         this.contextualTerms = new HashSet<>();
         this.contextualTerms.add("sin");
         this.contextualTerms.add("social insurance");
         this.contextualTerms.add("nas");
         this.contextualTerms.add("assurance sociale");
 
-        this.analyzer = new Analyzer(contextualTerms, sin1);
+        this.analyzer = new Analyzer(contextualTerms, sin1, sin2);
 
     }
 
