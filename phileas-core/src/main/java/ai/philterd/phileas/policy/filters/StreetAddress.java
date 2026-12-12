@@ -20,6 +20,7 @@ import com.google.gson.annotations.Expose;
 import com.google.gson.annotations.SerializedName;
 
 import java.util.List;
+import java.util.Map;
 
 public class StreetAddress extends AbstractFilter {
 
@@ -27,12 +28,42 @@ public class StreetAddress extends AbstractFilter {
     @Expose
     private List<StreetAddressFilterStrategy> streetAddressFilterStrategies;
 
+    /**
+     * Cue words that decide whether an address is residential or organizational, by class.
+     */
+    @SerializedName("classCues")
+    @Expose
+    private Map<String, ClassCueWords> classCues;
+
+    /**
+     * Questions for a decision model about the addresses the cue words leave unsettled. At most one.
+     */
+    @SerializedName("classifications")
+    @Expose
+    private List<StreetAddressClassification> classifications;
+
     public List<StreetAddressFilterStrategy> getStreetAddressFilterStrategies() {
         return streetAddressFilterStrategies;
     }
 
     public void setStreetAddressFilterStrategies(List<StreetAddressFilterStrategy> streetAddressFilterStrategies) {
         this.streetAddressFilterStrategies = streetAddressFilterStrategies;
+    }
+
+    public Map<String, ClassCueWords> getClassCues() {
+        return classCues;
+    }
+
+    public void setClassCues(Map<String, ClassCueWords> classCues) {
+        this.classCues = classCues;
+    }
+
+    public List<StreetAddressClassification> getClassifications() {
+        return classifications;
+    }
+
+    public void setClassifications(List<StreetAddressClassification> classifications) {
+        this.classifications = classifications;
     }
 
 }

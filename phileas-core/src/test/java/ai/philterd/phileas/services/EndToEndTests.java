@@ -874,7 +874,7 @@ public class EndToEndTests {
         // after a satisfied clause it was ignored, so the strategy applied more widely than written.
         final String[][] cases = {
                 {"token is \\\"SECRET-123\\\"", "Strategy 1 of the ssn filter has a condition that is not supported: token is "
-                        + "compares with \"birthdate\", \"deathdate\", or \"birthdate or deathdate\" only."},
+                        + "applies only to the date, street address, and zip code filters."},
                 {"token == \\\"123-45-6789\\\" and context startswith \\\"c\\\"", "Strategy 1 of the ssn filter has a condition "
                         + "that is not supported: context supports == and !=, not startswith."},
                 {"population > 4500", "Strategy 1 of the ssn filter has a condition that is not supported: population applies "

@@ -23,12 +23,14 @@ import ai.philterd.phileas.policy.config.Word;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -53,6 +55,26 @@ public final class RtfRedactor {
 
     /** A redacted document and the redactions made in it. */
     public record Result(byte[] document, List<Span> spans) {
+
+        // A record compares an array by reference; these compare the document's bytes.
+        @Override
+        public boolean equals(final Object o) {
+            return this == o || o instanceof Result other
+                    && Arrays.equals(document, other.document)
+                    && Objects.equals(spans, other.spans);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(spans) + Arrays.hashCode(document);
+        }
+
+        @Override
+        public String toString() {
+            return "Result[document=" + (document == null ? "null" : document.length + " bytes")
+                    + ", spans=" + spans
+                    + "]";
+        }
     }
 
     /** Segment labels of an RTF document's redacted text. */

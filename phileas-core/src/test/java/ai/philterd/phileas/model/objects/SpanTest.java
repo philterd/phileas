@@ -32,6 +32,7 @@ import java.nio.charset.Charset;
 import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Set;
 
 public class SpanTest {
 
@@ -765,6 +766,69 @@ public class SpanTest {
 
         Assertions.assertEquals(1, kept.size());
         Assertions.assertEquals(FilterType.DEVICE_IDENTIFIER, kept.get(0).getFilterType());
+
+    }
+
+    @Test
+    public void aSpanYieldsOnlyToASpanThatCoversItWhole() {
+
+        final Span memberId = Span.make(10, 19, FilterType.HEALTH_PLAN_MEMBER_ID, "context", 0.9, "XJ4417203", "***",
+                "salt", false, true, new String[0], 0);
+        memberId.setYieldsTo(Set.of(FilterType.PHONE_NUMBER));
+
+        // A phone number inside the member ID does not outrank it.
+        final Span inside = Span.make(12, 19, FilterType.PHONE_NUMBER, "context", 0.6, "4417203", "***", "salt",
+                false, true, new String[0], 0);
+        Assertions.assertEquals(2, Span.dropYieldingSpans(List.of(memberId, inside)).size());
+
+        // A phone number covering the same text does.
+        final Span same = Span.make(10, 19, FilterType.PHONE_NUMBER, "context", 0.6, "XJ4417203", "***", "salt",
+                false, true, new String[0], 0);
+        Assertions.assertEquals(List.of(same), Span.dropYieldingSpans(List.of(memberId, same)));
+
+        // So does one that extends past it.
+        final Span longer = Span.make(7, 21, FilterType.PHONE_NUMBER, "context", 0.6, "ID XJ4417203 x", "***", "salt",
+                false, true, new String[0], 0);
+        Assertions.assertEquals(List.of(longer), Span.dropYieldingSpans(List.of(memberId, longer)));
+
+        // One that only overlaps its end does not.
+        final Span partly = Span.make(15, 25, FilterType.PHONE_NUMBER, "context", 0.6, "7203 55512", "***", "salt",
+                false, true, new String[0], 0);
+        Assertions.assertEquals(2, Span.dropYieldingSpans(List.of(memberId, partly)).size());
+
+    }
+
+    @Test
+    public void aValueFoundByACueWordIsRedactedWholeAroundAValidatedSpan() {
+
+        // A validated span inside the value, even at a higher confidence, does not leave part of the value.
+        final String input = "MRN XJ123456789 on file.";
+        final Span mrn = Span.make(4, 15, FilterType.MEDICAL_RECORD_NUMBER, "context", 0.9, "XJ123456789", "***",
+                "salt", false, true, new String[0], 0);
+        mrn.setYieldsTo(Set.of(FilterType.SSN));
+        final Span ssn = Span.make(6, 15, FilterType.SSN, "context", 1.0, "123456789", "***", "salt",
+                false, true, new String[0], 0);
+
+        final List<Span> resolved = Span.resolveOverlappingSpans(List.of(mrn, ssn), input);
+        Assertions.assertEquals(1, resolved.size());
+        Assertions.assertEquals(FilterType.MEDICAL_RECORD_NUMBER, resolved.get(0).getFilterType());
+        Assertions.assertEquals("XJ123456789", resolved.get(0).getText());
+
+        // A validated span over the value's end is kept for the text after the value (from 11, past the space),
+        // and the value is kept whole.
+        final String input2 = "MRN XJ4817 2055512 ok";
+        final Span mrn2 = Span.make(4, 10, FilterType.MEDICAL_RECORD_NUMBER, "context", 0.9, "XJ4817", "***",
+                "salt", false, true, new String[0], 0);
+        mrn2.setYieldsTo(Set.of(FilterType.PHONE_NUMBER));
+        final Span phone = Span.make(6, 18, FilterType.PHONE_NUMBER, "context", 0.6, "4817 2055512", "***", "salt",
+                false, true, new String[0], 0);
+
+        final List<Span> resolved2 = Span.resolveOverlappingSpans(List.of(mrn2, phone), input2);
+        Assertions.assertEquals(2, resolved2.size());
+        Assertions.assertEquals("XJ4817", resolved2.get(0).getText());
+        Assertions.assertEquals(FilterType.PHONE_NUMBER, resolved2.get(1).getFilterType());
+        Assertions.assertEquals(11, resolved2.get(1).getCharacterStart());
+        Assertions.assertEquals(18, resolved2.get(1).getCharacterEnd());
 
     }
 

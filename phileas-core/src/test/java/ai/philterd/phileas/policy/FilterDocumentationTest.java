@@ -16,6 +16,8 @@
 package ai.philterd.phileas.policy;
 
 import ai.philterd.phileas.model.conditions.ParserListener;
+import ai.philterd.phileas.model.filtering.FilterType;
+import ai.philterd.phileas.policy.filters.ClassCueWords;
 import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -149,6 +151,13 @@ public class FilterDocumentationTest {
                     final Class<?> policyClass = listElementType(fieldNamed(Identifiers.class, filter));
                     read.addAll(serializedNames(policyClass, new HashSet<>()));
                     read.addAll(serializedNames(strategyClass(policyClass), new HashSet<>()));
+                    if (read.contains("classCues")) {
+                        read.addAll(serializedNames(ClassCueWords.class, new HashSet<>()));
+                    }
+                    // A classification names a classifier from the policy's top-level classifiers.
+                    if (read.contains("classifications")) {
+                        read.addAll(serializedNames(Classifier.class, new HashSet<>()));
+                    }
                 }
             }
 
@@ -177,6 +186,9 @@ public class FilterDocumentationTest {
 
     }
 
+    /** The filters whose values have classes, for {@code token is}. */
+    private static final Set<FilterType> CLASSIFIED = Set.of(FilterType.DATE, FilterType.STREET_ADDRESS, FilterType.ZIP_CODE);
+
     @Test
     public void everyDocumentedConditionOperatorBehavesAsDocumented() throws Exception {
 
@@ -198,7 +210,15 @@ public class FilterDocumentationTest {
             for (final String field : List.of("TOKEN", "CONTEXT", "CONFIDENCE")) {
                 for (final String operator : conditionOperators(content, field)) {
                     checked++;
+                    final boolean isClassTest = operator.equals("is") || operator.equals("is not");
+                    if (isClassTest && strategies.stream().noneMatch(strategy -> CLASSIFIED.contains(strategy.getFilterType()))) {
+                        wrong.add(FILTER_PAGES.relativize(page) + ": no filter on the page has classes for token " + operator);
+                    }
                     for (final AbstractFilterStrategy strategy : strategies) {
+                        // A page's examples may also use another filter, such as medicalRecordNumber on the dates page.
+                        if (isClassTest && !CLASSIFIED.contains(strategy.getFilterType())) {
+                            continue;
+                        }
                         final String problem = check(strategy, field, operator);
                         if (problem != null) {
                             wrong.add(FILTER_PAGES.relativize(page) + ": " + field.toLowerCase(Locale.ROOT) + " " + operator
@@ -230,8 +250,18 @@ public class FilterDocumentationTest {
             case "TOKEN" -> {
 
                 if (operator.equals("is") || operator.equals("is not")) {
-                    // Whether the date is a birth or death date depends on the words around it; the
-                    // operator must at least be satisfiable.
+                    // A value's class depends on the words around it; the operator must at least be satisfiable.
+                    if (strategy.getFilterType() != FilterType.DATE) {
+                        for (final String name : new String[]{"residential", "organizational", "role-unknown"}) {
+                            final String condition = "token " + operator + " \"" + name + "\"";
+                            final boolean in = strategy.evaluateCondition(policy, "context", "x", noWindow, condition, 0.9, Set.of(name));
+                            final boolean out = strategy.evaluateCondition(policy, "context", "x", noWindow, condition, 0.9, Set.of("other"));
+                            if (in != operator.equals("is") || out == in) {
+                                return "gives " + in + " for an address that is " + name;
+                            }
+                        }
+                        return null;
+                    }
                     for (final String value : new String[]{"birthdate", "deathdate", "birthdate or deathdate"}) {
                         for (final String[] window : new String[][]{{}, {"he", "was", "born", "on"}, {"she", "died", "on"}}) {
                             if (strategy.evaluateCondition(policy, "context", "x", window, "token " + operator + " \"" + value + "\"", 0.9)) {

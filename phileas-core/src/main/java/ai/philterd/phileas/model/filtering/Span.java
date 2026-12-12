@@ -79,6 +79,10 @@ public final class Span {
     @Expose
     private int priority;
 
+    // How the value's class was decided, when its filter asks a decision model; otherwise null.
+    @Expose
+    private ClassDecision classDecision;
+
     // Redaction bar color from the applying strategy. Only used when rendering a PDF.
     private transient String color;
 
@@ -95,8 +99,8 @@ public final class Span {
     // Whether the span should always pass validation.
     private transient boolean alwaysValid = false;
 
-    // Filter types this span gives way to: it is dropped where it overlaps a span of one of them that
-    // changes the text. Used for values found only by a cue word, which a validated filter outranks.
+    // Filter types this span gives way to: it is dropped where a span of one of them that changes the text
+    // covers it whole. Used for values found only by a cue word, which a validated filter covering them outranks.
     private transient Set<FilterType> yieldsTo = Collections.emptySet();
 
     // The cue word the span's value was found after, or null if it was not found by a cue word.
@@ -212,6 +216,7 @@ public final class Span {
         copy.setPageAssignment(pageAssignment);
         copy.setYieldsTo(yieldsTo);
         copy.setCue(cue);
+        copy.setClassDecision(classDecision);
         copy.setReplacer(replacer);
         copy.setMatchedText(matchedText);
         copy.pending = pending;
@@ -592,13 +597,18 @@ public final class Span {
                 && other.cue.isNearerThan(span.cue);
     }
 
+    // Whether the outer span covers all of the inner span's text.
+    private static boolean covers(final Span outer, final Span inner) {
+        return outer.getCharacterStart() <= inner.getCharacterStart() && outer.getCharacterEnd() >= inner.getCharacterEnd();
+    }
+
     private static boolean changesText(final Span span) {
         return span.isApplied() && !span.isIgnored();
     }
 
     /**
-     * The spans without those that overlap a span, changing the text, of a type they yield to (see
-     * {@link #setYieldsTo(Set)}), or of another filter type found after a nearer cue word (see
+     * The spans without those that are covered whole by a span, changing the text, of a type they yield to (see
+     * {@link #setYieldsTo(Set)}), or that overlap a span of another filter type found after a nearer cue word (see
      * {@link #setCue(Cue)}). A span that changes no text does not outrank one of another filter, as in the
      * rest of the resolution. The given list is not modified.
      * @param spans A list of {@link Span spans}.
@@ -616,10 +626,9 @@ public final class Span {
 
             final boolean yields = (!span.yieldsTo.isEmpty() || span.cue != null) && spans.stream().anyMatch(other ->
                     other != span
-                            && (span.yieldsTo.contains(other.getFilterType()) || hasNearerCue(other, span))
                             && changesText(other)
-                            && other.getCharacterStart() < span.getCharacterEnd()
-                            && span.getCharacterStart() < other.getCharacterEnd());
+                            && ((span.yieldsTo.contains(other.getFilterType()) && covers(other, span))
+                                || (hasNearerCue(other, span) && overlaps(other, span))));
 
             if (!yields) {
                 kept.add(span);
@@ -748,6 +757,7 @@ public final class Span {
                 append(ignored).
                 append(applied).
                 append(classification).
+                append(classDecision).
                 append(priority).
                 append(lowerLeftX).
                 append(lowerLeftY).
@@ -801,6 +811,7 @@ public final class Span {
                 .append(replacement, span.replacement)
                 .append(salt, span.salt)
                 .append(classification, span.classification)
+                .append(classDecision, span.classDecision)
                 .append(pageAssignment, span.pageAssignment)
                 .isEquals();
 
@@ -940,7 +951,7 @@ public final class Span {
     }
 
     /**
-     * The filter types this span gives way to where it overlaps a span of one of them.
+     * The filter types this span gives way to where a span of one of them covers it whole.
      * @return The filter types, empty when it gives way to none.
      */
     public Set<FilterType> getYieldsTo() {
@@ -948,8 +959,9 @@ public final class Span {
     }
 
     /**
-     * Sets the filter types this span gives way to: when overlaps are resolved, it is dropped where it
-     * overlaps a span of one of these types that changes the text.
+     * Sets the filter types this span gives way to: when overlaps are resolved, it is dropped where a span of
+     * one of these types that changes the text covers it whole. A span of one of these types inside it does not
+     * outrank it, so no part of it is left in the text.
      * @param yieldsTo The filter types.
      */
     public void setYieldsTo(final Set<FilterType> yieldsTo) {
@@ -971,6 +983,22 @@ public final class Span {
      */
     public void setCue(final Cue cue) {
         this.cue = cue;
+    }
+
+    /**
+     * How the value's class was decided.
+     * @return The decision, or null unless the span's filter asks a decision model.
+     */
+    public ClassDecision getClassDecision() {
+        return classDecision;
+    }
+
+    /**
+     * Sets how the value's class was decided.
+     * @param classDecision The decision.
+     */
+    public void setClassDecision(final ClassDecision classDecision) {
+        this.classDecision = classDecision;
     }
 
     /**

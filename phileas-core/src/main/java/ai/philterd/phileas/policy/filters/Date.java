@@ -20,6 +20,7 @@ import com.google.gson.annotations.Expose;
 import com.google.gson.annotations.SerializedName;
 
 import java.util.List;
+import java.util.Map;
 
 public class Date extends AbstractFilter {
 
@@ -30,6 +31,13 @@ public class Date extends AbstractFilter {
     @SerializedName("dateFilterStrategies")
     @Expose
     private List<DateFilterStrategy> dateFilterStrategies;
+
+    /**
+     * Cue words that decide whether a date is a birthdate or a deathdate, by class.
+     */
+    @SerializedName("classCues")
+    @Expose
+    private Map<String, ClassCueWords> classCues;
 
     public List<DateFilterStrategy> getDateFilterStrategies() {
         return dateFilterStrategies;
@@ -45,6 +53,14 @@ public class Date extends AbstractFilter {
 
     public boolean isOnlyValidDates() {
         return onlyValidDates;
+    }
+
+    public Map<String, ClassCueWords> getClassCues() {
+        return classCues;
+    }
+
+    public void setClassCues(Map<String, ClassCueWords> classCues) {
+        this.classCues = classCues;
     }
 
 }

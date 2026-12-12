@@ -81,6 +81,9 @@ public class AgeFilter extends RegexFilter {
     // "aged 6 to 130 months", where a larger number is still a real age. It is not followed by a slash and a digit,
     // or by a hyphen and a digit unless another age follows the hyphen, as in "ages 3-5-7", so it is matched whole
     // or not at all.
+    // Sonar reads the hyphen lookahead as never true, but it is true for a hyphen and a number that is not an
+    // age, as in "-2020".
+    @SuppressWarnings("java:S6002")
     private static final String NEXT_AGE = "(?:" + BOUNDED_AGE + "\\b(?!/\\d)(?!-(?!" + BOUNDED_AGE + "\\b)\\d)"
             + "|\\d+(?:\\.\\d+)?(?=\\s*" + SMALL_UNIT + "\\b))";
 

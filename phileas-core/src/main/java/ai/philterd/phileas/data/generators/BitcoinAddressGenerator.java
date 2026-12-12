@@ -192,7 +192,7 @@ public class BitcoinAddressGenerator implements DataGenerator.Generator<String> 
         int checksum = 1;
         for (final byte value : values) {
             final int top = checksum >>> 25;
-            checksum = ((checksum & 0x1ffffff) << 5) ^ value;
+            checksum = ((checksum & 0x1ffffff) << 5) ^ (value & 0xff);
             for (int i = 0; i < 5; i++) {
                 if (((top >> i) & 1) == 1) {
                     checksum ^= BECH32_GENERATOR[i];

@@ -30,8 +30,10 @@ import java.util.regex.Pattern;
  */
 public final class WordsSplitter {
 
+    // The repetition is possessive so a long hyphenated run does not overflow the stack. Nothing follows it,
+    // so it never gives anything back, and the words are the same as with Python's greedy one.
     private static final Pattern PATTERN =
-            Pattern.compile("\\w+(?:[-_]\\w+)*|\\S", Pattern.UNICODE_CHARACTER_CLASS);
+            Pattern.compile("\\w+(?:[-_]\\w+)*+|\\S", Pattern.UNICODE_CHARACTER_CLASS);
 
     /** A word and its half-open character span [start, end) in the source text. */
     public record Word(String text, int start, int end) {}

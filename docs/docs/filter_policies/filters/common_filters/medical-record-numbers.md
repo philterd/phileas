@@ -14,7 +14,7 @@ A value is detected only when a cue word appears within `windowSize` tokens befo
 
 ### Overlaps
 
-A value detected by a cue word gives way to an overlapping value detected by the [MBI](mbi.md), [SSN](ssns-and-tins.md), [NPI](npi.md), [phone number](phone-numbers.md), or [date](dates.md) filter, whatever the filters' `priority`. A value of one of those filters that is left unchanged, for example because no strategy's condition is satisfied, does not take priority.
+A value detected by a cue word gives way to a value detected by the [MBI](mbi.md), [SSN](ssns-and-tins.md), [NPI](npi.md), [phone number](phone-numbers.md), or [date](dates.md) filter that covers it whole, whatever the filters' `priority`. One that covers only part of it does not, so the value is redacted whole: in `MRN XJ4817205`, `XJ4817205` is a medical record number, although it contains a phone number. A value of one of those filters that is left unchanged, for example because no strategy's condition is satisfied, does not take priority.
 
 Where a value found by this filter's cue word overlaps a value found by another cue word filter, such as the [health plan member ID](health-plan-member-ids.md) filter, the value takes the type of the filter whose cue word is nearest before it, whatever the filters' `priority`. So in `Member ID ABC12345 MRN: 00482913`, `ABC12345` is a member ID and `00482913` is a medical record number. Only the cue words of filters in the policy count. As above, a value that is left unchanged does not take priority.
 

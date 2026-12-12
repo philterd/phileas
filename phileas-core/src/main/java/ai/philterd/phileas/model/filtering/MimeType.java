@@ -70,7 +70,7 @@ public enum MimeType {
      */
     APPLICATION_VND_MS_OUTLOOK("application/vnd.ms-outlook");
 
-    private String value;
+    private final String value;
 
     MimeType(String value) {
         this.value = value;

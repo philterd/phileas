@@ -22,7 +22,10 @@ import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Filtered;
 import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.policy.Policy;
+import ai.philterd.phileas.policy.filters.ClassCueWords;
 import ai.philterd.phileas.services.Analyzer;
+import ai.philterd.phileas.services.classes.DateClassifier;
+import ai.philterd.phileas.services.classes.SurroundingText;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.validators.SpanValidator;
 
@@ -30,6 +33,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -37,6 +41,7 @@ public class DateFilter extends RegexFilter {
 
     private final SpanValidator spanValidator;
     private final boolean onlyValidDates;
+    private final DateClassifier dateClassifier;
 
     // A month-first numeric date format (e.g. M/d/u, MM-dd-uuuu, MM.dd.uuuu) whose month and day
     // components can be swapped to its day-first equivalent. The two delimiters must be identical.
@@ -45,8 +50,21 @@ public class DateFilter extends RegexFilter {
     final private List<String> delimiters = Arrays.asList("-", "/", " ", ".");
 
     public DateFilter(FilterConfiguration filterConfiguration, boolean onlyValidDates, SpanValidator spanValidator) {
+        this(filterConfiguration, onlyValidDates, spanValidator, null);
+    }
+
+    /**
+     * Creates a date filter.
+     * @param filterConfiguration The filter's configuration.
+     * @param onlyValidDates Whether to find only valid dates.
+     * @param spanValidator Decides which dates are valid.
+     * @param classCues The policy's cue words for birth and death dates, or {@code null} for the defaults.
+     */
+    public DateFilter(FilterConfiguration filterConfiguration, boolean onlyValidDates, SpanValidator spanValidator,
+                      Map<String, ClassCueWords> classCues) {
         super(FilterType.DATE, filterConfiguration);
 
+        this.dateClassifier = new DateClassifier(classCues, windowSize);
         this.spanValidator = spanValidator;
         this.onlyValidDates = onlyValidDates;
 
@@ -61,6 +79,16 @@ public class DateFilter extends RegexFilter {
 
         this.analyzer = new Analyzer(contextualTerms, filterPatterns);
 
+    }
+
+    @Override
+    protected SpanClassifier spanClassifier(final String input) {
+        // In a PDF, the line's column, so cue words on the lines around a date count.
+        final SurroundingText around = SurroundingText.of(input);
+        final String text = around.text();
+        final int offset = around.offset();
+        return (start, end) -> dateClassifier.classify(text, start + offset, end + offset,
+                getWindow(text, start + offset, end + offset));
     }
 
     @Override

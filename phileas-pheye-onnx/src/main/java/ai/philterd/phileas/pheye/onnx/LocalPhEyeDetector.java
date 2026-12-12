@@ -31,6 +31,7 @@ import org.apache.logging.log4j.Logger;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -63,8 +64,27 @@ public class LocalPhEyeDetector implements PhEyeDetector {
     // configures, and applies each label's threshold to the spans returned.
     private static final double DEFAULT_THRESHOLD = 0.5;
 
+    // The lowest limit on the tokens of text in a model call. A call of this many needs about 1 GB, and 512 words of
+    // ordinary text are under it in most languages, including those the tokenizer splits into several tokens a word.
+    static final int MIN_TOKEN_LIMIT = 2048;
+
     static final String THREADS_ENV = "PHEYE_ONNX_THREADS";
     static final String THREADS_PROPERTY = "pheye.onnx.threads";
+
+    // A model call with more tokens than this, the prompt's included, is large. Smaller ones need little more memory
+    // than loading the model.
+    static final int LARGE_CALL_TOKENS = 1024;
+
+    static final String LARGE_CALLS_ENV = "PHEYE_ONNX_MAX_LARGE_CALLS";
+    static final String LARGE_CALLS_PROPERTY = "pheye.onnx.max.large.calls";
+
+    static final String CALLS_ENV = "PHEYE_ONNX_MAX_CALLS";
+    static final String CALLS_PROPERTY = "pheye.onnx.max.calls";
+
+    // Two, so that a small call can run beside a large one.
+    static final int MIN_DEFAULT_MAX_CALLS = 2;
+
+    private static CallLimits sharedCallLimits;
 
     static final String DEVICE_ENV = "PHEYE_ONNX_DEVICE";
     static final String DEVICE_PROPERTY = "pheye.onnx.device";
@@ -76,11 +96,16 @@ public class LocalPhEyeDetector implements PhEyeDetector {
     private final OrtEnvironment ortEnvironment;
     private final OrtSession session;
     private final String device;
+    private final CallLimits callLimits;
 
     public LocalPhEyeDetector(final Path modelDir) throws Exception {
 
         // Read first, so a bad value fails before anything is loaded.
         final int cuda = cudaDevice(System::getProperty, System::getenv);
+        final int processors = Runtime.getRuntime().availableProcessors();
+        final int threads = threads(System::getProperty, System::getenv, processors);
+        final int maxCalls = maxCalls(System::getProperty, System::getenv, processors, threads);
+        final int maxLargeCalls = maxLargeCalls(System::getProperty, System::getenv);
 
         this.config = GlinerConfig.load(modelDir);
 
@@ -92,7 +117,7 @@ public class LocalPhEyeDetector implements PhEyeDetector {
         useCpuTokenizerLibrary(System::getenv, System::getProperty, System::setProperty);
 
         // DJL truncates to 512 tokens by default, which would leave the last text words with no tokens.
-        // The Python gliner tokenizer does not truncate; text is bounded by max_len words instead.
+        // The Python gliner tokenizer does not truncate; detect() bounds the tokens in each model call instead.
         this.tokenizer = HuggingFaceTokenizer.newInstance(modelDir.resolve("tokenizer.json"), Map.of("truncation", "false"));
 
         final Path onnx = resolveOnnxPath(modelDir);
@@ -103,6 +128,7 @@ public class LocalPhEyeDetector implements PhEyeDetector {
         }
         this.session = onCuda != null ? onCuda : ortEnvironment.createSession(onnx.toString(), sessionOptions());
         this.device = onCuda != null ? "cuda:" + cuda : "cpu";
+        this.callLimits = callLimits(maxCalls, maxLargeCalls);
         LOGGER.info("Loaded the PhEye model in {} on {}.", modelDir, device);
 
     }
@@ -186,30 +212,62 @@ public class LocalPhEyeDetector implements PhEyeDetector {
         // CPU set or quota. Spinning off keeps idle threads from busy-waiting on CPUs shared with other work.
         options.setIntraOpNumThreads(threads(System::getProperty, System::getenv, Runtime.getRuntime().availableProcessors()));
         options.addConfigEntry("session.intra_op.allow_spinning", "0");
+        // ONNX Runtime otherwise keeps a memory plan for each input length, and its memory grows as lengths vary.
+        options.setMemoryPatternOptimization(false);
         return options;
     }
 
     /** The intra-op thread count: the system property, else the environment variable, else the available processors. */
     static int threads(final UnaryOperator<String> properties, final UnaryOperator<String> environment,
                        final int availableProcessors) {
-        String value = properties.apply(THREADS_PROPERTY);
-        String name = THREADS_PROPERTY;
+        return positiveNumber(properties, THREADS_PROPERTY, environment, THREADS_ENV, availableProcessors);
+    }
+
+    /**
+     * How many model calls can run at once: the system property, else the environment variable, else as many as keep
+     * the processors busy, and at least {@value #MIN_DEFAULT_MAX_CALLS}. More than that need more memory and are no
+     * faster.
+     */
+    static int maxCalls(final UnaryOperator<String> properties, final UnaryOperator<String> environment,
+                        final int availableProcessors, final int threads) {
+        return positiveNumber(properties, CALLS_PROPERTY, environment, CALLS_ENV,
+                Math.max(MIN_DEFAULT_MAX_CALLS, availableProcessors / threads));
+    }
+
+    /** How many large model calls can run at once: the system property, else the environment variable, else one. */
+    static int maxLargeCalls(final UnaryOperator<String> properties, final UnaryOperator<String> environment) {
+        return positiveNumber(properties, LARGE_CALLS_PROPERTY, environment, LARGE_CALLS_ENV, 1);
+    }
+
+    private static int positiveNumber(final UnaryOperator<String> properties, final String property,
+                                      final UnaryOperator<String> environment, final String variable,
+                                      final int fallback) {
+        String value = properties.apply(property);
+        String name = property;
         if (value == null || value.isBlank()) {
-            value = environment.apply(THREADS_ENV);
-            name = THREADS_ENV;
+            value = environment.apply(variable);
+            name = variable;
         }
         if (value == null || value.isBlank()) {
-            return availableProcessors;
+            return fallback;
         }
         try {
-            final int threads = Integer.parseInt(value.trim());
-            if (threads > 0) {
-                return threads;
+            final int number = Integer.parseInt(value.trim());
+            if (number > 0) {
+                return number;
             }
         } catch (final NumberFormatException e) {
             // Reported below.
         }
         throw new IllegalArgumentException(name + " must be a positive whole number, not '" + value + "'.");
+    }
+
+    /** The limits shared by every model in the process, set when the first one loads. */
+    private static synchronized CallLimits callLimits(final int maxCalls, final int maxLargeCalls) {
+        if (sharedCallLimits == null) {
+            sharedCallLimits = new CallLimits(maxCalls, maxLargeCalls);
+        }
+        return sharedCallLimits;
     }
 
     private static Path resolveOnnxPath(final Path modelDir) {
@@ -262,70 +320,50 @@ public class LocalPhEyeDetector implements PhEyeDetector {
 
         // 3. Tokenize pre-split (is_split_into_words=True). The tokenizer adds special tokens.
         final Encoding encoding = tokenizer.encode(inputWords.toArray(new String[0]));
-        final long[] inputIds = encoding.getIds();
-        final long[] attentionMask = encoding.getAttentionMask();
+        final long[] ids = encoding.getIds();
         final long[] wordIds = encoding.getWordIds(); // word index per token; -1 for special tokens
-        final int seqLen = inputIds.length;
 
-        // words_mask: first subtoken of each TEXT word gets its 1-based text-word index, else 0
-        // (mirrors prepare_word_mask with skip_first_words=promptWordCount).
-        final long[] wordsMask = new long[seqLen];
-        long previousWordId = Long.MIN_VALUE;
-        int maskedWords = 0;
-        for (int t = 0; t < seqLen; t++) {
-            final long wid = wordIds[t];
-            if (wid >= promptWordCount && wid != previousWordId) {
-                wordsMask[t] = wid - promptWordCount + 1;
-                maskedWords++;
-            } else {
-                wordsMask[t] = 0;
+        // Where each text word's tokens start, and how many it has. The prompt's tokens come before them all,
+        // and the closing special tokens after.
+        final int[] firstToken = new int[numWords];
+        final int[] tokenCounts = new int[numWords];
+        int wordsWithTokens = 0;
+        int textTokens = 0;
+        for (int t = 0; t < ids.length; t++) {
+            final int word = (int) wordIds[t] - promptWordCount;
+            if (word >= 0) {
+                if (tokenCounts[word]++ == 0) {
+                    firstToken[word] = t;
+                    wordsWithTokens++;
+                }
+                textTokens++;
             }
-            previousWordId = wid;
         }
 
         // A word with no token would be scored from padding, producing spans that are not in the text.
-        if (maskedWords != numWords) {
-            throw new IllegalStateException("Tokenization covered " + maskedWords + " of " + numWords + " words.");
+        if (wordsWithTokens != numWords) {
+            throw new IllegalStateException("Tokenization covered " + wordsWithTokens + " of " + numWords + " words.");
         }
 
-        // 4. Enumerate candidate spans [i, i+width] for width in 0..maxWidth-1; mask out-of-range.
-        final int spansPerWord = config.maxWidth;
-        final int numSpans = numWords * spansPerWord;
-        final long[][] spanIdx = new long[numSpans][2];
-        // span_mask is a boolean tensor in the GLiNER ONNX signature (not int64); feeding the
-        // wrong dtype makes ONNX Runtime reject the input.
-        final boolean[] spanMask = new boolean[numSpans];
-        int s = 0;
-        for (int i = 0; i < numWords; i++) {
-            for (int k = 0; k < spansPerWord; k++) {
-                final int end = i + k;
-                spanIdx[s][0] = i;
-                spanIdx[s][1] = end;
-                spanMask[s] = end < numWords;
-                s++;
-            }
+        final int maxTokens = maxTokens();
+        if (textTokens > maxTokens) {
+            shortenWords(tokenCounts, TokenWindows.maxTokensPerWord(maxTokens, config.maxWidth));
         }
 
-        // 5. Run the ONNX model.
-        final float[][][] logits = runModel(inputIds, attentionMask, wordsMask, numWords, spanIdx, spanMask, numWords);
+        final long[] prompt = Arrays.copyOfRange(ids, 0, firstToken[0]);
+        int suffixStart = ids.length;
+        while (wordIds[suffixStart - 1] < 0) {
+            suffixStart--;
+        }
+        final long[] suffix = Arrays.copyOfRange(ids, suffixStart, ids.length);
 
-        // 6. Decode: sigmoid + threshold -> candidate spans, then greedy non-overlap by score.
+        // 4-6. Score each window's words, keeping the candidates that start at a word the window owns.
         final List<Candidate> candidates = new ArrayList<>();
-        for (int i = 0; i < numWords; i++) {
-            for (int k = 0; k < spansPerWord; k++) {
-                final int end = i + k;
-                if (end >= numWords) {
-                    continue;
-                }
-                for (int c = 0; c < labelList.size(); c++) {
-                    final double prob = sigmoid(logits[i][k][c]);
-                    if (prob > cut) {
-                        candidates.add(new Candidate(i, end, c, prob));
-                    }
-                }
-            }
+        for (final TokenWindows.Window window : TokenWindows.of(tokenCounts, maxTokens, config.maxWidth)) {
+            candidates.addAll(score(window, ids, firstToken, tokenCounts, prompt, suffix, labelList.size(), cut));
         }
 
+        // Then greedy non-overlap by score, over every window's candidates.
         final List<Candidate> selected = greedyNonOverlap(candidates);
 
         // 7. Map word spans -> char offsets -> PhEyeSpan.
@@ -348,15 +386,110 @@ public class LocalPhEyeDetector implements PhEyeDetector {
     }
 
     /**
+     * The most text tokens in one model call; the prompt's tokens are in addition. At least twice {@code max_len},
+     * so it does not divide ordinary text for a model that reads more words.
+     */
+    int maxTokens() {
+        return Math.max(MIN_TOKEN_LIMIT, 2 * Math.max(config.maxLen, config.maxWidth));
+    }
+
+    /**
+     * Limits each word to its first tokens. The word is still scored, since the model scores a word by its first
+     * token, with the others as context.
+     */
+    private static void shortenWords(final int[] tokenCounts, final int maxTokensPerWord) {
+        int shortened = 0;
+        for (int i = 0; i < tokenCounts.length; i++) {
+            if (tokenCounts[i] > maxTokensPerWord) {
+                tokenCounts[i] = maxTokensPerWord;
+                shortened++;
+            }
+        }
+        if (shortened > 0) {
+            LOGGER.warn("The text has more tokens than one model call takes. {} of its {} words are scored from "
+                    + "their first {} tokens only.", shortened, tokenCounts.length, maxTokensPerWord);
+        }
+    }
+
+    /** Runs the model over a window's words and returns the candidate spans that start at a word it owns. */
+    private List<Candidate> score(final TokenWindows.Window window, final long[] ids, final int[] firstToken,
+                                  final int[] tokenCounts, final long[] prompt, final long[] suffix,
+                                  final int numLabels, final double cut) throws Exception {
+
+        final int numWords = window.end() - window.start();
+        int seqLen = prompt.length + suffix.length;
+        for (int i = window.start(); i < window.end(); i++) {
+            seqLen += tokenCounts[i];
+        }
+
+        final long[] inputIds = new long[seqLen];
+        final long[] attentionMask = new long[seqLen];
+        Arrays.fill(attentionMask, 1);
+
+        // words_mask: first subtoken of each TEXT word gets its 1-based text-word index, else 0
+        // (mirrors prepare_word_mask with skip_first_words=promptWordCount).
+        final long[] wordsMask = new long[seqLen];
+
+        System.arraycopy(prompt, 0, inputIds, 0, prompt.length);
+        int position = prompt.length;
+        for (int i = 0; i < numWords; i++) {
+            final int word = window.start() + i;
+            wordsMask[position] = i + 1;
+            System.arraycopy(ids, firstToken[word], inputIds, position, tokenCounts[word]);
+            position += tokenCounts[word];
+        }
+        System.arraycopy(suffix, 0, inputIds, position, suffix.length);
+
+        // Enumerate candidate spans [i, i+width] for width in 0..maxWidth-1; mask out-of-range.
+        final int spansPerWord = config.maxWidth;
+        final int numSpans = numWords * spansPerWord;
+        final long[][] spanIdx = new long[numSpans][2];
+        // span_mask is a boolean tensor in the GLiNER ONNX signature (not int64); feeding the
+        // wrong dtype makes ONNX Runtime reject the input.
+        final boolean[] spanMask = new boolean[numSpans];
+        int s = 0;
+        for (int i = 0; i < numWords; i++) {
+            for (int k = 0; k < spansPerWord; k++) {
+                final int end = i + k;
+                spanIdx[s][0] = i;
+                spanIdx[s][1] = end;
+                spanMask[s] = end < numWords;
+                s++;
+            }
+        }
+
+        // Run the ONNX model, waiting first while as many calls as allowed are running.
+        final float[][][] logits = callLimits.run(seqLen > LARGE_CALL_TOKENS,
+                () -> runModel(inputIds, attentionMask, wordsMask, numWords, spanIdx, spanMask, numWords));
+
+        // Decode: sigmoid + threshold -> candidate spans, by word index in the text.
+        final List<Candidate> candidates = new ArrayList<>();
+        for (int i = window.ownedStart() - window.start(); i < window.ownedEnd() - window.start(); i++) {
+            for (int k = 0; k < spansPerWord && i + k < numWords; k++) {
+                for (int c = 0; c < numLabels; c++) {
+                    final double prob = sigmoid(logits[i][k][c]);
+                    if (prob > cut) {
+                        candidates.add(new Candidate(window.start() + i, window.start() + i + k, c, prob));
+                    }
+                }
+            }
+        }
+
+        return candidates;
+
+    }
+
+    /**
      * Run the span model and return logits shaped [numWords][maxWidth][numClasses].
      *
      * <p>VERIFY against the exported model: the input tensor dtypes (int64 here) and the
      * raw {@code logits} output shape must match the gliner export. GLiNER's span model emits
      * logits of [batch, numWords, maxWidth, numClasses]; this method reshapes to that.
+     * Package-private so tests can observe and replace model calls.
      */
-    private float[][][] runModel(final long[] inputIds, final long[] attentionMask, final long[] wordsMask,
-                                 final int textLength, final long[][] spanIdx, final boolean[] spanMask,
-                                 final int numWords) throws Exception {
+    float[][][] runModel(final long[] inputIds, final long[] attentionMask, final long[] wordsMask,
+                         final int textLength, final long[][] spanIdx, final boolean[] spanMask,
+                         final int numWords) throws Exception {
 
         final int seqLen = inputIds.length;
         final int numSpans = spanIdx.length;

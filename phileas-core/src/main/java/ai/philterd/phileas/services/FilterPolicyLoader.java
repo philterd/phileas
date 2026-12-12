@@ -32,6 +32,9 @@ import ai.philterd.phileas.policy.filters.CustomDictionary;
 import ai.philterd.phileas.policy.filters.Identifier;
 import ai.philterd.phileas.policy.filters.PhEye;
 import ai.philterd.phileas.policy.filters.Section;
+import ai.philterd.phileas.policy.filters.StreetAddress;
+import ai.philterd.phileas.services.classes.AddressClassifier;
+import ai.philterd.phileas.services.classes.AddressRoleModel;
 import ai.philterd.phileas.services.filters.ai.pheye.PhEyeConfiguration;
 import ai.philterd.phileas.services.filters.ai.pheye.PhEyeFilter;
 import ai.philterd.phileas.services.context.ContextService;
@@ -281,6 +284,11 @@ public class FilterPolicyLoader {
         // instance is injected into the strategy when its filter is built.
         final Map<String, ReplacementGenerator> replacementGenerators = buildReplacementGenerators(policy);
 
+        // Check the classifiers and resolve their tokens here, so a bad one fails the load, not a document. The
+        // street address and ZIP code filters share one classifier, so each address is classified once.
+        final AddressClassifier addressClassifier = addressClassifier(policy,
+                ClassifierValidator.streetAddressModel(policy, httpClient));
+
         // Rules filters.
 
         if(policy.getIdentifiers().hasFilter(FilterType.AGE) && policy.getIdentifiers().getAge().isEnabled()) {
@@ -339,7 +347,8 @@ public class FilterPolicyLoader {
             final boolean onlyValidDates = policy.getIdentifiers().getDate().isOnlyValidDates();
             final SpanValidator dateSpanValidator = DateSpanValidator.getInstance();
 
-            final Filter filter = new DateFilter(filterConfiguration, onlyValidDates, dateSpanValidator);
+            final Filter filter = new DateFilter(filterConfiguration, onlyValidDates, dateSpanValidator,
+                    policy.getIdentifiers().getDate().getClassCues());
             enabledFilters.add(filter);
 
         }
@@ -550,7 +559,8 @@ public class FilterPolicyLoader {
 
             final FilterConfiguration filterConfiguration = configuration(policy, policy.getIdentifiers().getStreetAddress(), policy.getIdentifiers().getStreetAddress().getStreetAddressFilterStrategies(), replacementGenerators);
 
-            final Filter filter = new StreetAddressFilter(filterConfiguration);
+            final Filter filter = new StreetAddressFilter(filterConfiguration,
+                    policy.getIdentifiers().getStreetAddress().getClassCues(), addressClassifier);
             enabledFilters.add(filter);
 
         }
@@ -596,7 +606,7 @@ public class FilterPolicyLoader {
             final boolean requireDelimiter = policy.getIdentifiers().getZipCode().isRequireDelimiter();
             final boolean validate = policy.getIdentifiers().getZipCode().isValidate();
 
-            final Filter filter = new ZipCodeFilter(filterConfiguration, requireDelimiter, validate);
+            final Filter filter = new ZipCodeFilter(filterConfiguration, requireDelimiter, validate, addressClassifier);
             enabledFilters.add(filter);
 
         }
@@ -914,6 +924,14 @@ public class FilterPolicyLoader {
 
         return new ColumnFilter(filterConfiguration);
 
+    }
+
+    // Classifies the street address before a ZIP code as the policy's street address filter does.
+    private AddressClassifier addressClassifier(final Policy policy, final AddressRoleModel model) {
+        final StreetAddress streetAddress = policy.getIdentifiers().getStreetAddress();
+        return streetAddress == null ? new AddressClassifier(null, phileasConfiguration.spanWindowSize(), model)
+                : new AddressClassifier(streetAddress.getClassCues(),
+                        streetAddress.getWindowSizeOrDefault(phileasConfiguration.spanWindowSize()), model);
     }
 
     private FilterConfiguration configuration(final Policy policy, final AbstractFilter filter,

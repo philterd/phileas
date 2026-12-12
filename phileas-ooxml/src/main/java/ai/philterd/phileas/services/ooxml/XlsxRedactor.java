@@ -796,7 +796,11 @@ public final class XlsxRedactor {
     static Map<Integer, String> headerTexts(final OoxmlPackage pkg, final PackagePart part, final int headerRows,
                                             final List<String> displayedSharedStrings) {
         final Map<Integer, String> headers = new HashMap<>();
-        final Element root = pkg.dom(part).getDocumentElement();
+        final Document document = pkg.dom(part);
+        if (document == null) {
+            return headers;
+        }
+        final Element root = document.getDocumentElement();
         final Element sheetData = firstChild(root, S, "sheetData");
         if (sheetData == null) {
             return headers;

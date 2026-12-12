@@ -339,7 +339,10 @@ public class SchemaConformanceTest {
             if (parts.length == 2) {
                 final Class<?> type = GAP_OWNERS.get(parts[0]);
                 Assertions.assertNotNull(type, "no owner registered for expected gap " + gap.getKey());
-                Assertions.assertTrue(propertiesOf(schema, parts[0]).contains(parts[1]),
+                // "policy" is the top level, which is not a $defs entry.
+                final Set<String> declared = "policy".equals(parts[0])
+                        ? schema.getAsJsonObject("properties").keySet() : propertiesOf(schema, parts[0]);
+                Assertions.assertTrue(declared.contains(parts[1]),
                         "the schema no longer declares " + gap.getKey() + "; remove it from EXPECTED_GAPS");
                 Assertions.assertFalse(serializedNamesOf(type).contains(parts[1]),
                         gap.getKey() + " is modeled now. Remove it from EXPECTED_GAPS.");
@@ -653,7 +656,8 @@ public class SchemaConformanceTest {
             "splitting", Splitting.class,
             "analysis", Analysis.class,
             "baseFilterStrategy", AbstractFilterStrategy.class,
-            "dateFilterStrategy", DateFilterStrategy.class);
+            "dateFilterStrategy", DateFilterStrategy.class,
+            "policy", Policy.class);
 
     /**
      * Conformance gaps that exist today, with why. Each is asserted to still be a gap, so

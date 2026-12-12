@@ -83,6 +83,26 @@ public final class PolicyEnvironment {
         return System.getenv(name);
     }
 
+    /**
+     * Resolves a value that must name an environment variable as {@code env:NAME}, for a value the policy sends
+     * outside the process, such as a classifier's bearer token. Unlike {@link #resolve(String, String)}, the variable
+     * must be on the allowlist: with no allowlist set, none may be named.
+     * @param field What the value is, for the message, such as {@code bearer token of classifier 'decider'}.
+     * @param value The value from the policy, {@code env:NAME}.
+     * @return The variable's value, or null if the variable is not set.
+     * @throws InvalidPolicyEnvironmentException if the variable is not on the allowlist. The variable is not read, so
+     * the message is the same whether or not it exists.
+     */
+    public static String resolveListed(final String field, final String value) {
+        final String name = value.substring(4);
+        final Set<String> current = allowed;
+        if (current == null || !current.contains(name)) {
+            throw new InvalidPolicyEnvironmentException("The " + field + " names the environment variable " + name
+                    + ", which a policy may not use here. A deployment allows it by listing it in " + SETTING + ".");
+        }
+        return System.getenv(name);
+    }
+
     private static Set<String> fromSetting() {
         String value = System.getenv(SETTING);
         if (value == null || value.isBlank()) {

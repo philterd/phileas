@@ -31,6 +31,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.util.List;
+import java.util.Set;
 
 public class StreetAddressFilterStrategy extends StandardFilterStrategy {
 
@@ -45,6 +46,11 @@ public class StreetAddressFilterStrategy extends StandardFilterStrategy {
 
     @Override
     public boolean evaluateCondition(Policy policy, String context, String token, String[] window, String condition, double confidence) {
+        return evaluateCondition(policy, context, token, window, condition, confidence, null);
+    }
+
+    @Override
+    public boolean evaluateCondition(Policy policy, String context, String token, String[] window, String condition, double confidence, Set<String> classes) {
 
         boolean conditionsSatisfied = false;
 
@@ -54,7 +60,7 @@ public class StreetAddressFilterStrategy extends StandardFilterStrategy {
 
             if(Strings.CI.equals(TOKEN, parsedCondition.getField())) {
 
-                conditionsSatisfied = evaluateTokenCondition(parsedCondition, token, window);
+                conditionsSatisfied = evaluateTokenCondition(parsedCondition, token, window, classes);
 
             } else if(Strings.CI.equals(CONTEXT, parsedCondition.getField())) {
 
