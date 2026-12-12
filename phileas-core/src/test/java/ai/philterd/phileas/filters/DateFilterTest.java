@@ -1066,6 +1066,21 @@ public class DateFilterTest extends AbstractFilterTest {
     }
 
     @Test
+    public void filterDateSpanDoesNotTakeTheFollowingSpace() throws Exception {
+
+        // https://github.com/philterd/phileas/issues/607
+        final DateFilter filter = new DateFilter(buildFilterConfiguration(), false, DateSpanValidator.getInstance());
+
+        for (final String date : List.of("15-Jan-90", "15 Jan 90", "January 15", "March 3rd", "January 15, 1990")) {
+            final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "on " + date + " ok");
+            Assertions.assertEquals(1, filtered.getSpans().size(), date);
+            Assertions.assertEquals(date, filtered.getSpans().get(0).getText(), date);
+            Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 3, 3 + date.length(), FilterType.DATE), date);
+        }
+
+    }
+
+    @Test
     public void filterDateMonthNameYearSetApart() throws Exception {
 
         // https://github.com/philterd/phileas/issues/463
