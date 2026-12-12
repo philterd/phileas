@@ -226,4 +226,12 @@ public class CanadaSinFilterTest extends AbstractFilterTest {
 
     }
 
+    // An amount with dots between its thousands has a dotted SIN's shape, so the dotted form has a lower confidence.
+    // https://github.com/philterd/phileas/issues/600
+    @Test
+    public void filterSinDottedConfidence() throws Exception {
+        Assertions.assertEquals(0.70, filter(false).filter(contextService, getPolicy(), "context", PIECE, "Umsatz: 112.345.673 EUR im Jahr.").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.75, filter(false).filter(contextService, getPolicy(), "context", PIECE, "My sin is 112.345.673 today.").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.90, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The number is 112-345-673 today.").getSpans().get(0).getConfidence(), 0.0001);
+    }
 }

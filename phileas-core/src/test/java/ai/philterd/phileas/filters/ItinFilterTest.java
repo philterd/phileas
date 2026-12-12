@@ -333,4 +333,11 @@ public class ItinFilterTest extends AbstractFilterTest {
 
     }
 
+    // https://github.com/philterd/phileas/issues/600
+    @Test
+    public void filterItinDottedConfidence() throws Exception {
+        Assertions.assertEquals(0.70, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The number is 912.70.1234 today.").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.75, filter(false).filter(contextService, getPolicy(), "context", PIECE, "My itin is 912.70.1234 today.").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.90, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The number is 912-70-1234 today.").getSpans().get(0).getConfidence(), 0.0001);
+    }
 }

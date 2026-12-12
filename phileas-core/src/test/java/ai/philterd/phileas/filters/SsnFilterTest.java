@@ -649,4 +649,28 @@ public class SsnFilterTest extends AbstractFilterTest {
 
     }
 
+    // A dotted SSN has a lower confidence than the other forms, raised by a contextual term, so a strategy condition
+    // can require a term near a dotted value. https://github.com/philterd/phileas/issues/600
+    @Test
+    public void filterSsnDottedConfidence() throws Exception {
+
+        final SsnFilter filter = new SsnFilter(getSsnFilterConfiguration());
+
+        Assertions.assertEquals(0.70, filter.filter(contextService, getPolicy(), "context", PIECE, "The number is 123.45.6789 today.").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.75, filter.filter(contextService, getPolicy(), "context", PIECE, "My ssn is 123.45.6789 today.").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.90, filter.filter(contextService, getPolicy(), "context", PIECE, "The number is 123 - 45 - 6789 today.").getSpans().get(0).getConfidence(), 0.0001);
+
+        final SsnFilterStrategy strategy = new SsnFilterStrategy();
+        strategy.setConditions("confidence >= 0.75");
+
+        final SsnFilter conditional = new SsnFilter(new FilterConfiguration.FilterConfigurationBuilder()
+                .withStrategies(List.of(strategy))
+                .withWindowSize(windowSize)
+                .build());
+
+        Assertions.assertFalse(conditional.filter(contextService, getPolicy(), "context", PIECE, "The number is 123.45.6789 today.").getSpans().get(0).isApplied());
+        Assertions.assertTrue(conditional.filter(contextService, getPolicy(), "context", PIECE, "My ssn is 123.45.6789 today.").getSpans().get(0).isApplied());
+        Assertions.assertTrue(conditional.filter(contextService, getPolicy(), "context", PIECE, "The number is 123-45-6789 today.").getSpans().get(0).isApplied());
+
+    }
 }

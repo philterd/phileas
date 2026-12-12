@@ -10,7 +10,7 @@ Only the hyphenated form, and the same form with a dot in place of the hyphen (`
 
 In place of the ASCII hyphen the filter also accepts the soft hyphen (U+00AD), the dashes U+2010 through U+2015 (which include the non-breaking hyphen U+2011), the minus sign (U+2212), and the small and fullwidth hyphen-minus forms (U+FE58, U+FE63, U+FF0D), the same hyphens the SSN filter accepts. The hyphen may have horizontal whitespace before it, after it, or both, as in `12 - 3456789`.
 
-A dot may take the hyphen's place, as in `12.3456789`. A dotted EIN may not be part of a longer run of dotted numbers, such as `1.12.3456789` or `12.3456789.5`, and a period that ends a sentence is not part of the span. A decimal number with two digits before the point and exactly seven after, such as a map coordinate like `40.7127753`, has the same form and is detected as an EIN. Slashes are not accepted.
+A dot may take the hyphen's place, as in `12.3456789`. A dotted EIN may not be part of a longer run of dotted numbers, such as `1.12.3456789` or `12.3456789.5`, and a period that ends a sentence is not part of the span. A decimal number with two digits before the point and exactly seven after, such as a map coordinate like `40.7127753`, has the same form and is detected as an EIN, so a dotted value has a confidence of `0.7` instead of `0.9`, and `0.75` with a contextual term such as `EIN` near it. A strategy with the condition `confidence >= 0.75` redacts a dotted value only when a term is near it. Slashes are not accepted.
 
 An EIN wrapped across a line break is detected when the break follows the hyphen:
 

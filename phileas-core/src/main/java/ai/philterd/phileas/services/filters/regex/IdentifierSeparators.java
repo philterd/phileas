@@ -55,20 +55,31 @@ public final class IdentifierSeparators {
      *
      * <p>Slashes are not accepted between groups: digit groups joined by slashes are dates, fractions,
      * and case or reference numbers far more often than these identifiers.</p>
+     *
+     * <p>Each filter matches the dotted form with its own pattern, at {@link #DOTTED_CONFIDENCE}.</p>
      */
     public static String dotted(final String... groups) {
         return "(?<!\\d\\.)" + String.join("\\.", groups) + "(?!\\.\\d)";
     }
 
     /**
+     * The initial confidence of an identifier written with dots between its groups, as in
+     * {@code 123.45.6789}. Ordinary numbers take the same shape, such as a map coordinate like
+     * {@code 40.7127753} for an EIN or an amount with dots between its thousands for a SIN, so it is
+     * lower than the other forms. With a contextual term nearby it is 0.75, so a strategy condition such
+     * as {@code confidence >= 0.75} redacts a dotted value only when a term is near it. See issue #600.
+     */
+    public static final double DOTTED_CONFIDENCE = 0.70;
+
+    /**
      * Joins an identifier's three digit groups. Both separators are the same kind: a hyphen, wrapped
-     * or not, with or without whitespace around it, one horizontal space, a dot, or nothing. Allowing
-     * each to be chosen on its own let a ZIP+4 such as {@code 52168-1208} match as an SSN, with nothing
-     * after the first group and a hyphen after the second. See issues #460 and #600.
+     * or not, with or without whitespace around it, one horizontal space, or nothing. Allowing each to
+     * be chosen on its own let a ZIP+4 such as {@code 52168-1208} match as an SSN, with nothing after
+     * the first group and a hyphen after the second. See issues #460 and #600. The dotted form is
+     * matched separately, with {@link #dotted}.
      */
     public static String join(final String first, final String second, final String third) {
-        return "(?:" + first + "(?:" + WRAP + second + WRAP + "|\\h" + second + "\\h|" + second + ")" + third
-                + "|" + dotted(first, second, third) + ")";
+        return first + "(?:" + WRAP + second + WRAP + "|\\h" + second + "\\h|" + second + ")" + third;
     }
 
     /**

@@ -317,4 +317,12 @@ public class EinFilterTest extends AbstractFilterTest {
 
     }
 
+    // A decimal such as a map coordinate has a dotted EIN's shape, so the dotted form has a lower confidence.
+    // https://github.com/philterd/phileas/issues/600
+    @Test
+    public void filterEinDottedConfidence() throws Exception {
+        Assertions.assertEquals(0.70, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The office is at 40.7127753 north.").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.75, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The ein is 12.3456789 today.").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.90, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The number is 12 - 3456789 today.").getSpans().get(0).getConfidence(), 0.0001);
+    }
 }

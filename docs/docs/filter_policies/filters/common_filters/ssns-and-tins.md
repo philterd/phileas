@@ -31,6 +31,11 @@ version string: `123.45.6789` in `10.123.45.6789` or `123.45.6789.1` is not dete
 ends a sentence is not part of the span. Slashes are not accepted between groups, because digit
 groups joined by slashes are far more often dates, fractions, or case and reference numbers.
 
+Ordinary numbers can take a dotted identifier's shape, so a dotted value has a confidence of `0.7`
+instead of the `0.9` of the hyphenated, spaced, and unformatted forms. A contextual term near it, such
+as an `SSN` label, raises it by `0.05` to `0.75`, so a strategy with the condition `confidence >= 0.75`
+redacts a dotted value only when a term is near it, and still redacts the other forms.
+
 An identifier wrapped across a line break is detected when the break follows a hyphen:
 
 ```
@@ -75,8 +80,9 @@ the space is wider, as with small digits in wide boxes or extra space between gr
 separate pieces (see [How a PDF's Text Is Read](../../pdf.md#how-a-pdfs-text-is-read)), so the SSN may not be detected.
 
 Any nine single digits written this way match, such as a row of scores in a table, so these spans
-have a confidence of `0.75` instead of the `0.9` of the other forms. A strategy condition can tell
-them apart: a strategy with the condition `confidence >= 0.9` applies only to the other forms. A
+have a confidence of `0.75` instead of the `0.9` of the hyphenated, spaced, and unformatted forms. A
+strategy condition can tell them apart: a strategy with the condition `confidence >= 0.9` applies only
+to those forms. A
 contextual term near a value, such as an `SSN` label, raises its confidence by `0.05` (see
 [Filters](../../filters.md)), to `0.8` for this form, so such a condition still leaves an SSN written
 one digit to a box in a form field unredacted.
