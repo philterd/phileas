@@ -23,7 +23,6 @@ import ai.philterd.phileas.services.context.DefaultContextService;
 import ai.philterd.phileas.services.disambiguation.vector.InMemoryVectorService;
 import ai.philterd.phileas.services.filters.filtering.PlainTextFilterService;
 import com.google.gson.Gson;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -75,14 +74,14 @@ import java.util.zip.ZipInputStream;
  * Phileas does not pass yet. A case that fails and is not listed fails the build; a listed case that passes
  * also fails the build, so the baseline cannot go stale.</p>
  */
-public class ConformanceTest {
+class ConformanceTest {
 
     private static final String BASELINE = "/conformance-baseline.json";
     private static final String DOWNLOAD = "https://codeload.github.com/philterd/phileas-conformance/zip/";
     private static final Set<String> REASONS = Set.of("not-implemented", "divergent-behavior", "wontfix");
 
     @Test
-    public void corpus() throws Exception {
+    void corpus() throws Exception {
 
         final Path root = corpusRoot();
         Assumptions.assumeTrue(root != null,
