@@ -79,6 +79,12 @@
         <pdfbox.version>3.0.8</pdfbox.version>
         <phisql.version>1.9.0-SNAPSHOT</phisql.version>
         <poi.version>6.0.0</poi.version>
+        <!-- The phileas-conformance corpus the "conformance" profile runs: a tag or a commit. Moving it is its own
+             pull request, with corpus_version in phileas-core/src/test/resources/conformance-baseline.json. -->
+        <conformance.ref>a69bb266d61ede7da9dcd27c0ee0fd3972fba2aa</conformance.ref>
+        <!-- A local checkout of the corpus root, which wins over conformance.ref. A relative path is relative to this
+             directory: -Dconformance.dir=../phileas-conformance -->
+        <conformance.dir></conformance.dir>
     </properties>
     <repositories>
         <repository>
@@ -231,6 +237,30 @@
         </plugins>
     </build>
     <profiles>
+        <profile>
+            <!-- Runs only the phileas-conformance corpus, at conformance.ref (or conformance.dir), against
+                 phileas-core. Not part of the normal build. Example: mvn test -Pconformance -pl phileas-core -am -->
+            <id>conformance</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <version>${maven.surefire.version}</version>
+                        <configuration>
+                            <test>ConformanceTest</test>
+                            <failIfNoSpecifiedTests>false</failIfNoSpecifiedTests>
+                            <systemPropertyVariables>
+                                <conformance.ref>${conformance.ref}</conformance.ref>
+                                <conformance.dir>${conformance.dir}</conformance.dir>
+                                <conformance.cache>${project.build.directory}/conformance</conformance.cache>
+                                <conformance.base>${maven.multiModuleProjectDirectory}</conformance.base>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <profile>
             <!-- Runs only the benchmark-tagged workloads (excluded from the normal build).
                  Example: mvn test -Pbenchmark -Dbenchmark.redactor=mask_all -Dbenchmark.millis=2000 -->

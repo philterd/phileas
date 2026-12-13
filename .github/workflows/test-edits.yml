@@ -1,0 +1,28 @@
+name: test-edits
+
+# Fails a pull request that modifies, deletes, or renames an existing test or test resource unless it carries the
+# changes-existing-tests label. Runs again when labels change, so adding the label clears it. See CONTRIBUTING.md.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+# A new push to the pull request cancels the run for the previous one.
+concurrency:
+  group: test-edits-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  existing-tests-changed:
+    runs-on: ubuntu-latest
+    steps:
+      # The pull request's merge commit and its two parents: HEAD^1 is the base it merges into.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Require the changes-existing-tests label when existing tests change
+        env:
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'changes-existing-tests') }}
+        run: .github/scripts/changed-existing-tests.sh
