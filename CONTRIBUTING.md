@@ -49,17 +49,23 @@ improvement. Describe every such change under **Behavior changes** in the pull r
 before and after, and list it in `RELEASE_NOTES.md`.
 
 Add tests for new behavior rather than changing existing tests. An edit to an existing test can hide a change that
-nobody intended. If an existing test has to change, explain why under **Behavior changes** and add the
-`changes-existing-tests` label.
+nobody intended. If an existing test has to change, explain why under **Behavior changes**. A maintainer then adds the
+`changes-existing-tests` label (contributors without triage access cannot add labels).
 
 Each pull request runs these checks:
 
 | Check | What it does |
 |---|---|
 | `existing-tests-changed` | Fails when an existing test or test resource is modified, deleted, or renamed, until the pull request has the `changes-existing-tests` label. |
-| `existing tests on PR code` | Runs the base branch's version of each test class the pull request changes against the pull request's code. A failure is a behavior change that the edit to the test would otherwise hide. Only the changed classes run, so a change to a shared test helper is not covered. |
+| `existing tests on PR code` | Runs the base branch's version of each test class the pull request changes against the pull request's code. A failure is a behavior change that the edit to the test would otherwise hide. Only the changed classes run, so a change to a shared test helper is not covered. It passes, still listing every failure, once a maintainer adds the `behavior-change-approved` label. |
 | `new tests on base code` | Runs the pull request's new and changed test classes against the base branch's code and lists, in the job summary, each test that fails there. A test that expects no span where the base code finds one is marked **LESS REDACTION**: the pull request stops redacting something Phileas redacts today. This check reports and does not fail. |
 | `conformance` | Runs the [phileas-conformance](https://github.com/philterd/phileas-conformance) corpus, shared with phileas-python and phileas-dotnet, at the commit pinned in `pom.xml` (`conformance.ref`). |
+
+When `existing tests on PR code` fails because of a change the pull request intends, a maintainer reads the
+failures in its job summary and, if the pull request states why each is wanted, lists it in `RELEASE_NOTES.md`,
+updates the documentation, and causes no other failure, adds the `behavior-change-approved` label. Only people
+with triage access can add labels, so a contributor cannot approve their own change. The label does not affect the
+other checks.
 
 The scripts behind the first three are in `.github/scripts`. To run one locally, start from the pull request's
 merge commit (`git merge --no-ff` your branch into a detached `main`), because each takes the merge commit's first

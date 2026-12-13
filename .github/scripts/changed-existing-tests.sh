@@ -29,7 +29,7 @@ fi
 } >> "$SUMMARY"
 
 if [ "${HAS_LABEL:-false}" != "true" ]; then
-    echo "::error::This pull request changes existing tests. Explain each change under 'Behavior changes' in the description, then add the $LABEL label."
+    echo "::error::This pull request changes existing tests. Explain each change under 'Behavior changes' in the description; a maintainer then adds the $LABEL label."
     exit 1
 fi
 

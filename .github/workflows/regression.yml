@@ -3,9 +3,13 @@ name: regression
 # Runs tests across the base branch and the pull request in both directions, to find changes in what Phileas detects
 # or how it redacts that the pull request's own tests would not show. Results are in each job's summary.
 # See CONTRIBUTING.md.
+#
+# Both jobs also run again when labels change, so that adding or removing behavior-change-approved updates the result.
+# They run in full rather than being skipped on other label changes: GitHub counts a skipped job as passing for a
+# required check, so a skip would let any label clear a failure.
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -17,7 +21,8 @@ concurrency:
 
 jobs:
   base-tests-on-pr:
-    # Fails when the base version of an existing test the pull request changes fails against the pull request's code.
+    # Fails when the base version of an existing test the pull request changes fails against the pull request's code,
+    # unless a maintainer has approved the changes it lists with the behavior-change-approved label.
     name: existing tests on PR code
     runs-on: ubuntu-latest
     steps:
@@ -31,6 +36,8 @@ jobs:
           distribution: 'temurin'
           cache: maven
       - name: Run the base version of each changed test against the pull request
+        env:
+          APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'behavior-change-approved') }}
         run: .github/scripts/base-tests-on-pr.sh
 
   new-tests-on-base:
