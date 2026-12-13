@@ -164,11 +164,13 @@ public class SsnFilterTest extends AbstractFilterTest {
         final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "123-45-6789123-45-6789");
         showSpans(filtered.getSpans());
 
-        // The run is redacted as one span. Nothing separates the two values, so there is no
-        // boundary between them to split on.
-        Assertions.assertEquals(1, filtered.getSpans().size());
-        Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 0, 22, FilterType.SSN));
-        Assertions.assertEquals("123-45-6789123-45-6789", filtered.getSpans().get(0).getText());
+        // Each SSN in the run is its own span, so a strategy that derives the replacement from the
+        // value gives each its own. https://github.com/philterd/phileas/issues/642
+        Assertions.assertEquals(2, filtered.getSpans().size());
+        Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 0, 11, FilterType.SSN));
+        Assertions.assertTrue(checkSpan(filtered.getSpans().get(1), 11, 22, FilterType.SSN));
+        Assertions.assertEquals("123-45-6789", filtered.getSpans().get(0).getText());
+        Assertions.assertEquals("123-45-6789", filtered.getSpans().get(1).getText());
 
     }
 
@@ -487,8 +489,10 @@ public class SsnFilterTest extends AbstractFilterTest {
         final SsnFilter filter = new SsnFilter(getSsnFilterConfiguration());
 
         final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "the ssns are 123-45-6789123456789.");
-        Assertions.assertEquals(1, filtered.getSpans().size());
-        Assertions.assertEquals("123-45-6789123456789", filtered.getSpans().get(0).getText());
+        // One span per SSN in the run. https://github.com/philterd/phileas/issues/642
+        Assertions.assertEquals(2, filtered.getSpans().size());
+        Assertions.assertEquals("123-45-6789", filtered.getSpans().get(0).getText());
+        Assertions.assertEquals("123456789", filtered.getSpans().get(1).getText());
 
     }
 
@@ -673,4 +677,76 @@ public class SsnFilterTest extends AbstractFilterTest {
         Assertions.assertTrue(conditional.filter(contextService, getPolicy(), "context", PIECE, "The number is 123-45-6789 today.").getSpans().get(0).isApplied());
 
     }
+
+    @Test
+    public void filterSsnRunUnpunctuatedIsOneSpanPerSsn() throws Exception {
+
+        // https://github.com/philterd/phileas/issues/642
+        final SsnFilter filter = new SsnFilter(getSsnFilterConfiguration());
+
+        final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "123456789456789012");
+        Assertions.assertEquals(2, filtered.getSpans().size());
+        Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 0, 9, FilterType.SSN));
+        Assertions.assertTrue(checkSpan(filtered.getSpans().get(1), 9, 18, FilterType.SSN));
+        Assertions.assertEquals("123456789", filtered.getSpans().get(0).getText());
+        Assertions.assertEquals("456789012", filtered.getSpans().get(1).getText());
+
+    }
+
+    @Test
+    public void filterSsnRunMixedIsOneSpanPerSsn() throws Exception {
+
+        // https://github.com/philterd/phileas/issues/642
+        final SsnFilter filter = new SsnFilter(getSsnFilterConfiguration());
+
+        final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "123-45-6789456789012");
+        Assertions.assertEquals(2, filtered.getSpans().size());
+        Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 0, 11, FilterType.SSN));
+        Assertions.assertTrue(checkSpan(filtered.getSpans().get(1), 11, 20, FilterType.SSN));
+
+    }
+
+    @Test
+    public void filterSsnRunOfEightIsEightSpans() throws Exception {
+
+        // https://github.com/philterd/phileas/issues/642
+        final SsnFilter filter = new SsnFilter(getSsnFilterConfiguration());
+
+        final String input = "123-45-6789".repeat(8);
+        final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, input);
+        Assertions.assertEquals(8, filtered.getSpans().size());
+        for (int i = 0; i < 8; i++) {
+            Assertions.assertTrue(checkSpan(filtered.getSpans().get(i), i * 11, (i + 1) * 11, FilterType.SSN));
+        }
+
+    }
+
+    @Test
+    public void filterSsnRunThatDoesNotDivideIntoSsnsIsUnchanged() throws Exception {
+
+        // https://github.com/philterd/phileas/issues/642: only whole runs of SSNs are split. A run with
+        // a partial SSN at its end matches nothing, as before, and no fragment of it is redacted alone.
+        final SsnFilter filter = new SsnFilter(getSsnFilterConfiguration());
+
+        for (final String input : List.of("123-45-67891", "123-45-6789123-45-678", "1234567891234", "12345678912345678",
+                "123-45-6789".repeat(9))) {
+            Assertions.assertEquals(0, filter.filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size(), input);
+        }
+
+    }
+
+    @Test
+    public void filterSsnRunSplitsOnlyTheRun() throws Exception {
+
+        // https://github.com/philterd/phileas/issues/642: an SSN on its own next to a run is still one span.
+        final SsnFilter filter = new SsnFilter(getSsnFilterConfiguration());
+
+        final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "ssn 111-22-3333 and 123-45-6789456-78-9012.");
+        Assertions.assertEquals(3, filtered.getSpans().size());
+        Assertions.assertEquals("111-22-3333", filtered.getSpans().get(0).getText());
+        Assertions.assertEquals("123-45-6789", filtered.getSpans().get(1).getText());
+        Assertions.assertEquals("456-78-9012", filtered.getSpans().get(2).getText());
+
+    }
+
 }

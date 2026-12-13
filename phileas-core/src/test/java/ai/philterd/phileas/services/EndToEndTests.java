@@ -969,8 +969,8 @@ public class EndToEndTests {
             Assertions.assertEquals("ein {{{REDACTED-ein}}} and ssn {{{REDACTED-ssn}}}.", response.getFilteredText().trim(), ein);
         }
 
-        // Not inside two adjacent SSNs.
-        Assertions.assertEquals("the ssn is {{{REDACTED-ssn}}}.",
+        // Not inside two adjacent SSNs, which are one SSN span each (issue #642).
+        Assertions.assertEquals("the ssn is {{{REDACTED-ssn}}}{{{REDACTED-ssn}}}.",
                 service.filter(policy, "context", "the ssn is 123-45-6789123-45-6789.").getFilteredText().trim());
 
         // A bare nine-digit run is still an SSN.
@@ -1001,7 +1001,8 @@ public class EndToEndTests {
         final PlainTextFilterService service = new PlainTextFilterService(phileasConfiguration, contextService, vectorService, null);
         final TextFilterResult response = service.filter(policy, "context", "the ssn is 123-45-6789123-45-6789.");
 
-        Assertions.assertEquals("the ssn is {{{REDACTED-ssn}}}.", response.getFilteredText().trim());
+        // Each SSN is redacted on its own (issue #642), and no digits are left.
+        Assertions.assertEquals("the ssn is {{{REDACTED-ssn}}}{{{REDACTED-ssn}}}.", response.getFilteredText().trim());
 
     }
 

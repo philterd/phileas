@@ -406,4 +406,18 @@ public class HmacSha256ReplaceTest {
         Assertions.assertEquals("[%t-%h]", policy.getIdentifiers().getSsn().getSsnFilterStrategies().get(0).getHmacFormat());
     }
 
+
+    @Test
+    void eachSsnInARunGetsItsOwnToken() throws Exception {
+        // https://github.com/philterd/phileas/issues/642: two different SSNs written together get different
+        // tokens, and an SSN gets the same token in a run as on its own.
+        final String policy = ssnPolicy(HMAC + ", ", "{ \"strategy\": \"HMAC_SHA256_REPLACE\" }");
+        final String first = hmacHex("test-key", "123456789");
+        final String second = hmacHex("test-key", "456789012");
+        Assertions.assertNotEquals(first, second);
+        Assertions.assertEquals("SSNs " + first + second + ".", filter(policy, "SSNs 123-45-6789456-78-9012."));
+        Assertions.assertEquals("SSN " + second + ".", filter(policy, "SSN 456-78-9012."));
+        Assertions.assertEquals("SSN " + first + ".", filter(policy, "SSN 123-45-6789."));
+    }
+
 }

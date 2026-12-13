@@ -62,6 +62,15 @@ When `splitting` is enabled with the `newline` method, a wrapped identifier fall
 and is not detected at the default `overlap` of `0`. Set an `overlap` at least as long as the
 identifier to keep it detectable.
 
+### SSNs written together
+
+Two or more SSNs written with nothing between them, such as `123-45-6789123-45-6789`,
+`123456789456789012`, or `123-45-6789456789012`, are each reported as their own span, so the text
+becomes `{{{REDACTED-ssn}}}{{{REDACTED-ssn}}}`. A strategy that derives the replacement from the value,
+such as `HMAC_SHA256_REPLACE`, gives each SSN its own replacement, the same one it gets when written on
+its own. Up to eight SSNs in a row are detected this way. A longer run, or one that does not divide
+into whole SSNs, such as `123-45-67891`, is not detected, so no fragment of it is reported as an SSN.
+
 ### One digit to a box
 
 The SSN fields on Form 1040 are combs, one digit to a box, so the text of a filled form reads

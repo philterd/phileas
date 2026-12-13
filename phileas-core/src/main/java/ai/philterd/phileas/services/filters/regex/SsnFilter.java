@@ -25,11 +25,19 @@ import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.services.Analyzer;
 import ai.philterd.phileas.services.context.ContextService;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class SsnFilter extends RegexFilter {
+
+    // The pattern for SSNs written with any of the separators, which matches a run of them as one match.
+    private final FilterPattern runPattern;
+
+    // One SSN, without the boundaries, to split a run into its SSNs.
+    private final Pattern oneSsn;
 
     public SsnFilter(FilterConfiguration filterConfiguration) {
         super(FilterType.SSN, filterConfiguration);
@@ -43,12 +51,14 @@ public class SsnFilter extends RegexFilter {
 
         // A match may not begin or end partway through a longer run of digits: that is what let a
         // fragment straddling two unseparated SSNs match while neither SSN did. Repeating the SSN
-        // between the boundaries keeps SSNs written with nothing between them redacted, as a single
-        // span covering the run, while a run that does not divide evenly into SSNs (an account
-        // number, say) still matches nothing. The repetition is bounded because the engine recurses
-        // once per iteration. See issue #343.
+        // between the boundaries matches SSNs written with nothing between them as one run, which
+        // parts() splits so each SSN gets its own span (issue #642), while a run that does not divide
+        // evenly into SSNs (an account number, say) still matches nothing. The repetition is bounded
+        // because the engine recurses once per iteration. See issue #343.
         final Pattern ssnPattern = Pattern.compile("(?<!\\w)(?:" + ssn + "){1,8}(?!\\w)");
         final FilterPattern ssn1 = new FilterPattern.FilterPatternBuilder(ssnPattern, 0.90).build();
+        this.runPattern = ssn1;
+        this.oneSsn = Pattern.compile(ssn);
 
         // One digit to a box, as in the SSN fields on Form 1040, with the same area, group, and serial
         // checks written to allow for the spaces. See issue #544.
@@ -70,6 +80,37 @@ public class SsnFilter extends RegexFilter {
         this.contextualTerms.add("ssid");
 
         this.analyzer = new Analyzer(contextualTerms, ssn1, ssn2, ssn3);
+
+    }
+
+    /**
+     * Splits a run of SSNs written with nothing between them, such as {@code 123-45-6789123-45-6789}, into
+     * one part per SSN, so each SSN gets its own span and its own replacement. See issue #642. A single SSN
+     * is one part, and so is anything that does not divide into whole SSNs from its start, which is
+     * redacted as one span as before.
+     */
+    @Override
+    protected List<int[]> parts(final String input, final int characterStart, final int characterEnd,
+                                final FilterPattern filterPattern) {
+
+        if (filterPattern != runPattern) {
+            return super.parts(input, characterStart, characterEnd, filterPattern);
+        }
+
+        final List<int[]> parts = new ArrayList<>();
+        final Matcher matcher = oneSsn.matcher(input);
+        int position = characterStart;
+
+        while (position < characterEnd) {
+            matcher.region(position, characterEnd);
+            if (!matcher.lookingAt() || matcher.end() == position) {
+                return super.parts(input, characterStart, characterEnd, filterPattern);
+            }
+            parts.add(new int[]{position, matcher.end()});
+            position = matcher.end();
+        }
+
+        return parts;
 
     }
 
