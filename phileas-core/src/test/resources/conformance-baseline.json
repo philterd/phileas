@@ -2,12 +2,5 @@
   "schema": 1,
   "implementation": "phileas",
   "corpus_version": "0.2.0",
-  "known_failures": [
-    {
-      "id": "adjacency/unseparated-pair",
-      "reason": "divergent-behavior",
-      "issue": "https://github.com/philterd/phileas/issues/642",
-      "note": "A run of SSNs with nothing between them is redacted as one span covering the run, not one span per SSN."
-    }
-  ]
+  "known_failures": []
 }

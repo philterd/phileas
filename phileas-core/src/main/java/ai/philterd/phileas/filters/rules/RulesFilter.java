@@ -142,61 +142,58 @@ public abstract class RulesFilter extends Filter {
 
                 while (findNext(matcher, guardedInput)) {
 
-                    final String token = matcher.group(filterPattern.getGroupNumber());
+                    // Each part of the match gets its own span: the whole match, unless the filter splits it,
+                    // such as a run of SSNs written with nothing between them.
+                    final int matchStart = matcher.start(filterPattern.getGroupNumber());
+                    final int matchEnd = matcher.end(filterPattern.getGroupNumber());
 
-                    // The token's position inside the text.
-                    final int characterStart = matcher.start(filterPattern.getGroupNumber());
-                    final int characterEnd = matcher.end(filterPattern.getGroupNumber());
-                    
-                    // A match the filter rejects, such as one failing a check digit, gets no span, so no
-                    // replacement is made or recorded for it.
-                    if(!accepts(input, characterStart, characterEnd, filterPattern)) {
-                        continue;
-                    }
+                    for (final int[] part : parts(input, matchStart, matchEnd, filterPattern)) {
 
-                    // Is there already a span encompassing this location?
-                    // If so just quit. This means the first match wins.
-                    if(spanRanges.add(((long) characterStart << 32) | characterEnd)) {
+                        // The token's position inside the text.
+                        final int characterStart = part[0];
+                        final int characterEnd = part[1];
+                        // The whole match's token comes from the matcher, as before. Only a part the filter split
+                        // out is read from the input.
+                        final String token = characterStart == matchStart && characterEnd == matchEnd
+                                ? matcher.group(filterPattern.getGroupNumber())
+                                : input.substring(characterStart, characterEnd);
 
-                        // Is this term ignored?
-                        boolean ignored = isIgnored(token);
+                        // A match the filter rejects, such as one failing a check digit, gets no span, so no
+                        // replacement is made or recorded for it.
+                        if(!accepts(input, characterStart, characterEnd, filterPattern)) {
+                            continue;
+                        }
 
-                        // TODO: PHL-119: Adjust the confidence based on the initial confidence.
-                        // TODO: Should this be an option? Use "simple" confidence values or "calculated"?
-                        double initialConfidence = filterPattern.getInitialConfidence();
+                        // Is there already a span encompassing this location?
+                        // If so just quit. This means the first match wins.
+                        if(spanRanges.add(((long) characterStart << 32) | characterEnd)) {
 
-                        // Look at the ConfidenceModifiers (if there are any).
-                        if(CollectionUtils.isNotEmpty(filterPattern.getConfidenceModifiers())) {
+                            // Is this term ignored?
+                            boolean ignored = isIgnored(token);
 
-                            for(final ConfidenceModifier modifier : filterPattern.getConfidenceModifiers()) {
+                            // TODO: PHL-119: Adjust the confidence based on the initial confidence.
+                            // TODO: Should this be an option? Use "simple" confidence values or "calculated"?
+                            double initialConfidence = filterPattern.getInitialConfidence();
 
-                                if(modifier.getConfidenceCondition() == ConfidenceModifier.ConfidenceCondition.CHARACTER_SEQUENCE_BEFORE) {
-                                    if(characterStart > 0) {
-                                        if (Strings.CI.equals(String.valueOf(input.charAt(characterStart - 1)), modifier.getCharacters())) {
-                                            if(modifier.getConfidenceDelta() != 0) {
-                                                initialConfidence += modifier.getConfidenceDelta();
-                                            } else {
-                                                initialConfidence = modifier.getConfidence();
+                            // Look at the ConfidenceModifiers (if there are any).
+                            if(CollectionUtils.isNotEmpty(filterPattern.getConfidenceModifiers())) {
+
+                                for(final ConfidenceModifier modifier : filterPattern.getConfidenceModifiers()) {
+
+                                    if(modifier.getConfidenceCondition() == ConfidenceModifier.ConfidenceCondition.CHARACTER_SEQUENCE_BEFORE) {
+                                        if(characterStart > 0) {
+                                            if (Strings.CI.equals(String.valueOf(input.charAt(characterStart - 1)), modifier.getCharacters())) {
+                                                if(modifier.getConfidenceDelta() != 0) {
+                                                    initialConfidence += modifier.getConfidenceDelta();
+                                                } else {
+                                                    initialConfidence = modifier.getConfidence();
+                                                }
                                             }
                                         }
                                     }
-                                }
 
-                                if(modifier.getConfidenceCondition() == ConfidenceModifier.ConfidenceCondition.CHARACTER_SEQUENCE_AFTER) {
-                                    if(characterEnd < input.length()) {
-                                        if (Strings.CI.equals(String.valueOf(input.charAt(characterEnd)), modifier.getCharacters())) {
-                                            if(modifier.getConfidenceDelta() != 0) {
-                                                initialConfidence += modifier.getConfidenceDelta();
-                                            } else {
-                                                initialConfidence = modifier.getConfidence();
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if(modifier.getConfidenceCondition() == ConfidenceModifier.ConfidenceCondition.CHARACTER_SEQUENCE_SURROUNDING) {
-                                    if(characterStart > 0 && characterEnd < input.length()) {
-                                        if (Strings.CI.equals(String.valueOf(input.charAt(characterStart - 1)), modifier.getCharacters())) {
+                                    if(modifier.getConfidenceCondition() == ConfidenceModifier.ConfidenceCondition.CHARACTER_SEQUENCE_AFTER) {
+                                        if(characterEnd < input.length()) {
                                             if (Strings.CI.equals(String.valueOf(input.charAt(characterEnd)), modifier.getCharacters())) {
                                                 if(modifier.getConfidenceDelta() != 0) {
                                                     initialConfidence += modifier.getConfidenceDelta();
@@ -206,72 +203,87 @@ public abstract class RulesFilter extends Filter {
                                             }
                                         }
                                     }
-                                }
 
-                                if(modifier.getConfidenceCondition() == ConfidenceModifier.ConfidenceCondition.CHARACTER_REGEX_SURROUNDING) {
-                                    if(characterStart > 0 && characterEnd < input.length()) {
-                                        if (modifier.getMatchingPattern().matcher(input.substring(characterStart - 1, characterStart)).matches()) {
-                                            if (modifier.getMatchingPattern().matcher(input.substring(characterEnd, characterEnd + 1)).matches()) {
-                                                if(modifier.getConfidenceDelta() != 0) {
-                                                    initialConfidence += modifier.getConfidenceDelta();
-                                                } else {
-                                                    initialConfidence = modifier.getConfidence();
+                                    if(modifier.getConfidenceCondition() == ConfidenceModifier.ConfidenceCondition.CHARACTER_SEQUENCE_SURROUNDING) {
+                                        if(characterStart > 0 && characterEnd < input.length()) {
+                                            if (Strings.CI.equals(String.valueOf(input.charAt(characterStart - 1)), modifier.getCharacters())) {
+                                                if (Strings.CI.equals(String.valueOf(input.charAt(characterEnd)), modifier.getCharacters())) {
+                                                    if(modifier.getConfidenceDelta() != 0) {
+                                                        initialConfidence += modifier.getConfidenceDelta();
+                                                    } else {
+                                                        initialConfidence = modifier.getConfidence();
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    if(modifier.getConfidenceCondition() == ConfidenceModifier.ConfidenceCondition.CHARACTER_REGEX_SURROUNDING) {
+                                        if(characterStart > 0 && characterEnd < input.length()) {
+                                            if (modifier.getMatchingPattern().matcher(input.substring(characterStart - 1, characterStart)).matches()) {
+                                                if (modifier.getMatchingPattern().matcher(input.substring(characterEnd, characterEnd + 1)).matches()) {
+                                                    if(modifier.getConfidenceDelta() != 0) {
+                                                        initialConfidence += modifier.getConfidenceDelta();
+                                                    } else {
+                                                        initialConfidence = modifier.getConfidence();
+                                                    }
                                                 }
                                             }
                                         }
                                     }
                                 }
+
+                                // Make sure the confidence is between 0 and 1.
+                                if(initialConfidence < 0) {
+                                    initialConfidence = 0;
+                                }
+
+                                if(initialConfidence > 1) {
+                                    initialConfidence = 1;
+                                }
+
                             }
 
-                            // Make sure the confidence is between 0 and 1.
-                            if(initialConfidence < 0) {
-                                initialConfidence = 0;
+                            initialConfidence = applyContextualTerms(analyzer.getContextualTerms(), initialConfidence,
+                                    input, characterStart, characterEnd);
+
+                            // Get the window of words around the token.
+                            final String[] window = getWindow(input, characterStart, characterEnd);
+
+                            // Get the span's replacement.
+                            final String[] strategyWindow = getStrategyWindow(input, characterStart, characterEnd, window);
+                            final double confidence = initialConfidence;
+                            final Decided decided = classifier == null ? null
+                                    : classifier.decide(characterStart, characterEnd);
+                            final Replacer replacer = replacer(contextService, policy, context, strategyWindow,
+                                    confidence, getLabel(filterPattern), filterPattern,
+                                    decided == null ? null : decided.classes());
+                            final Replacement replacement = initialReplacement(contextService, replacer, token);
+
+                            // Create the span.
+                            final Span span = pend(Span.make(characterStart, characterEnd, getFilterType(), context,
+                                    initialConfidence, token, replacement.getReplacement(), replacement.getSalt(),
+                                    ignored, replacement.isApplied(), window, priority), contextService);
+
+                            span.setColor(replacement.getColor());
+                            span.setStrategy(replacement.getStrategy());
+                            span.setReplacer(replacer);
+                            if (decided != null) {
+                                span.setClassDecision(decided.decision());
                             }
 
-                            if(initialConfidence > 1) {
-                                initialConfidence = 1;
-                            }
+                            // TODO: Add "format" to Span.make() so we don't have to make a separate call here.
+                            span.setPattern(filterPattern.getFormat());
+
+                            // TODO: Add "alwaysValid" to Span.make() so we don't have to make a separate call here.
+                            span.setAlwaysValid(filterPattern.isAlwaysValid());
+
+                            // TODO: Add "classification" to Span.make() so we don't have to make a separate call here.
+                            span.setClassification(filterPattern.getClassification());
+
+                            spans.add(span);
 
                         }
-
-                        initialConfidence = applyContextualTerms(analyzer.getContextualTerms(), initialConfidence,
-                                input, characterStart, characterEnd);
-
-                        // Get the window of words around the token.
-                        final String[] window = getWindow(input, characterStart, characterEnd);
-
-                        // Get the span's replacement.
-                        final String[] strategyWindow = getStrategyWindow(input, characterStart, characterEnd, window);
-                        final double confidence = initialConfidence;
-                        final Decided decided = classifier == null ? null
-                                : classifier.decide(characterStart, characterEnd);
-                        final Replacer replacer = replacer(contextService, policy, context, strategyWindow,
-                                confidence, getLabel(filterPattern), filterPattern,
-                                decided == null ? null : decided.classes());
-                        final Replacement replacement = initialReplacement(contextService, replacer, token);
-
-                        // Create the span.
-                        final Span span = pend(Span.make(characterStart, characterEnd, getFilterType(), context,
-                                initialConfidence, token, replacement.getReplacement(), replacement.getSalt(),
-                                ignored, replacement.isApplied(), window, priority), contextService);
-
-                        span.setColor(replacement.getColor());
-                        span.setStrategy(replacement.getStrategy());
-                        span.setReplacer(replacer);
-                        if (decided != null) {
-                            span.setClassDecision(decided.decision());
-                        }
-
-                        // TODO: Add "format" to Span.make() so we don't have to make a separate call here.
-                        span.setPattern(filterPattern.getFormat());
-
-                        // TODO: Add "alwaysValid" to Span.make() so we don't have to make a separate call here.
-                        span.setAlwaysValid(filterPattern.isAlwaysValid());
-
-                        // TODO: Add "classification" to Span.make() so we don't have to make a separate call here.
-                        span.setClassification(filterPattern.getClassification());
-
-                        spans.add(span);
 
                     }
 
@@ -489,6 +501,22 @@ public abstract class RulesFilter extends Filter {
      */
     protected SpanClassifier spanClassifier(final String input) {
         return null;
+    }
+
+    /**
+     * The parts of a match that each become a span, as {@code {start, end}} pairs in order. By default the
+     * whole match is one part. A filter whose pattern matches several values written together, such as a
+     * run of SSNs with nothing between them, returns the range of each value, so each gets its own span and
+     * its own replacement.
+     * @param input The text the match is in.
+     * @param characterStart The start of the match.
+     * @param characterEnd The end of the match.
+     * @param filterPattern The pattern that matched.
+     * @return The parts of the match, each within it.
+     */
+    protected List<int[]> parts(final String input, final int characterStart, final int characterEnd,
+                                final FilterPattern filterPattern) {
+        return List.of(new int[]{characterStart, characterEnd});
     }
 
     /**
