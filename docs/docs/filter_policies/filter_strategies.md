@@ -608,7 +608,7 @@ A condition is also refused when no strategy evaluates it, even though it parses
 | `token` | `==`, `!=`, and `startswith`; `is` and `is not` with `"birthdate"`, `"deathdate"`, or `"birthdate or deathdate"` on the date filter, and with `"residential"`, `"organizational"`, or `"role-unknown"` on the street address and zip code filters; `<`, `<=`, `>`, `>=`, `==`, and `!=` with a number, on the age filter only |
 | `context` | `==` and `!=` |
 | `confidence` | `<`, `<=`, `>`, `>=`, `==`, and `!=` |
-| `population` | `<`, `<=`, `>`, `>=`, `==`, and `!=` with a whole number, on the zip code filter only |
+| `population` | `<`, `<=`, `>`, `>=`, `==`, and `!=` with a whole number up to 2147483647, on the zip code filter only |
 
 Any other condition, such as `context startswith "a"`, `token is "x"`, `token is "birthdate"` on a filter other than dates, `population > 4500` on a filter other than zip codes, `token > 89` on a filter other than ages, or any condition on `type`, refuses the policy when it is loaded, with a message naming the field and operator. Previously such a condition was never satisfied on its own, so its strategy was skipped, and after a satisfied clause joined with `and` it was ignored, so its strategy applied more widely than written.
 

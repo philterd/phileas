@@ -127,6 +127,17 @@ public class ZipCodeFilterStrategyTest extends AbstractFilterStrategyTest {
     }
 
     @Test
+    public void evaluateConditionLargestPopulation() throws IOException {
+
+        ZipCodeFilterStrategy strategy = new ZipCodeFilterStrategy();
+
+        final boolean conditionSatisfied = strategy.evaluateCondition(getPolicy(), "context", "90210", WINDOW,"population < 2147483647", 1.0);
+
+        Assertions.assertTrue(conditionSatisfied);
+
+    }
+
+    @Test
     public void evaluateConditionInvalidZipCode() throws IOException {
 
         ZipCodeFilterStrategy strategy = new ZipCodeFilterStrategy();
