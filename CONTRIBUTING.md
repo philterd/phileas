@@ -40,3 +40,52 @@ Ubuntu is our daily driver, but any Linux distribution should work.
 
 In System Settings | Privacy & Security | Developer Tools, enable `Terminal` and `IntelliJ IDEA` (and other IDEs where you run tests).
 Otherwise you'll get errors where `redis-server` fails to start when running tests.
+
+## Changing detection or redaction
+
+Phileas is used to redact real documents, and users expect the same input and policy to give the same output after
+an upgrade. A change to what is detected, or to how it is redacted, needs a stated reason, even when it is an
+improvement. Describe every such change under **Behavior changes** in the pull request, with an input and the output
+before and after, and list it in `RELEASE_NOTES.md`.
+
+Add tests for new behavior rather than changing existing tests. An edit to an existing test can hide a change that
+nobody intended. If an existing test has to change, explain why under **Behavior changes**. A maintainer then adds the
+`changes-existing-tests` label (contributors without triage access cannot add labels).
+
+Each pull request runs these checks:
+
+| Check | What it does |
+|---|---|
+| `existing-tests-changed` | Fails when an existing test or test resource is modified, deleted, or renamed, until the pull request has the `changes-existing-tests` label. |
+| `existing tests on PR code` | Runs the base branch's version of each test class the pull request changes against the pull request's code. A failure is a behavior change that the edit to the test would otherwise hide. Only the changed classes run, so a change to a shared test helper is not covered. It passes, still listing every failure, once a maintainer adds the `behavior-change-approved` label. |
+| `new tests on base code` | Runs the pull request's new and changed test classes against the base branch's code and lists, in the job summary, each test that fails there. A test that expects no span where the base code finds one is marked **LESS REDACTION**: the pull request stops redacting something Phileas redacts today. This check reports and does not fail. |
+| `conformance` | Runs the [phileas-conformance](https://github.com/philterd/phileas-conformance) corpus, shared with phileas-python and phileas-dotnet, at the commit pinned in `pom.xml` (`conformance.ref`). |
+
+When `existing tests on PR code` fails because of a change the pull request intends, a maintainer reads the
+failures in its job summary and, if the pull request states why each is wanted, lists it in `RELEASE_NOTES.md`,
+updates the documentation, and causes no other failure, adds the `behavior-change-approved` label. Only people
+with triage access can add labels, so a contributor cannot approve their own change. The label does not affect the
+other checks.
+
+The scripts behind the first three are in `.github/scripts`. To run one locally, start from the pull request's
+merge commit (`git merge --no-ff` your branch into a detached `main`), because each takes the merge commit's first
+parent as the base.
+
+### The conformance corpus
+
+The corpus is a set of cases, each an input, a policy, and the spans and output expected, with the reason each
+expectation is right. `ConformanceTest` runs it only in the `conformance` profile:
+
+```sh
+# The corpus at the pinned commit, downloaded once to phileas-core/target/conformance
+mvn test -Pconformance -pl phileas-core -am
+
+# A local checkout of the corpus, relative to this directory
+mvn test -Pconformance -pl phileas-core -am -Dconformance.dir=../phileas-conformance
+```
+
+`phileas-core/src/test/resources/conformance-baseline.json` lists the cases Phileas does not pass yet, each with an
+issue. A case that fails and is not listed fails the build, and so does a listed case that passes, so the baseline
+cannot go stale. To move the pin, update `conformance.ref` in `pom.xml` and `corpus_version` in the baseline
+together, and fix or list (with an issue) each case that then fails.
+

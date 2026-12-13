@@ -46,6 +46,22 @@ jobs:
         # OoxmlValidationCorpusTest writes each input and its redacted output under target/ooxml-validation.
         run: dotnet run --project phileas-ooxml/src/test/validator --configuration Release -- phileas-ooxml/target/ooxml-validation
 
+  conformance:
+    # Runs the phileas-conformance corpus, at the commit pinned in pom.xml (conformance.ref), after the build passes.
+    # The loader downloads the corpus itself, so the pin lives in one place. Known failures are listed in
+    # phileas-core/src/test/resources/conformance-baseline.json. See CONTRIBUTING.md.
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: maven
+      - name: Run the conformance corpus
+        run: mvn --batch-mode test -Pconformance -pl phileas-core -am
+
   publish-snapshot:
     # Publish a -SNAPSHOT to the Maven Central snapshot repository on every push
     # to main, but only after the build job passes. Never runs on pull requests
