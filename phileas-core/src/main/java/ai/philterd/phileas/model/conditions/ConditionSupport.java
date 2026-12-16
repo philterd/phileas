@@ -17,7 +17,6 @@ package ai.philterd.phileas.model.conditions;
 
 import ai.philterd.phileas.model.filtering.FilterType;
 
-import java.math.BigInteger;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -79,8 +78,13 @@ public final class ConditionSupport {
                 if (condition.getValue() == null || !condition.getValue().matches("[0-9]+")) {
                     return "population compares with a whole number.";
                 }
-                return new BigInteger(condition.getValue()).compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) <= 0 ? null
-                        : "population compares with a number no greater than 2147483647.";
+                try {
+                    // ZipCodeFilterStrategy reads the value with Integer.parseInt, so refuse what it cannot read.
+                    Integer.parseInt(condition.getValue());
+                    return null;
+                } catch (final NumberFormatException e) {
+                    return "population compares with a number no greater than " + Integer.MAX_VALUE + ".";
+                }
             default:
                 return "no filter evaluates " + field + ".";
         }

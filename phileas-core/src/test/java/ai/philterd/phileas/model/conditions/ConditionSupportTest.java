@@ -47,6 +47,7 @@ public class ConditionSupportTest {
         for (final String operator : new String[]{">", "<", ">=", "<=", "==", "!="}) {
             Assertions.assertNull(reason("population " + operator + " 4500", FilterType.ZIP_CODE), operator);
             Assertions.assertNull(reason("population " + operator + " 2147483647", FilterType.ZIP_CODE), operator);
+            Assertions.assertNull(reason("population " + operator + " 0000000000004500", FilterType.ZIP_CODE), operator);
         }
         for (final String operator : new String[]{">", "<", ">=", "<=", "==", "!="}) {
             Assertions.assertNull(reason("token " + operator + " 89", FilterType.AGE), operator);

@@ -908,6 +908,19 @@ public class EndToEndTests {
     }
 
     @Test
+    public void endToEndTheLargestPopulationLoadsAndFilters() throws Exception {
+
+        // https://github.com/philterd/phileas/issues/632: the largest population the strategy can read passes the
+        // check when the policy is loaded and is evaluated when a zip code is filtered.
+        final Policy policy = new com.google.gson.Gson().fromJson("{ \"identifiers\": { \"zipCode\": { \"zipCodeFilterStrategies\": [ "
+                + "{ \"condition\": \"population < 2147483647\", \"strategy\": \"REDACT\" } ] } } }", Policy.class);
+        final PlainTextFilterService service = new PlainTextFilterService(new PhileasConfiguration(new Properties()), contextService, vectorService, null);
+        final TextFilterResult response = service.filter(policy, "context", "Mail to ZIP 90210.");
+        Assertions.assertEquals("Mail to ZIP {{{REDACTED-zip-code}}}.", response.getFilteredText());
+
+    }
+
+    @Test
     public void endToEndMalformedConditionRefusesThePolicy() {
 
         // https://github.com/philterd/phileas/issues/438: the policy is refused before any document is

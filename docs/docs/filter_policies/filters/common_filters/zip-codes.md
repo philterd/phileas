@@ -62,7 +62,7 @@ Census data and is an approximation. Please use the `POPULATION` conditional wit
 | `TOKEN`      | Whether the zip code's address is residential or organizational. See below. | `is`, `is not`                  |
 | `CONTEXT`    | Compares the filtering context.                                          | `==` , `!=`                        |
 | `CONFIDENCE` | Compares the confidence in the sensitive text against a threshold value. | `<` , `<=`, `>` , `>=`, `==`, `!=` |
-| `POPULATION` | Compares the population of the zip code against the 2020 US Census values. | `<` , `<=`, `>` , `>=`, `==`, `!=` |
+| `POPULATION` | Compares the population of the zip code against the 2020 US Census values, with a whole number up to 2147483647. A larger number refuses the policy when it is loaded. | `<` , `<=`, `>` , `>=`, `==`, `!=` |
 
 #### Differentiating Between Home and Business Addresses
 
