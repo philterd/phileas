@@ -17,6 +17,7 @@ package ai.philterd.phileas.model.conditions;
 
 import ai.philterd.phileas.model.filtering.FilterType;
 
+import java.math.BigInteger;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -75,8 +76,11 @@ public final class ConditionSupport {
                 if (!COMPARISONS.contains(operator)) {
                     return "population supports >, <, >=, <=, ==, and !=, not " + operator + ".";
                 }
-                return condition.getValue() != null && condition.getValue().matches("[0-9]+") ? null
-                        : "population compares with a whole number.";
+                if (condition.getValue() == null || !condition.getValue().matches("[0-9]+")) {
+                    return "population compares with a whole number.";
+                }
+                return new BigInteger(condition.getValue()).compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) <= 0 ? null
+                        : "population compares with a number no greater than 2147483647.";
             default:
                 return "no filter evaluates " + field + ".";
         }

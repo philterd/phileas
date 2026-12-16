@@ -46,6 +46,7 @@ public class ConditionSupportTest {
         }
         for (final String operator : new String[]{">", "<", ">=", "<=", "==", "!="}) {
             Assertions.assertNull(reason("population " + operator + " 4500", FilterType.ZIP_CODE), operator);
+            Assertions.assertNull(reason("population " + operator + " 2147483647", FilterType.ZIP_CODE), operator);
         }
         for (final String operator : new String[]{">", "<", ">=", "<=", "==", "!="}) {
             Assertions.assertNull(reason("token " + operator + " 89", FilterType.AGE), operator);
@@ -73,6 +74,10 @@ public class ConditionSupportTest {
         Assertions.assertEquals("population applies only to the zip code filter.", reason("population > 4500", FilterType.SSN));
         Assertions.assertEquals("population supports >, <, >=, <=, ==, and !=, not startswith.", reason("population startswith 45", FilterType.ZIP_CODE));
         Assertions.assertEquals("population compares with a whole number.", reason("population > 4500.5", FilterType.ZIP_CODE));
+        Assertions.assertEquals("population compares with a number no greater than 2147483647.",
+                reason("population < 2147483648", FilterType.ZIP_CODE));
+        Assertions.assertEquals("population compares with a number no greater than 2147483647.",
+                reason("population < 9223372036854775808", FilterType.ZIP_CODE));
         Assertions.assertEquals("no filter evaluates type.", reason("type == PER", FilterType.SSN));
         Assertions.assertEquals("token compares with a number only on the age filter.", reason("token > 89", FilterType.SSN));
         Assertions.assertEquals("token compares with a number only on the age filter.", reason("token == 89", FilterType.DATE));
