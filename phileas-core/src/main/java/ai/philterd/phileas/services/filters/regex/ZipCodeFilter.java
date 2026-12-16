@@ -55,6 +55,13 @@ public class ZipCodeFilter extends RegexFilter {
     private static final String NOT_AFTER_HYPHEN = "(?:(?<![\\p{L}\\p{N}][" + IdentifierSeparators.JOINING_HYPHENS + "])"
             + "|(?<=(?:^|[^" + IdentifierSeparators.JOINING_HYPHENS + "\\p{L}\\p{N}])[0-9]{5}[" + IdentifierSeparators.JOINING_HYPHENS + "]))";
 
+    // The hyphen before a ZIP+4 code's extension: the ASCII hyphen, the hyphens the identifier filters accept
+    // between digits, and the en dash, which word processors often put in its place. Without them, only the five
+    // digits were redacted and the extension, which narrows the location to a block or a building, was left in
+    // the output. A space is not accepted: four digits after a space are more often another number, such as a
+    // year or a count. See issue #613.
+    private static final String EXTENSION_HYPHEN = "[" + IdentifierSeparators.JOINING_HYPHENS + "\\u2013]";
+
     private final boolean validate;
 
     private final AddressClassifier addressClassifier;
@@ -92,7 +99,7 @@ public class ZipCodeFilter extends RegexFilter {
         if(requireDelimiter) {
 
             // With delimiter
-            final Pattern zipCodePattern = Pattern.compile(NOT_AFTER_HYPHEN + "\\b[0-9]{5}(?:-[0-9]{4})?\\b");
+            final Pattern zipCodePattern = Pattern.compile(NOT_AFTER_HYPHEN + "\\b[0-9]{5}(?:" + EXTENSION_HYPHEN + "[0-9]{4})?\\b");
             final FilterPattern zipCode = new FilterPattern.FilterPatternBuilder(zipCodePattern, 0.90).build();
 
             this.analyzer = new Analyzer(contextualTerms, zipCode);
@@ -100,7 +107,7 @@ public class ZipCodeFilter extends RegexFilter {
         } else {
 
             // Without delimiter.
-            final Pattern zipCodePattern = Pattern.compile(NOT_AFTER_HYPHEN + "\\b[0-9]{5}(?:-?[0-9]{4})?\\b");
+            final Pattern zipCodePattern = Pattern.compile(NOT_AFTER_HYPHEN + "\\b[0-9]{5}(?:" + EXTENSION_HYPHEN + "?[0-9]{4})?\\b");
             final FilterPattern zipCode = new FilterPattern.FilterPatternBuilder(zipCodePattern, 0.50).build();
 
             this.analyzer = new Analyzer(contextualTerms, zipCode);
