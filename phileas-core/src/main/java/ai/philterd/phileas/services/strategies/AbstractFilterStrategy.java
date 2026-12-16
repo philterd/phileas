@@ -354,7 +354,7 @@ public abstract class AbstractFilterStrategy {
 
         final String value = parsedCondition.getValue().replace("\"", "");
 
-        switch (parsedCondition.getOperator().toLowerCase()) {
+        switch (parsedCondition.getOperator().toLowerCase(Locale.ROOT)) {
             case STARTSWITH:
                 conditionSatisfied = (token.startsWith(value));
                 break;
@@ -397,7 +397,7 @@ public abstract class AbstractFilterStrategy {
      * keyword matching. Uses a precompiled pattern.
      */
     public static String cleanWindow(final String[] window) {
-        return WINDOW_LETTERS_ONLY.matcher(StringUtils.join(window, " ")).replaceAll("").toLowerCase();
+        return WINDOW_LETTERS_ONLY.matcher(StringUtils.join(window, " ")).replaceAll("").toLowerCase(Locale.ROOT);
     }
 
     /**

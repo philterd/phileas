@@ -25,6 +25,7 @@ import org.apache.logging.log4j.Logger;
 
 import java.io.IOException;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 import ai.philterd.phileas.services.PolicyFiles;
 import java.nio.file.NoSuchFileException;
@@ -84,11 +85,11 @@ public class IgnoredTermsFilter extends PostFilter {
 
             // Not case-sensitive. Lowercase everything before adding.
             ignoredTerms.addAll(ignored.getTerms().stream()
-                    .map(t -> Filter.normalizeWhitespace(t).toLowerCase())
+                    .map(t -> Filter.normalizeWhitespace(t).toLowerCase(Locale.ROOT))
                     .toList());
 
             ignoredTerms.addAll(ignoredTermsFromFiles.stream()
-                    .map(t -> Filter.normalizeWhitespace(t).toLowerCase())
+                    .map(t -> Filter.normalizeWhitespace(t).toLowerCase(Locale.ROOT))
                     .toList());
 
         }
@@ -117,7 +118,7 @@ public class IgnoredTermsFilter extends PostFilter {
         String normalized = Filter.normalizeWhitespace(term);
 
         if(!ignored.isCaseSensitive()) {
-            normalized = normalized.toLowerCase();
+            normalized = normalized.toLowerCase(Locale.ROOT);
         }
 
         return bloomFilter.mightContain(normalized) && ignoredTerms.contains(normalized);

@@ -17,6 +17,7 @@ package ai.philterd.phileas.model.conditions;
 
 import ai.philterd.phileas.model.filtering.FilterType;
 
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -46,7 +47,7 @@ public final class ConditionSupport {
      */
     public static String unsupported(final ParsedCondition condition, final FilterType filterType) {
 
-        final String field = condition.getField() == null ? "" : condition.getField().toLowerCase();
+        final String field = condition.getField() == null ? "" : condition.getField().toLowerCase(Locale.ROOT);
         final String operator = condition.getOperator();
 
         switch (field) {
@@ -115,7 +116,7 @@ public final class ConditionSupport {
     }
 
     private static String unquoted(final String value) {
-        return value == null ? "" : value.replace("\"", "").toLowerCase();
+        return value == null ? "" : value.replace("\"", "").toLowerCase(Locale.ROOT);
     }
 
 }

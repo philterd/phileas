@@ -18,6 +18,7 @@ package ai.philterd.phileas.services.anonymization;
 
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 public class UrlAnonymizationService extends AbstractAnonymizationService {
@@ -52,7 +53,7 @@ public class UrlAnonymizationService extends AbstractAnonymizationService {
         } else {
 
             // REALISTIC_REPLACE
-            return anonymizeRealistic(token, () -> "https://" + generateAlphanumeric(10).toLowerCase() + ".com");
+            return anonymizeRealistic(token, () -> "https://" + generateAlphanumeric(10).toLowerCase(Locale.ROOT) + ".com");
 
         }
 

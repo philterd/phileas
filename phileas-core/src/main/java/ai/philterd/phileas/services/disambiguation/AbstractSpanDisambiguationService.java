@@ -22,6 +22,7 @@ import org.apache.logging.log4j.Logger;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 /** Base for span-disambiguation services, providing token hashing and shared configuration. */
@@ -63,7 +64,7 @@ public abstract class AbstractSpanDisambiguationService {
         }
 
         for (final String word : stopWords.split(",")) {
-            final String trimmed = word.trim().toLowerCase();
+            final String trimmed = word.trim().toLowerCase(Locale.ROOT);
             if (!trimmed.isEmpty()) {
                 words.add(trimmed);
             }

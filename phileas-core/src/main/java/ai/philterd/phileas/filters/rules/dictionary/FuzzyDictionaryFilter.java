@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -176,8 +177,8 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
                                 // AUTO allows more edits for longer words, counts two swapped neighboring
                                 // letters as one edit, and requires a capital letter, so that common short
                                 // words ("and", "the") do not match names and places in a large list.
-                                final String word = normalizeWhitespace(ngram).toLowerCase();
-                                final String term = normalizedEntry.toLowerCase();
+                                final String word = normalizeWhitespace(ngram).toLowerCase(Locale.ROOT);
+                                final String term = normalizedEntry.toLowerCase(Locale.ROOT);
                                 final int allowed = autoEditsAllowed(word.length());
 
                                 if (Character.isUpperCase(ngram.charAt(0)) && Math.abs(term.length() - word.length()) <= allowed) {
@@ -191,7 +192,7 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
 
                                 // TODO: Should this be customizable in the dictionary's properties in the filter policy?
                                 final LevenshteinDistance levenshteinDistance = LevenshteinDistance.getDefaultInstance();
-                                final int distance = levenshteinDistance.apply(normalizedEntry.toLowerCase(), normalizeWhitespace(ngram).toLowerCase());
+                                final int distance = levenshteinDistance.apply(normalizedEntry.toLowerCase(Locale.ROOT), normalizeWhitespace(ngram).toLowerCase(Locale.ROOT));
 
                                 if (!requireCapitalization || Character.isUpperCase(ngram.charAt(0))) {
 

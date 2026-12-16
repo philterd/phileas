@@ -36,6 +36,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 public class PhEyeFilterStrategy extends AbstractFilterStrategy {
@@ -115,7 +116,7 @@ public class PhEyeFilterStrategy extends AbstractFilterStrategy {
 
             // Use the label for the type because a PhEye filter can have any filter type.
             // replace() rather than replaceAll(): a '$' or '\' in the token is literal text, not a regex replacement.
-            final String type = label.toLowerCase();
+            final String type = label.toLowerCase(Locale.ROOT);
             replacement = getValueOrDefault(redactionFormat, DEFAULT_REDACTION)
                     .replace("%t", type)
                     .replace("%l", type)
@@ -182,7 +183,7 @@ public class PhEyeFilterStrategy extends AbstractFilterStrategy {
         } else if(Strings.CI.equals(strategy, HMAC_SHA256_REPLACE)) {
 
             // As in REDACT, the label is the type, since a PhEye filter can have any filter type.
-            final String type = StringUtils.lowerCase(label);
+            final String type = StringUtils.lowerCase(label, Locale.ROOT);
             replacement = getHmacReplacement(token, filterType, type, type);
 
         } else if(Strings.CI.equals(strategy, ABBREVIATE)) {
