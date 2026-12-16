@@ -41,9 +41,6 @@ import java.util.stream.Stream;
 
 public class EmailAddressFilterJarTest {
 
-    private static final String TEST_CLASS = "ai.philterd.phileas.filters.EmailAddressFilterJarTest";
-    private static final String FILTER_CLASS = "ai.philterd.phileas.services.filters.regex.EmailAddressFilter";
-
     @Test
     public void filterLoadsTldsFromJar(@TempDir final Path tempDir) throws Exception {
 
@@ -75,12 +72,12 @@ public class EmailAddressFilterJarTest {
         try (final URLClassLoader loader = new URLClassLoader(urls.toArray(new URL[0]),
                 ClassLoader.getPlatformClassLoader())) {
 
-            final Class<?> isolatedFilter = Class.forName(FILTER_CLASS, true, loader);
+            final Class<?> isolatedFilter = Class.forName(EmailAddressFilter.class.getName(), true, loader);
             final URL codeSource = isolatedFilter.getProtectionDomain().getCodeSource().getLocation();
             Assertions.assertTrue(codeSource.toString().endsWith(".jar"),
                     "Expected EmailAddressFilter to load from a jar but its code source is " + codeSource);
 
-            final Class<?> isolatedTest = Class.forName(TEST_CLASS, true, loader);
+            final Class<?> isolatedTest = Class.forName(EmailAddressFilterJarTest.class.getName(), true, loader);
             final Method countSpans = isolatedTest.getMethod("countSpans", String.class);
 
             Assertions.assertEquals(1, (int) countSpans.invoke(null, "mail pat@example.com ok"));

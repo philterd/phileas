@@ -30,15 +30,15 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 public class EmailAddressFilter extends RegexFilter {
-
-    private static List<String> validTlds = null;
 
     private final boolean onlyValidTLDs;
 
@@ -61,32 +61,39 @@ public class EmailAddressFilter extends RegexFilter {
         this.onlyValidTLDs = onlyValidTLDs;
 
         if(onlyValidTLDs) {
-            this.tlds = loadValidTlds();
+            this.tlds = ValidTlds.LIST;
         }
 
     }
 
-    private static synchronized List<String> loadValidTlds() throws IOException {
+    /**
+     * The registered top-level domains, each lowercased with a leading dot. The list is read through the class
+     * loader as a stream because a resource inside a jar is not a file on disk (issue #645). It does not change,
+     * so it is read once per JVM; this holder class defers the read until a filter that checks TLDs is built.
+     */
+    private static final class ValidTlds {
 
-        if(validTlds != null) {
-            return validTlds;
-        }
+        private static final String RESOURCE = "tlds-alpha-by-domain.txt";
 
-        final String resource = "tlds-alpha-by-domain.txt";
-        try (final InputStream inputStream = EmailAddressFilter.class.getClassLoader().getResourceAsStream(resource)) {
-            if(inputStream == null) {
-                throw new FileNotFoundException("Resource " + resource + " is missing from the classpath.");
+        private static final List<String> LIST = load();
+
+        private static List<String> load() {
+
+            try (final InputStream inputStream = EmailAddressFilter.class.getClassLoader().getResourceAsStream(RESOURCE)) {
+                if(inputStream == null) {
+                    throw new FileNotFoundException("Resource " + RESOURCE + " is missing from the classpath.");
+                }
+                try (final BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
+                    return reader.lines()
+                            .filter(str -> !str.startsWith("#"))
+                            .map(str -> "." + str.toLowerCase(Locale.ROOT))
+                            .toList();
+                }
+            } catch (final IOException e) {
+                throw new UncheckedIOException(e);
             }
-            try (final BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
-                validTlds = reader.lines()
-                        .filter(str -> !str.startsWith("#"))
-                        .map(String::toLowerCase)
-                        .map(s -> "." + s)
-                        .toList();
-            }
-        }
 
-        return validTlds;
+        }
 
     }
 
