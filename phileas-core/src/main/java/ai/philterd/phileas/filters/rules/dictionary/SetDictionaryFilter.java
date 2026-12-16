@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -91,7 +92,7 @@ public class SetDictionaryFilter extends DictionaryFilter {
         // whitespace-separated words in any single dictionary entry.
         for(final String term : terms) {
             maxNgramSize = Math.max(maxNgramSize, wordCount(term));
-            lowerCaseTerms.add(normalizeWhitespace(term).toLowerCase());
+            lowerCaseTerms.add(normalizeWhitespace(term).toLowerCase(Locale.ROOT));
         }
 
     }
@@ -114,7 +115,7 @@ public class SetDictionaryFilter extends DictionaryFilter {
             // the term, not the punctuation.
             int begin = 0;
             int end = ngram.length();
-            boolean matched = lowerCaseTerms.contains(normalizeWhitespace(ngram).toLowerCase());
+            boolean matched = lowerCaseTerms.contains(normalizeWhitespace(ngram).toLowerCase(Locale.ROOT));
 
             if (!matched) {
                 while (begin < end && !Character.isLetterOrDigit(ngram.charAt(begin))) {
@@ -124,7 +125,7 @@ public class SetDictionaryFilter extends DictionaryFilter {
                     end--;
                 }
                 if (begin != 0 || end != ngram.length()) {
-                    matched = lowerCaseTerms.contains(normalizeWhitespace(ngram.substring(begin, end)).toLowerCase());
+                    matched = lowerCaseTerms.contains(normalizeWhitespace(ngram.substring(begin, end)).toLowerCase(Locale.ROOT));
                 }
             }
 

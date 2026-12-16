@@ -19,6 +19,7 @@ import ai.philterd.phileas.data.DataGenerator;
 
 import java.io.IOException;
 import java.security.SecureRandom;
+import java.util.Locale;
 
 public class EmailAddressGenerator extends AbstractGenerator<String> {
     private final DataGenerator.Generator<String> firstNames;
@@ -47,8 +48,8 @@ public class EmailAddressGenerator extends AbstractGenerator<String> {
 
     @Override
     public String random() {
-        final String firstName = firstNames.random().toLowerCase();
-        final String surname = surnames.random().toLowerCase();
+        final String firstName = firstNames.random().toLowerCase(Locale.ROOT);
+        final String surname = surnames.random().toLowerCase(Locale.ROOT);
         final String digits = String.format("%03d", random.nextInt(1000));
         final String domain = domains[random.nextInt(domains.length)];
         return firstName + "." + surname + digits + "@" + domain;
