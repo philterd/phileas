@@ -32,7 +32,13 @@ import java.util.List;
 import static ai.philterd.phileas.services.strategies.AbstractFilterStrategy.RANDOM_REPLACE;
 
 public class ZipCodeFilterTest extends AbstractFilterTest {
-    
+
+    // The hyphens other than the ASCII one that may join a ZIP+4 extension (issue #613): U+2010, U+2011, U+2012,
+    // the minus sign, the soft hyphen, the small and fullwidth hyphen-minus, and the en dash.
+    private static final String[] HYPHENS = {
+            "\u2010", "\u2011", "\u2012", "\u2212", "\u00AD", "\uFE63", "\uFF0D", "\u2013"
+    };
+
     @Test
     public void filterZipCode1() throws Exception {
 
@@ -371,12 +377,78 @@ public class ZipCodeFilterTest extends AbstractFilterTest {
 
         final ZipCodeFilter filter = new ZipCodeFilter(getFilterConfiguration(), requireDelimiter, false);
 
-        final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "Serving ZIP codes 02116-02118 only.");
+        for (final String hyphen : withAsciiHyphen()) {
 
-        showSpans(filtered.getSpans());
-        Assertions.assertEquals(2, filtered.getSpans().size());
-        Assertions.assertEquals("02116", filtered.getSpans().get(0).getText());
-        Assertions.assertEquals("02118", filtered.getSpans().get(1).getText());
+            final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE,
+                    "Serving ZIP codes 02116" + hyphen + "02118 only.");
+
+            showSpans(filtered.getSpans());
+            Assertions.assertEquals(2, filtered.getSpans().size(), codePoint(hyphen));
+            Assertions.assertEquals("02116", filtered.getSpans().get(0).getText(), codePoint(hyphen));
+            Assertions.assertEquals("02118", filtered.getSpans().get(1).getText(), codePoint(hyphen));
+
+        }
+
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    public void filterMatchesAZipPlusFourJoinedByAnyHyphen(final boolean requireDelimiter) throws Exception {
+
+        // Issue #613: the extension is part of the span, so it is not left in the output.
+        final ZipCodeFilter filter = new ZipCodeFilter(getFilterConfiguration(), requireDelimiter, false);
+
+        for (final String hyphen : HYPHENS) {
+
+            final String zipCode = "02116" + hyphen + "1234";
+            final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "lives at " + zipCode + " now");
+
+            Assertions.assertEquals(1, filtered.getSpans().size(), codePoint(hyphen));
+            Assertions.assertEquals(zipCode, filtered.getSpans().get(0).getText(), codePoint(hyphen));
+            Assertions.assertEquals(9, filtered.getSpans().get(0).getCharacterStart(), codePoint(hyphen));
+            Assertions.assertEquals(9 + zipCode.length(), filtered.getSpans().get(0).getCharacterEnd(), codePoint(hyphen));
+
+        }
+
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    public void filterDoesNotMatchDigitsJoinedByAnyJoiningHyphen(final boolean requireDelimiter) throws Exception {
+
+        // The en dash is left out: it is not a joining hyphen for identifiers, so "FR" + en dash + "48213" is a
+        // zip code, as before issue #613.
+        final ZipCodeFilter filter = new ZipCodeFilter(getFilterConfiguration(), requireDelimiter, false);
+
+        for (final String hyphen : HYPHENS) {
+
+            if ("\u2013".equals(hyphen)) {
+                continue;
+            }
+
+            for (final String input : new String[] {"ref 2026" + hyphen + "00847 filed", "ref 2026" + hyphen + "02116" + hyphen + "1234 filed"}) {
+                final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, input);
+                Assertions.assertEquals(0, filtered.getSpans().size(), codePoint(hyphen) + " in " + input);
+            }
+
+        }
+
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    public void filterMatchesAZipPlusFourAfterAnEnDash(final boolean requireDelimiter) throws Exception {
+
+        // The en dash does not join identifiers, so a zip code after one is matched, and since issue #613 its
+        // extension after a second en dash is part of the span. An ASCII hyphen still blocks the whole run.
+        final ZipCodeFilter filter = new ZipCodeFilter(getFilterConfiguration(), requireDelimiter, false);
+
+        Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "ref 2026\u201302116\u20131234 filed");
+        Assertions.assertEquals(1, filtered.getSpans().size());
+        Assertions.assertEquals("02116\u20131234", filtered.getSpans().get(0).getText());
+
+        filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "ref 2026-02116-1234 filed");
+        Assertions.assertEquals(0, filtered.getSpans().size());
 
     }
 
@@ -414,7 +486,8 @@ public class ZipCodeFilterTest extends AbstractFilterTest {
             "Send it to Boston 02116 today.|02116",
             "zip:02116|02116",
             "(02116)|02116",
-            "Boston, MA, 02116-1234|02116-1234"
+            "Boston, MA, 02116-1234|02116-1234",
+            "Boston, MA 02116 2024 census|02116"
     })
     public void filterMatchesZipCodesInOrdinaryUse(final String input, final String zipCode) throws Exception {
 
@@ -428,6 +501,19 @@ public class ZipCodeFilterTest extends AbstractFilterTest {
 
         }
 
+    }
+
+    private static String[] withAsciiHyphen() {
+
+        final String[] hyphens = new String[HYPHENS.length + 1];
+        hyphens[0] = "-";
+        System.arraycopy(HYPHENS, 0, hyphens, 1, HYPHENS.length);
+        return hyphens;
+
+    }
+
+    private static String codePoint(final String hyphen) {
+        return String.format("U+%04X", (int) hyphen.charAt(0));
     }
 
     private FilterConfiguration getFilterConfiguration() throws IOException {
