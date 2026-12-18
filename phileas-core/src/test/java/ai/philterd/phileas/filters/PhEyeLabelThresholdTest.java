@@ -150,7 +150,7 @@ public class PhEyeLabelThresholdTest {
     private static String expected(final String redacted) {
         String text = INPUT;
         for (final String name : redacted.split(" ")) {
-            text = text.replace(name, "{{{REDACTED-person}}}");
+            text = text.replace(name, "{{{REDACTED-name}}}");
         }
         return text;
     }
