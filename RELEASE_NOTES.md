@@ -39,6 +39,7 @@ These change the output of existing policies.
 * Local PhEye inference limits how many model calls of any size run at once, so many requests at once no longer run the process out of memory. The default is the available processors divided by the threads for each call, and at least 2; `PHEYE_ONNX_MAX_CALLS` or `pheye.onnx.max.calls` changes it. (issue #633)
 * Memory use in local PhEye inference no longer grows with each different length of text. (issue #633)
 * A policy with `onlyValidTLDs` on the email address filter works when Phileas runs from its jar. Before, building the filter failed with a `NoSuchFileException`. (issue #645)
+* Email address filter: with `onlyValidTLDs` enabled, addresses whose domain is uppercase or mixed case are now redacted. Before, `mail PAT@EXAMPLE.COM ok` gave no span and the address was left in the output. After, it gives one `email-address` span with the original text `PAT@EXAMPLE.COM`. The TLD check now ignores case, using `Locale.ROOT`. (issue #654)
 
 ## Version 4.6.0 - December 7, 2026
 
