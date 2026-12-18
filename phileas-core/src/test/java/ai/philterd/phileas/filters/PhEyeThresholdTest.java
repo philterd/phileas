@@ -65,13 +65,13 @@ public class PhEyeThresholdTest {
 
     @Test
     public void defaultThresholdIsHalf() throws Exception {
-        Assertions.assertEquals("Ann met {{{REDACTED-person}}} and {{{REDACTED-person}}} and {{{REDACTED-person}}}.",
+        Assertions.assertEquals("Ann met {{{REDACTED-name}}} and {{{REDACTED-name}}} and {{{REDACTED-name}}}.",
                 filterLocally(""));
     }
 
     @Test
     public void spanMustScoreAboveTheThreshold() throws Exception {
-        Assertions.assertEquals("Ann met Bob and Cal and {{{REDACTED-person}}}.", filterLocally(", \"threshold\": 0.8"));
+        Assertions.assertEquals("Ann met Bob and Cal and {{{REDACTED-name}}}.", filterLocally(", \"threshold\": 0.8"));
     }
 
     @Test
