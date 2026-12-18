@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static ai.philterd.phileas.services.strategies.AbstractFilterStrategy.RANDOM_REPLACE;
@@ -129,6 +130,85 @@ public class EmailAddressFilterTest extends AbstractFilterTest {
         showSpans(filtered.getSpans());
         Assertions.assertEquals(1, filtered.getSpans().size());
         Assertions.assertTrue(candidates.contains(filtered.getSpans().get(0).getReplacement()));
+
+    }
+
+    @Test
+    public void filterEmailUppercaseDomainOnlyValidTLDs() throws Exception {
+
+        final FilterConfiguration filterConfiguration = new FilterConfiguration.FilterConfigurationBuilder()
+                .withStrategies(List.of(new EmailAddressFilterStrategy()))
+                .withWindowSize(windowSize)
+                .build();
+
+        for (final boolean strict : new boolean[]{true, false}) {
+            final EmailAddressFilter filter = new EmailAddressFilter(filterConfiguration, strict, true);
+            for (final String email : List.of("PAT@EXAMPLE.COM", "pat@Example.Com")) {
+                final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "mail " + email + " ok");
+                Assertions.assertEquals(1, filtered.getSpans().size(), email + " strict=" + strict);
+                Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 5, 20, FilterType.EMAIL_ADDRESS));
+                Assertions.assertEquals(email, filtered.getSpans().get(0).getText());
+            }
+        }
+
+    }
+
+    @Test
+    public void filterEmailUppercaseDomainWithoutValidTLDs() throws Exception {
+
+        final FilterConfiguration filterConfiguration = new FilterConfiguration.FilterConfigurationBuilder()
+                .withStrategies(List.of(new EmailAddressFilterStrategy()))
+                .withWindowSize(windowSize)
+                .build();
+
+        for (final boolean strict : new boolean[]{true, false}) {
+            final EmailAddressFilter filter = new EmailAddressFilter(filterConfiguration, strict, false);
+            for (final String email : List.of("PAT@EXAMPLE.COM", "pat@Example.Com")) {
+                final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "mail " + email + " ok");
+                Assertions.assertEquals(1, filtered.getSpans().size(), email + " strict=" + strict);
+                Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 5, 20, FilterType.EMAIL_ADDRESS));
+                Assertions.assertEquals(email, filtered.getSpans().get(0).getText());
+            }
+        }
+
+    }
+
+    @Test
+    public void filterEmailUnknownTLDAnyCaseOnlyValidTLDs() throws Exception {
+
+        final FilterConfiguration filterConfiguration = new FilterConfiguration.FilterConfigurationBuilder()
+                .withStrategies(List.of(new EmailAddressFilterStrategy()))
+                .withWindowSize(windowSize)
+                .build();
+
+        for (final boolean strict : new boolean[]{true, false}) {
+            final EmailAddressFilter filter = new EmailAddressFilter(filterConfiguration, strict, true);
+            for (final String email : List.of("pat@example.ZZZQ", "pat@example.zzzq", "PAT@EXAMPLE.ZzZq")) {
+                Assertions.assertEquals(0, filter.filter(contextService, getPolicy(), "context", PIECE, "mail " + email + " ok").getSpans().size(), email);
+            }
+        }
+
+    }
+
+    @Test
+    public void filterEmailUppercaseDomainOnlyValidTLDsIgnoresDefaultLocale() throws Exception {
+
+        final FilterConfiguration filterConfiguration = new FilterConfiguration.FilterConfigurationBuilder()
+                .withStrategies(List.of(new EmailAddressFilterStrategy()))
+                .withWindowSize(windowSize)
+                .build();
+
+        final Locale original = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            final EmailAddressFilter filter = new EmailAddressFilter(filterConfiguration, true, true);
+            final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "mail PAT@EXAMPLE.INFO ok");
+            Assertions.assertEquals(1, filtered.getSpans().size());
+            Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 5, 21, FilterType.EMAIL_ADDRESS));
+            Assertions.assertEquals("PAT@EXAMPLE.INFO", filtered.getSpans().get(0).getText());
+        } finally {
+            Locale.setDefault(original);
+        }
 
     }
 

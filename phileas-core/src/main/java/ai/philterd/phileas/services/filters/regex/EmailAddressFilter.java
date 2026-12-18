@@ -103,7 +103,10 @@ public class EmailAddressFilter extends RegexFilter {
         final List<Span> spans = findSpans(contextService, policy, analyzer, input, context);
 
         if(onlyValidTLDs) {
-            spans.removeIf(str -> tlds.stream().noneMatch(str.getText()::endsWith));
+            spans.removeIf(span -> {
+                final String text = span.getText().toLowerCase(Locale.ROOT);
+                return tlds.stream().noneMatch(text::endsWith);
+            });
         }
 
         return new Filtered(context, spans);
