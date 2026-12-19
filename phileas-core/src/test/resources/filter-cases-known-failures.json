@@ -87,6 +87,36 @@
       "issue": 657
     },
     {
+      "id": "look-alike/phone-number-united-kingdom/decimal",
+      "reason": "With region GB, the phone number filter redacts short digit runs such as years as phone numbers.",
+      "issue": 663
+    },
+    {
+      "id": "look-alike/phone-number-united-kingdom/fiscal-quarter",
+      "reason": "With region GB, the phone number filter redacts short digit runs such as years as phone numbers.",
+      "issue": 663
+    },
+    {
+      "id": "look-alike/phone-number-united-kingdom/letters-and-year",
+      "reason": "With region GB, the phone number filter redacts short digit runs such as years as phone numbers.",
+      "issue": 663
+    },
+    {
+      "id": "look-alike/phone-number-united-kingdom/letters-and-zip-digits",
+      "reason": "With region GB, the phone number filter redacts short digit runs such as years as phone numbers.",
+      "issue": 663
+    },
+    {
+      "id": "look-alike/phone-number-united-kingdom/years",
+      "reason": "With region GB, the phone number filter redacts short digit runs such as years as phone numbers.",
+      "issue": 663
+    },
+    {
+      "id": "look-alike/zip-code-delimited/decimal",
+      "reason": "The ZIP code pattern matches the digits after a decimal point (\"14159\" in \"3.14159\").",
+      "issue": 660
+    },
+    {
       "id": "look-alike/zip-code/decimal",
       "reason": "The ZIP code pattern matches the digits after a decimal point (\"14159\" in \"3.14159\").",
       "issue": 660
@@ -95,6 +125,16 @@
       "id": "medical-record-number/alphanumeric/cue-next-to-identifier",
       "reason": "The cue word also reaches the next identifier, so \"AB-1234\" after the MRN is redacted too.",
       "issue": 657
+    },
+    {
+      "id": "phone-number-united-kingdom/national/next-to-identifier",
+      "reason": "With region GB, the phone number filter redacts short digit runs such as years as phone numbers. Here the \"1234\" in \"AB-1234\".",
+      "issue": 663
+    },
+    {
+      "id": "phone-number-united-kingdom/national/parentheses",
+      "reason": "A phone number inside parentheses is redacted with the opening parenthesis but not the closing one.",
+      "issue": 661
     },
     {
       "id": "phone-number/country-code-spaced/parentheses",

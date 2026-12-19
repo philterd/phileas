@@ -64,7 +64,19 @@ public class FilterCaseTest {
 
     private static final String KNOWN_FAILURES = "/filter-cases-known-failures.json";
 
-    /** Builds a policy that turns on one filter, with its defaults, and redacts what it finds. */
+    /** Builds a policy that turns on a spec's filter, with the spec's options, and redacts what it finds. */
+    static Policy policyFor(final FilterCases.FilterSpec spec) {
+
+        final JsonObject identifiers = new JsonObject();
+        identifiers.add(spec.policyKey(), JsonParser.parseString(spec.options()).getAsJsonObject());
+        final JsonObject policy = new JsonObject();
+        policy.addProperty("name", "filter-cases");
+        policy.add("identifiers", identifiers);
+        return new Gson().fromJson(policy, Policy.class);
+
+    }
+
+    /** Builds a policy that turns on filters, with their defaults, and redacts what they find. */
     static Policy policyFor(final String... policyKeys) {
 
         final JsonObject identifiers = new JsonObject();
@@ -95,7 +107,7 @@ public class FilterCaseTest {
                               final Contexts.Context context) throws Exception {
 
         final Contexts.Placed placed = Contexts.place(context, spec.cue(), form.value());
-        final List<Span> spans = appliedSpans(policyFor(spec.policyKey()), placed.text());
+        final List<Span> spans = appliedSpans(policyFor(spec), placed.text());
 
         final BitSet redacted = new BitSet();
         final List<String> problems = new ArrayList<>();
@@ -108,12 +120,14 @@ public class FilterCaseTest {
         }
 
         final BitSet expected = new BitSet();
-        if (context.redacted()) {
-            expected.set(placed.start(), placed.end());
+        final boolean expectRedacted = context.redacted() && form.redacted();
+        if (expectRedacted) {
+            final int start = placed.start() + form.value().indexOf(form.expected());
+            expected.set(start, start + form.expected().length());
         }
 
         if (!redacted.equals(expected)) {
-            problems.add("expected " + (context.redacted() ? "exactly \"" + form.value() + "\"" : "nothing")
+            problems.add("expected " + (expectRedacted ? "exactly \"" + form.expected() + "\"" : "nothing")
                     + " redacted, got " + describe(placed.text(), redacted));
         }
 
@@ -213,7 +227,7 @@ public class FilterCaseTest {
                 final String id = lookAlikeId(spec, lookAlike);
                 tests.add(DynamicTest.dynamicTest(id, () -> {
 
-                    final List<String> redacted = appliedSpans(policyFor(spec.policyKey()), lookAlike.text()).stream()
+                    final List<String> redacted = appliedSpans(policyFor(spec), lookAlike.text()).stream()
                             .map(span -> "\"" + span.getText() + "\"").toList();
 
                     if (known.containsKey(id)) {
@@ -254,6 +268,16 @@ public class FilterCaseTest {
                 .filter(id -> !ids.contains(id))
                 .collect(Collectors.toCollection(java.util.TreeSet::new));
         Assertions.assertTrue(stale.isEmpty(), "Listed in " + KNOWN_FAILURES + " but not a case: " + stale);
+
+    }
+
+    @Test
+    public void everySpecNameIsUnique() {
+
+        final Set<String> names = new HashSet<>();
+        for (final FilterCases.FilterSpec spec : FilterCases.SPECS) {
+            Assertions.assertTrue(names.add(spec.name()), "Two specs are named " + spec.name());
+        }
 
     }
 

@@ -22,19 +22,26 @@ import ai.philterd.phileas.model.filtering.FilterPattern;
 import ai.philterd.phileas.policy.Identifiers;
 import ai.philterd.phileas.services.Analyzer;
 import ai.philterd.phileas.services.FilterPolicyLoader;
+import com.google.gson.Gson;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.google.gson.annotations.SerializedName;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 /**
  * Checks that every pattern of every regex filter in {@link FilterCases} matches at least one of that filter's
@@ -137,38 +144,105 @@ public class PatternCoverageTest {
         final FilterPolicyLoader loader = new FilterPolicyLoader(new PhileasConfiguration(new Properties()),
                 new SecureRandom(), null);
 
+        // A filter's patterns with every option set its specs use, so a pattern only an option loads is checked,
+        // and the values of all its specs: a variant only needs values for the patterns its options add.
+        final Map<String, Map<String, FilterPattern>> patternsByFilter = new TreeMap<>();
+        final Map<String, List<String>> valuesByFilter = new HashMap<>();
+
         for (final FilterCases.FilterSpec spec : FilterCases.SPECS) {
 
             if (NOT_REGEX.contains(spec.policyKey())) {
                 continue;
             }
 
-            final List<FilterPattern> patterns = new ArrayList<>();
-            for (final Filter filter : loader.getFiltersForPolicy(FilterCaseTest.policyFor(spec.policyKey()), new HashMap<>())) {
+            final Map<String, FilterPattern> patterns = patternsByFilter.computeIfAbsent(spec.policyKey(),
+                    k -> new LinkedHashMap<>());
+            boolean loaded = false;
+            for (final Filter filter : loader.getFiltersForPolicy(FilterCaseTest.policyFor(spec), new HashMap<>())) {
                 if (filter instanceof RegexFilter regexFilter) {
-                    patterns.addAll(analyzer(regexFilter).getFilterPatterns());
+                    for (final FilterPattern pattern : analyzer(regexFilter).getFilterPatterns()) {
+                        patterns.putIfAbsent(pattern.getClassification() + " " + pattern.getPattern().pattern(), pattern);
+                        loaded = true;
+                    }
                 }
             }
+            Assertions.assertTrue(loaded, spec.name() + " has no patterns to check");
 
-            Assertions.assertFalse(patterns.isEmpty(), spec.policyKey() + " has no patterns to check");
+            spec.forms().stream().filter(FilterCases.Form::redacted)
+                    .forEach(form -> valuesByFilter.computeIfAbsent(spec.policyKey(), k -> new ArrayList<>())
+                            .add(form.value()));
 
-            for (int i = 0; i < patterns.size(); i++) {
-                final FilterPattern pattern = patterns.get(i);
-                final boolean matched = spec.forms().stream().filter(FilterCases.Form::redacted)
-                        .anyMatch(form -> pattern.getPattern().matcher(form.value()).find());
-                if (!matched) {
-                    uncovered.add(spec.name() + " pattern " + i
+        }
+
+        for (final Map.Entry<String, Map<String, FilterPattern>> entry : patternsByFilter.entrySet()) {
+            final List<String> values = valuesByFilter.getOrDefault(entry.getKey(), List.of());
+            for (final FilterPattern pattern : entry.getValue().values()) {
+                if (values.stream().noneMatch(value -> pattern.getPattern().matcher(value).find())) {
+                    uncovered.add(entry.getKey()
                             + (pattern.getClassification() == null ? "" : " (" + pattern.getClassification() + ")")
                             + ": " + pattern.getPattern().pattern());
                 }
             }
-
         }
 
         Assertions.assertTrue(uncovered.isEmpty(),
                 "Patterns no value in FilterCases matches. Add a value in the form each one accepts:\n"
                         + String.join("\n", uncovered));
 
+    }
+
+    /**
+     * Every boolean option of a covered filter is set to the value that is not its default in at least one spec,
+     * so a new option fails this test until a variant shows what it changes. The options common to every filter,
+     * such as {@code enabled}, are left out.
+     */
+    @Test
+    public void everyBooleanOptionIsExercised() throws Exception {
+
+        final Set<String> missing = new TreeSet<>();
+        final Gson gson = new Gson();
+
+        for (final String policyKey : FilterCases.SPECS.stream().map(FilterCases.FilterSpec::policyKey)
+                .collect(Collectors.toCollection(TreeSet::new))) {
+
+            final Class<?> optionsClass = identifiersField(policyKey).getType();
+            final Object defaults = gson.fromJson("{}", optionsClass);
+
+            for (final Field field : optionsClass.getDeclaredFields()) {
+
+                if (field.getType() != boolean.class || Modifier.isStatic(field.getModifiers())) {
+                    continue;
+                }
+                field.setAccessible(true);
+                final boolean defaultValue = field.getBoolean(defaults);
+                final SerializedName serializedName = field.getAnnotation(SerializedName.class);
+                final String option = serializedName == null ? field.getName() : serializedName.value();
+
+                final boolean exercised = FilterCases.SPECS.stream()
+                        .filter(spec -> spec.policyKey().equals(policyKey))
+                        .map(spec -> JsonParser.parseString(spec.options()).getAsJsonObject())
+                        .anyMatch(options -> options.has(option) && options.get(option).getAsBoolean() != defaultValue);
+                if (!exercised) {
+                    missing.add(policyKey + "." + option + " (default " + defaultValue + ")");
+                }
+
+            }
+
+        }
+
+        Assertions.assertTrue(missing.isEmpty(), "Options no spec sets to their other value. Add a variant to "
+                + "FilterCases with the values the option changes:\n" + String.join("\n", missing));
+
+    }
+
+    private static Field identifiersField(final String policyKey) {
+        for (final Field field : Identifiers.class.getDeclaredFields()) {
+            final SerializedName name = field.getAnnotation(SerializedName.class);
+            if (name != null && name.value().equals(policyKey)) {
+                return field;
+            }
+        }
+        throw new IllegalArgumentException(policyKey + " is not a key in Identifiers");
     }
 
     private static FilterCases.FilterSpec spec(final String policyKey) {

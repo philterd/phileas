@@ -94,6 +94,10 @@ every sentence.
   build until it is removed from the file. Both files are existing test files, so changing either needs the
   `changes-existing-tests` label.
 
+- **A filter option that changes what it accepts**, such as ZIP code's `validate`, gets a variant: a
+  `FilterSpec` with the option set in its `options`, listing the values the option accepts and, with
+  `Form.notRedacted`, the ones it rejects. `PatternCoverageTest` checks the patterns each variant's options load,
+  and fails when a boolean option of a covered filter is not set to its non-default value in some spec.
 - **A look-alike**, text that no reading makes an identifier (a decimal, a version, a fiscal quarter), goes in
   `FilterCases.LOOK_ALIKES`, and every filter is run against it expecting nothing redacted. A value with the exact
   shape of an identifier, such as nine digits for an SSN or five for a ZIP code, is redacted on purpose and is not

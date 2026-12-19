@@ -42,8 +42,18 @@ public final class FilterCases {
      * @param type The type every span for these values must have.
      * @param cue A contextual term of the filter, as it would appear in text.
      * @param forms The values, one per form.
+     * @param options The filter's options in the policy, as a JSON object, such as {@code {"validate": true}}.
+     *                A spec that sets options is a variant of the filter's spec with its defaults: it lists the
+     *                values the options change, and {@link PatternCoverageTest} loads the filter with them.
      */
-    public record FilterSpec(String name, String policyKey, FilterType type, String cue, List<Form> forms) {
+    public record FilterSpec(String name, String policyKey, FilterType type, String cue, List<Form> forms,
+                             String options) {
+
+        FilterSpec(final String name, final String policyKey, final FilterType type, final String cue,
+                   final List<Form> forms) {
+            this(name, policyKey, type, cue, forms, "{}");
+        }
+
     }
 
     /**
@@ -55,19 +65,33 @@ public final class FilterCases {
      * @param redacted Whether the value is one the filter redacts. A form that is not, such as digits split
      *                 across a line break without the hyphen a wrapped value needs, is expected to be left
      *                 alone in every context and does not count toward pattern coverage.
+     * @param redactedPart The part of the value that is redacted, when it is not the whole value, such as a card
+     *                     number inside a longer token. Null for the whole value.
      */
-    public record Form(String name, String value, boolean cueRequired, boolean redacted) {
+    public record Form(String name, String value, boolean cueRequired, boolean redacted, String redactedPart) {
 
         static Form of(final String name, final String value) {
-            return new Form(name, value, false, true);
+            return new Form(name, value, false, true, null);
         }
 
         static Form needsCue(final String name, final String value) {
-            return new Form(name, value, true, true);
+            return new Form(name, value, true, true, null);
         }
 
         static Form notRedacted(final String name, final String value) {
-            return new Form(name, value, false, false);
+            return new Form(name, value, false, false, null);
+        }
+
+        static Form partly(final String name, final String value, final String redactedPart) {
+            if (!value.contains(redactedPart)) {
+                throw new IllegalArgumentException(redactedPart + " is not part of " + value);
+            }
+            return new Form(name, value, false, true, redactedPart);
+        }
+
+        /** The value's redacted part. */
+        String expected() {
+            return redactedPart == null ? value : redactedPart;
         }
 
     }
@@ -170,7 +194,10 @@ public final class FilterCases {
                     Form.of("visa-spaced", "4111 1111 1111 1111"),
                     Form.of("visa-hyphenated", "4111-1111-1111-1111"),
                     Form.of("amex-unseparated", "378282246310005"),
-                    Form.of("amex-spaced", "3782 822463 10005")
+                    Form.of("amex-spaced", "3782 822463 10005"),
+                    Form.notRedacted("failing-luhn", "4111111111111112"),
+                    Form.notRedacted("timestamp", "1609459200000"),
+                    Form.notRedacted("inside-a-token", "ID4111111111111111")
             )),
 
             new FilterSpec("currency", "currency", FilterType.CURRENCY, "amount", List.of(
@@ -209,7 +236,8 @@ public final class FilterCases {
                     Form.of("year-first-dots", "2024.03.15"),
                     Form.of("day-month-year-dots-numeric", "15.03.2024"),
                     Form.of("short-year-dots", "3.15.24"),
-                    Form.of("month-day-ordinal-year", "March 15th, 2024")
+                    Form.of("month-day-ordinal-year", "March 15th, 2024"),
+                    Form.of("impossible-day", "02/30/2024")
             )),
 
             new FilterSpec("dea-number", "deaNumber", FilterType.DEA_NUMBER, "DEA", List.of(
@@ -266,6 +294,7 @@ public final class FilterCases {
                     Form.of("hyphenated", "12-3456789"),
                     Form.of("dotted", "12.3456789"),
                     Form.of("wrapped", "12-\n3456789"),
+                    Form.of("unissued-prefix", "07-1234567"),
                     Form.notRedacted("split-without-hyphen", "12\n3456789")
             )),
 
@@ -283,7 +312,8 @@ public final class FilterCases {
                     Form.of("germany", "DE89370400440532013000"),
                     Form.of("germany-grouped", "DE89 3704 0044 0532 0130 00"),
                     Form.of("germany-grouped-wrapped", "DE89 3704 0044\n0532 0130 00"),
-                    Form.of("united-kingdom", "GB82WEST12345698765432")
+                    Form.of("united-kingdom", "GB82WEST12345698765432"),
+                    Form.notRedacted("failing-checksum", "DE89370400440532013001")
             )),
 
             new FilterSpec("ip-address", "ipAddress", FilterType.IP_ADDRESS, "IP address", List.of(
@@ -299,6 +329,7 @@ public final class FilterCases {
                     Form.of("digit-boxes", "9 1 2 7 0 1 2 3 4"),
                     Form.of("dotted", "912.70.1234"),
                     Form.of("wrapped", "912-\n70-1234"),
+                    Form.of("unissued-range", "912-45-1234"),
                     Form.notRedacted("split-without-hyphen", "912\n70 1234")
             )),
 
@@ -351,7 +382,8 @@ public final class FilterCases {
                     Form.of("https", "https://www.example.com/account/settings"),
                     Form.of("www", "www.example.com"),
                     Form.of("ipv4-host", "http://192.168.1.1:8080/admin"),
-                    Form.of("ipv6-host", "http://[2001:db8::1]/status")
+                    Form.of("ipv6-host", "http://[2001:db8::1]/status"),
+                    Form.notRedacted("bare-domain", "example.com")
             )),
 
             new FilterSpec("vin", "vin", FilterType.VIN, "VIN", List.of(
@@ -360,8 +392,107 @@ public final class FilterCases {
 
             new FilterSpec("zip-code", "zipCode", FilterType.ZIP_CODE, "ZIP", List.of(
                     Form.of("five-digit", "90210"),
-                    Form.of("zip-plus-four", "10001-1234")
-            ))
+                    Form.of("zip-plus-four", "10001-1234"),
+                    Form.of("zip-plus-four-unseparated", "100011234"),
+                    Form.of("nonexistent", "00001")
+            )),
+
+            // Variants: the same filters with options that change what they accept.
+
+            new FilterSpec("tracking-number-spaced", "trackingNumber", FilterType.TRACKING_NUMBER, "tracking number", List.of(
+                    Form.of("fedex-12", "771234567890"),
+                    Form.of("fedex-15-grouped", "7712 3456 7890 123"),
+                    Form.of("ups-1z-irregular", "1Z 9YF1 2803 4341 8566")
+            ), "{\"allowSpaces\": true}"),
+
+            new FilterSpec("tracking-number-no-ups", "trackingNumber", FilterType.TRACKING_NUMBER, "tracking number", List.of(
+                    Form.of("fedex-12", "771234567890"),
+                    Form.notRedacted("ups-1z", "1Z9YF1280343418566")
+            ), "{\"ups\": false}"),
+
+            new FilterSpec("tracking-number-no-fedex", "trackingNumber", FilterType.TRACKING_NUMBER, "tracking number", List.of(
+                    Form.of("ups-1z", "1Z9YF1280343418566"),
+                    Form.notRedacted("fedex-12", "771234567890")
+            ), "{\"fedex\": false}"),
+
+            new FilterSpec("tracking-number-no-usps", "trackingNumber", FilterType.TRACKING_NUMBER, "tracking number", List.of(
+                    Form.of("ups-1z", "1Z9YF1280343418566"),
+                    Form.notRedacted("usps-international", "EC123456789US")
+            ), "{\"usps\": false}"),
+
+            new FilterSpec("credit-card-no-luhn", "creditCard", FilterType.CREDIT_CARD, "credit card", List.of(
+                    Form.of("failing-luhn", "4111111111111112"),
+                    Form.of("timestamp", "1609459200000")
+            ), "{\"onlyValidCreditCardNumbers\": false}"),
+
+            new FilterSpec("credit-card-ignore-timestamps", "creditCard", FilterType.CREDIT_CARD, "credit card", List.of(
+                    Form.of("failing-luhn", "4111111111111112"),
+                    Form.notRedacted("timestamp", "1609459200000")
+            ), "{\"onlyValidCreditCardNumbers\": false, \"ignoreWhenInUnixTimestamp\": true}"),
+
+            new FilterSpec("credit-card-inside-tokens", "creditCard", FilterType.CREDIT_CARD, "credit card", List.of(
+                    Form.of("visa-spaced", "4111 1111 1111 1111"),
+                    Form.partly("inside-a-token", "ID4111111111111111", "4111111111111111")
+            ), "{\"onlyWordBoundaries\": false}"),
+
+            new FilterSpec("date-only-valid", "date", FilterType.DATE, "date", List.of(
+                    Form.of("us-slashes", "02/28/2024"),
+                    Form.notRedacted("impossible-day", "02/30/2024")
+            ), "{\"onlyValidDates\": true}"),
+
+            new FilterSpec("email-address-loose", "emailAddress", FilterType.EMAIL_ADDRESS, "email", List.of(
+                    Form.of("simple", "jane.doe@example.com"),
+                    Form.of("subdomain", "j_doe@mail.example.org")
+            ), "{\"onlyStrictMatches\": false}"),
+
+            new FilterSpec("email-address-valid-tlds", "emailAddress", FilterType.EMAIL_ADDRESS, "email", List.of(
+                    Form.of("simple", "jane.doe@example.com"),
+                    Form.notRedacted("unknown-tld", "jane.doe@example.notatld")
+            ), "{\"onlyValidTLDs\": true}"),
+
+            new FilterSpec("iban-code-unvalidated", "ibanCode", FilterType.IBAN_CODE, "IBAN", List.of(
+                    Form.of("failing-checksum", "DE89370400440532013001")
+            ), "{\"onlyValidIBANCodes\": false}"),
+
+            new FilterSpec("iban-code-compact-only", "ibanCode", FilterType.IBAN_CODE, "IBAN", List.of(
+                    Form.of("germany", "DE89370400440532013000"),
+                    Form.notRedacted("germany-grouped", "DE89 3704 0044 0532 0130 00")
+            ), "{\"allowSpaces\": false}"),
+
+            new FilterSpec("ein-valid-prefixes", "ein", FilterType.EIN, "EIN", List.of(
+                    Form.of("hyphenated", "12-3456789"),
+                    Form.notRedacted("unissued-prefix", "07-1234567")
+            ), "{\"onlyValidPrefixes\": true}"),
+
+            new FilterSpec("canada-sin-valid-prefixes", "canadaSin", FilterType.CANADA_SIN, "SIN", List.of(
+                    Form.of("hyphenated", "130-692-544"),
+                    Form.notRedacted("prefix-zero", "046-454-286")
+            ), "{\"onlyValidPrefixes\": true}"),
+
+            new FilterSpec("itin-valid-ranges", "itin", FilterType.ITIN, "ITIN", List.of(
+                    Form.of("hyphenated", "912-70-1234"),
+                    Form.notRedacted("unissued-range", "912-45-1234")
+            ), "{\"onlyValidRanges\": true}"),
+
+            new FilterSpec("url-bare-domains", "url", FilterType.URL, "website", List.of(
+                    Form.of("https", "https://www.example.com/account/settings"),
+                    Form.of("bare-domain", "example.com")
+            ), "{\"requireHttpWwwPrefix\": false}"),
+
+            new FilterSpec("zip-code-delimited", "zipCode", FilterType.ZIP_CODE, "ZIP", List.of(
+                    Form.of("five-digit", "90210"),
+                    Form.of("zip-plus-four", "10001-1234"),
+                    Form.notRedacted("zip-plus-four-unseparated", "100011234")
+            ), "{\"requireDelimiter\": true}"),
+
+            new FilterSpec("zip-code-validated", "zipCode", FilterType.ZIP_CODE, "ZIP", List.of(
+                    Form.of("five-digit", "90210"),
+                    Form.notRedacted("nonexistent", "00001")
+            ), "{\"validate\": true}"),
+
+            new FilterSpec("phone-number-united-kingdom", "phoneNumber", FilterType.PHONE_NUMBER, "phone", List.of(
+                    Form.of("national", "020 7946 0958")
+            ), "{\"region\": [\"GB\"]}")
 
     );
 
