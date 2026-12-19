@@ -2,36 +2,6 @@
   "description": "Cases in FilterCaseTest that Phileas gets wrong today. Each needs a reason and the number of its issue in philterd/phileas. A listed case that starts passing fails the build until it is removed here. See issue #646.",
   "known_failures": [
     {
-      "id": "look-alike/phone-number-united-kingdom/decimal",
-      "reason": "With region GB, the phone number filter redacts short digit runs such as years as phone numbers.",
-      "issue": 663
-    },
-    {
-      "id": "look-alike/phone-number-united-kingdom/fiscal-quarter",
-      "reason": "With region GB, the phone number filter redacts short digit runs such as years as phone numbers.",
-      "issue": 663
-    },
-    {
-      "id": "look-alike/phone-number-united-kingdom/letters-and-year",
-      "reason": "With region GB, the phone number filter redacts short digit runs such as years as phone numbers.",
-      "issue": 663
-    },
-    {
-      "id": "look-alike/phone-number-united-kingdom/letters-and-zip-digits",
-      "reason": "With region GB, the phone number filter redacts short digit runs such as years as phone numbers.",
-      "issue": 663
-    },
-    {
-      "id": "look-alike/phone-number-united-kingdom/years",
-      "reason": "With region GB, the phone number filter redacts short digit runs such as years as phone numbers.",
-      "issue": 663
-    },
-    {
-      "id": "phone-number-united-kingdom/national/next-to-identifier",
-      "reason": "With region GB, the phone number filter redacts short digit runs such as years as phone numbers. Here the \"1234\" in \"AB-1234\".",
-      "issue": 663
-    },
-    {
       "id": "street-address/abbreviated-suffix/end-period",
       "reason": "By design, the street address span keeps the period after an abbreviated street type (\"4567 Oak Ave.\"), since it is part of the abbreviation. It cannot tell that the period also ends the sentence.",
       "issue": 658

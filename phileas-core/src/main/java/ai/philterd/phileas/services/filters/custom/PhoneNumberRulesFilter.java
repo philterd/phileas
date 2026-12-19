@@ -25,8 +25,10 @@ import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.policy.filters.PhoneNumber;
 import ai.philterd.phileas.services.context.ContextService;
+import com.google.i18n.phonenumbers.NumberParseException;
 import com.google.i18n.phonenumbers.PhoneNumberMatch;
 import com.google.i18n.phonenumbers.PhoneNumberUtil;
+import com.google.i18n.phonenumbers.Phonenumber;
 
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -58,6 +60,12 @@ public class PhoneNumberRulesFilter extends RulesFilter {
     // The digits a group needs before a period for the period to end a number rather than separate its
     // groups, as in "412. 555. 0187". Seven is the length of a North American local number.
     private static final int MIN_DIGITS_BEFORE_SENTENCE_END = 7;
+
+    // The digits a number written without its country code needs in its national number, unless it is a valid number.
+    // libphonenumber's possible-number check accepts four to six digits in many regions: as a local number without its
+    // area code in GB, and as a whole number in DE and AU. Years, five-digit codes, and decimals then match. Seven is
+    // the length of a North American local number, so a US number in national format is not affected. See issue #663.
+    private static final int MIN_DIGITS_UNLESS_VALID = 7;
 
     // The first configured region that uses country code 1, or null when none does.
     private final String northAmericanRegion;
@@ -161,6 +169,8 @@ public class PhoneNumberRulesFilter extends RulesFilter {
                 }
             }
 
+            allMatches.removeIf(match -> isShortAndNotValid(match, input));
+
             for (final PhoneNumberMatch match : dedupe(allMatches)) {
 
                 final int start = startInsideBrackets(input, match.start(), match.end());
@@ -204,6 +214,48 @@ public class PhoneNumberRulesFilter extends RulesFilter {
         }
 
         return new Filtered(context, spans);
+
+    }
+
+    /**
+     * Whether a match is too short to be taken for a phone number: fewer than {@link #MIN_DIGITS_UNLESS_VALID} digits
+     * in its national number as libphonenumber reads it, not a valid number, and not written with its country code.
+     * So {@code 2024}, {@code 90210}, and {@code 3.14159} are not phone numbers with the region GB, while
+     * {@code 020 7946 0958}, a valid short number of the region, and {@code +44 1234} are. See issue #663.
+     */
+    private boolean isShortAndNotValid(final PhoneNumberMatch match, final String input) {
+
+        if (phoneUtil.getNationalSignificantNumber(match.number()).length() >= MIN_DIGITS_UNLESS_VALID
+                || phoneUtil.isValidNumber(match.number())) {
+            return false;
+        }
+
+        return !hasWrittenCountryCode(input.substring(startInsideBrackets(input, match.start(), match.end()), match.end()));
+
+    }
+
+    /**
+     * Whether a number is written with its country code, after a plus sign ({@code +44 1234}, or the full-width plus)
+     * or after the international dialing prefix of one of the configured regions ({@code 011 44 1234} in the US,
+     * {@code 00 44 1234} in GB). The parsed match does not keep how its country code was written, so the text is
+     * parsed again.
+     */
+    private boolean hasWrittenCountryCode(final String text) {
+
+        for (final String region : regions) {
+            try {
+                final Phonenumber.PhoneNumber.CountryCodeSource source =
+                        phoneUtil.parseAndKeepRawInput(text, region).getCountryCodeSource();
+                if (source == Phonenumber.PhoneNumber.CountryCodeSource.FROM_NUMBER_WITH_PLUS_SIGN
+                        || source == Phonenumber.PhoneNumber.CountryCodeSource.FROM_NUMBER_WITH_IDD) {
+                    return true;
+                }
+            } catch (final NumberParseException e) {
+                // Not a number under this region, so not one written with its country code either.
+            }
+        }
+
+        return false;
 
     }
 

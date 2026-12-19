@@ -487,10 +487,12 @@ public class FilterPolicyLoaderTest {
         final Filter defaultFilter = loader.getFiltersForPolicy(defaultPolicy, filterCache).get(0);
         final Filter validFilter = loader.getFiltersForPolicy(validPolicy, filterCache).get(0);
 
+        // A possible number that is not a valid one. A year is not used: a number of fewer than 7 digits written without
+        // its country code is identified only when valid, whatever the leniency (issue #663).
         Assertions.assertEquals(1,
-                defaultFilter.filter(contextService, defaultPolicy, "context", 0, "Year 2026").getSpans().size());
+                defaultFilter.filter(contextService, defaultPolicy, "context", 0, "Call 555-0187").getSpans().size());
         Assertions.assertTrue(
-                validFilter.filter(contextService, validPolicy, "context", 0, "Year 2026").getSpans().isEmpty());
+                validFilter.filter(contextService, validPolicy, "context", 0, "Call 555-0187").getSpans().isEmpty());
 
     }
 
