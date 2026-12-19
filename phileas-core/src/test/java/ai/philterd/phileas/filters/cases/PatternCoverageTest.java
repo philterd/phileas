@@ -54,11 +54,7 @@ public class PatternCoverageTest {
             "phoneNumberExtension", "ssn", "streetAddress", "trackingNumber", "url", "vin", "zipCode");
 
     /** The regex filters with no {@link FilterCases.FilterSpec} yet. Remove a filter when you add its spec. */
-    static final Set<String> NOT_YET_COVERED = Set.of(
-            "age", "bankRoutingNumber", "bitcoinAddress", "canadaSin", "creditCard", "currency", "date",
-            "deaNumber", "deviceIdentifier", "driversLicense", "ein", "emailAddress", "healthPlanMemberId",
-            "ibanCode", "ipAddress", "itin", "macAddress", "mbi", "medicalRecordNumber", "npi", "passportNumber",
-            "phoneNumberExtension", "streetAddress", "url", "vin", "zipCode");
+    static final Set<String> NOT_YET_COVERED = Set.of();
 
     @Test
     public void everyRegexFilterIsCoveredOrListed() {

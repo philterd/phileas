@@ -96,8 +96,238 @@ public final class FilterCases {
                     Form.of("en-dash", "123\u201345\u20136789"),
                     Form.of("digit-boxes", "1 2 3 4 5 6 7 8 9"),
                     Form.of("dotted", "123.45.6789")
+            )),
+
+            new FilterSpec("age", "age", FilterType.AGE, "age", List.of(
+                    Form.of("years-old", "35 years old"),
+                    Form.of("age-number", "age 35"),
+                    Form.of("hyphenated-year-old", "35-year-old"),
+                    Form.of("slash-o", "35 y/o"),
+                    Form.of("words-years-old", "thirty-five years old"),
+                    Form.of("aged-words", "aged thirty-five"),
+                    Form.of("aged-range", "aged 35 to 40"),
+                    Form.of("ages-list", "ages 5, 7 and 9"),
+                    Form.of("age-between", "age between 35 and 40")
+            )),
+
+            new FilterSpec("bank-routing-number", "bankRoutingNumber", FilterType.BANK_ROUTING_NUMBER, "routing number", List.of(
+                    Form.of("aba", "011000015")
+            )),
+
+            new FilterSpec("bitcoin-address", "bitcoinAddress", FilterType.BITCOIN_ADDRESS, "bitcoin", List.of(
+                    Form.of("p2pkh", "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2"),
+                    Form.of("p2sh", "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy"),
+                    Form.of("bech32", "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq")
+            )),
+
+            new FilterSpec("canada-sin", "canadaSin", FilterType.CANADA_SIN, "SIN", List.of(
+                    Form.of("spaced-groups", "046 454 286"),
+                    Form.of("hyphenated", "046-454-286"),
+                    Form.of("unseparated", "046454286"),
+                    Form.of("dotted", "046.454.286")
+            )),
+
+            new FilterSpec("credit-card", "creditCard", FilterType.CREDIT_CARD, "credit card", List.of(
+                    Form.of("visa-unseparated", "4111111111111111"),
+                    Form.of("visa-spaced", "4111 1111 1111 1111"),
+                    Form.of("visa-hyphenated", "4111-1111-1111-1111"),
+                    Form.of("amex-unseparated", "378282246310005"),
+                    Form.of("amex-spaced", "3782 822463 10005")
+            )),
+
+            new FilterSpec("currency", "currency", FilterType.CURRENCY, "amount", List.of(
+                    Form.of("dollar-sign", "$1,234.56"),
+                    Form.of("symbol-after", "25\u20AC"),
+                    Form.of("code-before", "USD 1,234.56"),
+                    Form.of("ambiguous-code-before", "CHF 1,234.50"),
+                    Form.of("code-after", "1,234.56 USD"),
+                    Form.of("ambiguous-code-after", "1,234.50 CHF"),
+                    Form.of("named", "250 Australian dollars")
+            )),
+
+            new FilterSpec("date", "date", FilterType.DATE, "date", List.of(
+                    Form.of("day-month-comma-year", "3rd March, 2024"),
+                    Form.of("day-month-year-hyphens", "3-Mar-2024"),
+                    Form.of("day-month-year-slashes", "3/Mar/2024"),
+                    Form.of("day-month-year-spaces", "3 Mar 2024"),
+                    Form.of("day-month-year-dots", "3.Mar.2024"),
+                    Form.of("month-day-comma-year", "March 3, 2024"),
+                    Form.of("month-day-year", "March 3 2024"),
+                    Form.of("month-day", "March 15"),
+                    Form.of("month-year", "March 2024"),
+                    Form.of("iso", "2024-03-15"),
+                    Form.of("day-month-year-numeric-hyphens", "15-03-2024"),
+                    Form.of("short-year-hyphens", "3-15-24"),
+                    Form.of("month-year-hyphen", "03-2024"),
+                    Form.of("month-abbreviation-ordinal", "Mar. 3rd, 2024"),
+                    Form.of("year-first-slashes", "2024/03/15"),
+                    Form.of("us-slashes", "03/15/2024"),
+                    Form.of("short-year-slashes", "3/15/24"),
+                    Form.of("month-year-slash", "3/2024"),
+                    Form.of("year-first-spaces", "2024 03 15"),
+                    Form.of("numeric-spaces", "03 15 2024"),
+                    Form.of("short-year-spaces", "3 15 24"),
+                    Form.of("month-year-space", "3 2024"),
+                    Form.of("year-first-dots", "2024.03.15"),
+                    Form.of("day-month-year-dots-numeric", "15.03.2024"),
+                    Form.of("short-year-dots", "3.15.24"),
+                    Form.of("month-day-ordinal-year", "March 15th, 2024")
+            )),
+
+            new FilterSpec("dea-number", "deaNumber", FilterType.DEA_NUMBER, "DEA", List.of(
+                    Form.of("two-letters", "AB1234563"),
+                    Form.of("letter-nine", "A91234563")
+            )),
+
+            new FilterSpec("device-identifier", "deviceIdentifier", FilterType.DEVICE_IDENTIFIER, "serial number", List.of(
+                    Form.of("gs1-udi", "(01)00012345678905"),
+                    Form.of("hibcc-udi", "+H123ABC01C"),
+                    Form.needsCue("serial-number", "SN8842X7")
+            )),
+
+            new FilterSpec("drivers-license", "driversLicense", FilterType.DRIVERS_LICENSE_NUMBER, "driver's license", List.of(
+                    Form.of("letter-12-digits", "A123456789012"),
+                    Form.of("letter-11-digits", "A12345678901"),
+                    Form.needsCue("digits-7", "1234567"),
+                    Form.needsCue("digits-8", "12345678"),
+                    Form.needsCue("digits-9", "123456789"),
+                    Form.needsCue("digits-10", "1234567890"),
+                    Form.needsCue("digits-13", "1234567890123"),
+                    Form.needsCue("digits-leading-zero", "01234567"),
+                    Form.needsCue("digits-leading-nine", "91234567"),
+                    Form.needsCue("digits-spaced", "12 345 678"),
+                    Form.needsCue("digits-6-3", "123456-789"),
+                    Form.needsCue("digits-3-3-3", "123-456-789"),
+                    Form.needsCue("digits-4-2-4", "1234-56-7890"),
+                    Form.needsCue("digits-2-7", "12-3456789"),
+                    Form.of("florida", "A123-456-78-901"),
+                    Form.of("two-letters-6-digits", "AB123456"),
+                    Form.needsCue("letter-5-digits", "A12345"),
+                    Form.needsCue("letter-4-digits", "A1234"),
+                    Form.of("idaho", "AB123456C"),
+                    Form.of("california", "A1234567"),
+                    Form.of("kansas", "K12-34-5678"),
+                    Form.of("massachusetts", "S123456789"),
+                    Form.of("new-jersey", "A1234-56789-01234"),
+                    Form.of("iowa", "123AB4567"),
+                    Form.of("vermont", "1234567A"),
+                    Form.of("new-hampshire", "12ABC34567"),
+                    Form.of("maryland", "A-123-456-789-012"),
+                    Form.of("virginia", "A12-34-5678"),
+                    Form.of("north-dakota", "ABC123456"),
+                    Form.of("north-dakota-hyphenated", "ABC-12-3456"),
+                    Form.of("letter-8-digits", "A12345678"),
+                    Form.of("maine", "1234567X"),
+                    Form.of("wisconsin", "A1234567890123"),
+                    Form.of("letter-9-digits", "A123456789"),
+                    Form.of("kentucky", "A12-345-678"),
+                    Form.needsCue("letter-6-digits", "A123456")
+            )),
+
+            new FilterSpec("ein", "ein", FilterType.EIN, "EIN", List.of(
+                    Form.of("hyphenated", "12-3456789"),
+                    Form.of("dotted", "12.3456789")
+            )),
+
+            new FilterSpec("email-address", "emailAddress", FilterType.EMAIL_ADDRESS, "email", List.of(
+                    Form.of("simple", "jane.doe@example.com"),
+                    Form.of("plus-tag", "jane+news@example.co.uk"),
+                    Form.of("subdomain", "j_doe@mail.example.org")
+            )),
+
+            new FilterSpec("health-plan-member-id", "healthPlanMemberId", FilterType.HEALTH_PLAN_MEMBER_ID, "member ID", List.of(
+                    Form.needsCue("alphanumeric", "XQZ884512903")
+            )),
+
+            new FilterSpec("iban-code", "ibanCode", FilterType.IBAN_CODE, "IBAN", List.of(
+                    Form.of("germany", "DE89370400440532013000"),
+                    Form.of("germany-grouped", "DE89 3704 0044 0532 0130 00"),
+                    Form.of("united-kingdom", "GB82WEST12345698765432")
+            )),
+
+            new FilterSpec("ip-address", "ipAddress", FilterType.IP_ADDRESS, "IP address", List.of(
+                    Form.of("ipv4", "192.168.1.10"),
+                    Form.of("ipv6-full", "2001:0db8:85a3:0000:0000:8a2e:0370:7334"),
+                    Form.of("ipv6-compressed", "2001:db8::8a2e:370:7334")
+            )),
+
+            new FilterSpec("itin", "itin", FilterType.ITIN, "ITIN", List.of(
+                    Form.of("hyphenated", "912-70-1234"),
+                    Form.of("spaced-groups", "912 70 1234"),
+                    Form.of("unseparated", "912701234"),
+                    Form.of("digit-boxes", "9 1 2 7 0 1 2 3 4"),
+                    Form.of("dotted", "912.70.1234")
+            )),
+
+            new FilterSpec("mac-address", "macAddress", FilterType.MAC_ADDRESS, "MAC", List.of(
+                    Form.of("colons", "00:1A:2B:3C:4D:5E"),
+                    Form.of("hyphens", "00-1A-2B-3C-4D-5E"),
+                    Form.of("eui-64", "00:1A:2B:FF:FE:3C:4D:5E"),
+                    Form.needsCue("cisco", "001a.2b3c.4d5e"),
+                    Form.needsCue("unseparated", "001A2B3C4D5E")
+            )),
+
+            new FilterSpec("mbi", "mbi", FilterType.MBI, "MBI", List.of(
+                    Form.of("hyphenated", "1EG4-TE5-MK73"),
+                    Form.of("unseparated", "1EG4TE5MK73")
+            )),
+
+            new FilterSpec("medical-record-number", "medicalRecordNumber", FilterType.MEDICAL_RECORD_NUMBER, "MRN", List.of(
+                    Form.needsCue("alphanumeric", "MR4471902")
+            )),
+
+            new FilterSpec("npi", "npi", FilterType.NPI, "NPI", List.of(
+                    Form.of("ten-digits", "1234567893")
+            )),
+
+            new FilterSpec("passport-number", "passportNumber", FilterType.PASSPORT_NUMBER, "passport", passportForms()),
+
+            new FilterSpec("phone-number-extension", "phoneNumberExtension", FilterType.PHONE_NUMBER_EXTENSION, "phone", List.of(
+                    Form.of("x-digits", "x1234")
+            )),
+
+            new FilterSpec("street-address", "streetAddress", FilterType.STREET_ADDRESS, "address", List.of(
+                    Form.of("number-street", "123 Main Street"),
+                    Form.of("abbreviated-suffix", "4567 Oak Ave"),
+                    Form.of("directional", "1600 North Elm Road"),
+                    Form.of("po-box", "PO Box 1234"),
+                    Form.of("po-box-dotted", "P.O. Box 1234"),
+                    Form.of("post-office-box", "Post Office Box 12")
+            )),
+
+            new FilterSpec("url", "url", FilterType.URL, "website", List.of(
+                    Form.of("https", "https://www.example.com/account/settings"),
+                    Form.of("www", "www.example.com"),
+                    Form.of("ipv4-host", "http://192.168.1.1:8080/admin"),
+                    Form.of("ipv6-host", "http://[2001:db8::1]/status")
+            )),
+
+            new FilterSpec("vin", "vin", FilterType.VIN, "VIN", List.of(
+                    Form.of("seventeen-characters", "1HGCM82633A004352")
+            )),
+
+            new FilterSpec("zip-code", "zipCode", FilterType.ZIP_CODE, "ZIP", List.of(
+                    Form.of("five-digit", "90210"),
+                    Form.of("zip-plus-four", "10001-1234")
             ))
 
     );
+
+    /**
+     * US passport numbers: the prefix forms, which need a cue word, the next generation form, and nine digits.
+     * The prefix values have a letter, since nine digits is its own form that needs no cue word.
+     */
+    private static List<Form> passportForms() {
+
+        final List<Form> forms = new java.util.ArrayList<>();
+        for (final String prefix : List.of("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12",
+                "13", "14", "15", "16", "17", "20", "21", "30", "40", "50", "60", "80", "90")) {
+            forms.add(Form.needsCue("prefix-" + prefix, prefix + "A44719"));
+        }
+        forms.add(Form.needsCue("next-generation", "A12345678"));
+        forms.add(Form.of("nine-digits", "123456789"));
+        return forms;
+
+    }
 
 }

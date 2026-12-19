@@ -1,4 +1,89 @@
 {
   "description": "Cases in FilterCaseTest that Phileas gets wrong today. Each needs a reason and, once filed, an issue. A listed case that starts passing fails the build until it is removed here. See issue #646.",
-  "known_failures": []
+  "known_failures": [
+    {
+      "id": "device-identifier/serial-number/cue-next-to-identifier",
+      "reason": "The cue word also reaches the next identifier, so \"AB-1234\" after the serial number is redacted too. See issue #657."
+    },
+    {
+      "id": "drivers-license/digits-10/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "drivers-license/digits-13/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "drivers-license/digits-2-7/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "drivers-license/digits-3-3-3/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "drivers-license/digits-4-2-4/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "drivers-license/digits-6-3/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "drivers-license/digits-7/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "drivers-license/digits-8/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "drivers-license/digits-9/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "drivers-license/digits-leading-nine/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "drivers-license/digits-leading-zero/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "drivers-license/digits-spaced/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "drivers-license/letter-4-digits/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "drivers-license/letter-5-digits/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "drivers-license/letter-6-digits/cue-next-to-identifier",
+      "reason": "A cue word before a license number also reaches the next identifier: the 4 to 10 digit pattern redacts the \"1234\" in \"AB-1234\". See issue #657."
+    },
+    {
+      "id": "health-plan-member-id/alphanumeric/cue-next-to-identifier",
+      "reason": "The cue word also reaches the next identifier, so \"AB-1234\" after the member ID is redacted too. See issue #657."
+    },
+    {
+      "id": "medical-record-number/alphanumeric/cue-next-to-identifier",
+      "reason": "The cue word also reaches the next identifier, so \"AB-1234\" after the MRN is redacted too. See issue #657."
+    },
+    {
+      "id": "street-address/abbreviated-suffix/end-period",
+      "reason": "The suffix abbreviation pattern takes the sentence's closing period into the span (\"123 Main Street.\"). See issue #658."
+    },
+    {
+      "id": "street-address/directional/end-period",
+      "reason": "The suffix abbreviation pattern takes the sentence's closing period into the span (\"123 Main Street.\"). See issue #658."
+    },
+    {
+      "id": "street-address/number-street/end-period",
+      "reason": "The suffix abbreviation pattern takes the sentence's closing period into the span (\"123 Main Street.\"). See issue #658."
+    }
+  ]
 }
