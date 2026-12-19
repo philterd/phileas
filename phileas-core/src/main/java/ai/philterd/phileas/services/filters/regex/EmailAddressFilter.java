@@ -103,7 +103,13 @@ public class EmailAddressFilter extends RegexFilter {
         final List<Span> spans = findSpans(contextService, policy, analyzer, input, context);
 
         if(onlyValidTLDs) {
-            spans.removeIf(str -> tlds.stream().noneMatch(str.getText()::endsWith));
+            // Domain names are not case-sensitive and the list is lowercase, so the address is compared in lowercase:
+            // PAT@EXAMPLE.COM has a valid TLD. Locale.ROOT keeps the result the same on every JVM; in a Turkish
+            // locale, the I of .BIZ would become a dotless i. The span keeps the text as found. See issue #654.
+            spans.removeIf(span -> {
+                final String address = span.getText().toLowerCase(Locale.ROOT);
+                return tlds.stream().noneMatch(address::endsWith);
+            });
         }
 
         return new Filtered(context, spans);
