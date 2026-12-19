@@ -97,6 +97,31 @@
       "issue": 657
     },
     {
+      "id": "phone-number/country-code-spaced/parentheses",
+      "reason": "A phone number inside parentheses is redacted with the opening parenthesis but not the closing one.",
+      "issue": 661
+    },
+    {
+      "id": "phone-number/dotted/parentheses",
+      "reason": "A phone number inside parentheses is redacted with the opening parenthesis but not the closing one.",
+      "issue": 661
+    },
+    {
+      "id": "phone-number/hyphenated/parentheses",
+      "reason": "A phone number inside parentheses is redacted with the opening parenthesis but not the closing one.",
+      "issue": 661
+    },
+    {
+      "id": "phone-number/toll-free/parentheses",
+      "reason": "A phone number inside parentheses is redacted with the opening parenthesis but not the closing one.",
+      "issue": 661
+    },
+    {
+      "id": "phone-number/united-kingdom/parentheses",
+      "reason": "A phone number inside parentheses is redacted with the opening parenthesis but not the closing one.",
+      "issue": 661
+    },
+    {
       "id": "street-address/abbreviated-suffix/end-period",
       "reason": "The street address span takes the sentence's closing period (\"4567 Oak Ave.\").",
       "issue": 658

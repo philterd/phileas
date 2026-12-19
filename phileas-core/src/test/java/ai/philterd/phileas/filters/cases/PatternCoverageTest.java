@@ -58,6 +58,12 @@ public class PatternCoverageTest {
             "ibanCode", "ipAddress", "itin", "macAddress", "mbi", "medicalRecordNumber", "npi", "passportNumber",
             "phoneNumberExtension", "ssn", "streetAddress", "trackingNumber", "url", "vin", "zipCode");
 
+    /**
+     * Filters with a {@link FilterCases.FilterSpec} that are not regex filters, so they have no patterns to check.
+     * The phone number filter finds numbers with libphonenumber.
+     */
+    static final Set<String> NOT_REGEX = Set.of("phoneNumber");
+
     /** The regex filters with no {@link FilterCases.FilterSpec} yet. Remove a filter when you add its spec. */
     static final Set<String> NOT_YET_COVERED = Set.of();
 
@@ -108,6 +114,12 @@ public class PatternCoverageTest {
             }
         }
 
+        for (final FilterCases.FilterSpec spec : FilterCases.SPECS) {
+            if (!REGEX_FILTERS.contains(spec.policyKey()) && !NOT_REGEX.contains(spec.policyKey())) {
+                problems.add(spec.policyKey() + " has cases but is in neither REGEX_FILTERS nor NOT_REGEX");
+            }
+        }
+
         for (final String key : NOT_YET_COVERED) {
             if (!REGEX_FILTERS.contains(key)) {
                 problems.add(key + " is in NOT_YET_COVERED but is not a regex filter");
@@ -126,6 +138,10 @@ public class PatternCoverageTest {
                 new SecureRandom(), null);
 
         for (final FilterCases.FilterSpec spec : FilterCases.SPECS) {
+
+            if (NOT_REGEX.contains(spec.policyKey())) {
+                continue;
+            }
 
             final List<FilterPattern> patterns = new ArrayList<>();
             for (final Filter filter : loader.getFiltersForPolicy(FilterCaseTest.policyFor(spec.policyKey()), new HashMap<>())) {

@@ -21,12 +21,13 @@ import org.junit.jupiter.api.Test;
 
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Runs text with no PII through every regex filter at once and checks that nothing is redacted, so a change
- * that makes a filter match ordinary words or numbers fails here. See issue #646.
+ * Runs text with no PII through every regex filter and the phone number filter at once and checks that nothing
+ * is redacted, so a change that makes a filter match ordinary words or numbers fails here. See issue #646.
  */
 public class CleanTextTest {
 
@@ -39,8 +40,9 @@ public class CleanTextTest {
             text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
 
-        final List<Span> spans = FilterCaseTest.appliedSpans(
-                FilterCaseTest.policyFor(PatternCoverageTest.REGEX_FILTERS.toArray(new String[0])), text);
+        final List<String> keys = new ArrayList<>(PatternCoverageTest.REGEX_FILTERS);
+        keys.addAll(PatternCoverageTest.NOT_REGEX);
+        final List<Span> spans = FilterCaseTest.appliedSpans(FilterCaseTest.policyFor(keys.toArray(new String[0])), text);
 
         Assertions.assertTrue(spans.isEmpty(), "Redacted in prose with no PII:\n" + spans.stream()
                 .map(s -> s.getFilterType() + " \"" + s.getText() + "\" at " + s.getCharacterStart())

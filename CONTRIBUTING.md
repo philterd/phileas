@@ -96,7 +96,11 @@ rather than the value itself, which is why each value is tried in every sentence
   shape of an identifier, such as nine digits for an SSN or five for a ZIP code, is redacted on purpose and is not
   a look-alike: a filter cannot tell an invoice number from an SSN by its digits alone.
 
-`CleanTextTest` runs prose with no PII through every regex filter at once and fails if anything is redacted.
+The phone number filter has cases too. It finds numbers with libphonenumber rather than patterns, so it is listed
+in `PatternCoverageTest.NOT_REGEX` and has no pattern check. The dictionary filters are not covered yet (#662).
+
+`CleanTextTest` runs prose with no PII through every regex filter and the phone number filter at once and fails if
+anything is redacted.
 
 ### The conformance corpus
 

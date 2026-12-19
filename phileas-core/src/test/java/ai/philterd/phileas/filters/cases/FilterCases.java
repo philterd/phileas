@@ -308,6 +308,15 @@ public final class FilterCases {
 
             new FilterSpec("passport-number", "passportNumber", FilterType.PASSPORT_NUMBER, "passport", passportForms()),
 
+            new FilterSpec("phone-number", "phoneNumber", FilterType.PHONE_NUMBER, "phone", List.of(
+                    Form.of("parenthesized-area-code", "(555) 123-4567"),
+                    Form.of("hyphenated", "555-123-4567"),
+                    Form.of("dotted", "555.123.4567"),
+                    Form.of("country-code-spaced", "+1 555 123 4567"),
+                    Form.of("toll-free", "1-800-555-0199"),
+                    Form.of("united-kingdom", "+44 20 7946 0958")
+            )),
+
             new FilterSpec("phone-number-extension", "phoneNumberExtension", FilterType.PHONE_NUMBER_EXTENSION, "phone", List.of(
                     Form.of("x-digits", "x1234")
             )),
