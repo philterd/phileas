@@ -52,15 +52,22 @@ public final class FilterCases {
      * @param value An example value in that form.
      * @param cueRequired Whether the filter redacts this form only with a contextual term nearby. Without one,
      *                    the value is expected to be left alone.
+     * @param redacted Whether the value is one the filter redacts. A form that is not, such as digits split
+     *                 across a line break without the hyphen a wrapped value needs, is expected to be left
+     *                 alone in every context and does not count toward pattern coverage.
      */
-    public record Form(String name, String value, boolean cueRequired) {
+    public record Form(String name, String value, boolean cueRequired, boolean redacted) {
 
         static Form of(final String name, final String value) {
-            return new Form(name, value, false);
+            return new Form(name, value, false, true);
         }
 
         static Form needsCue(final String name, final String value) {
-            return new Form(name, value, true);
+            return new Form(name, value, true, true);
+        }
+
+        static Form notRedacted(final String name, final String value) {
+            return new Form(name, value, false, false);
         }
 
     }
@@ -121,7 +128,10 @@ public final class FilterCases {
                     Form.of("spaced-groups", "123 45 6789"),
                     Form.of("en-dash", "123\u201345\u20136789"),
                     Form.of("digit-boxes", "1 2 3 4 5 6 7 8 9"),
-                    Form.of("dotted", "123.45.6789")
+                    Form.of("dotted", "123.45.6789"),
+                    Form.of("wrapped", "123-\n45-6789"),
+                    Form.of("wrapped-indented", "123-\n    45-6789"),
+                    Form.notRedacted("split-without-hyphen", "123\n45 6789")
             )),
 
             new FilterSpec("age", "age", FilterType.AGE, "age", List.of(
@@ -150,7 +160,9 @@ public final class FilterCases {
                     Form.of("spaced-groups", "046 454 286"),
                     Form.of("hyphenated", "046-454-286"),
                     Form.of("unseparated", "046454286"),
-                    Form.of("dotted", "046.454.286")
+                    Form.of("dotted", "046.454.286"),
+                    Form.of("wrapped", "046-\n454-286"),
+                    Form.notRedacted("split-without-hyphen", "046\n454 286")
             )),
 
             new FilterSpec("credit-card", "creditCard", FilterType.CREDIT_CARD, "credit card", List.of(
@@ -252,7 +264,9 @@ public final class FilterCases {
 
             new FilterSpec("ein", "ein", FilterType.EIN, "EIN", List.of(
                     Form.of("hyphenated", "12-3456789"),
-                    Form.of("dotted", "12.3456789")
+                    Form.of("dotted", "12.3456789"),
+                    Form.of("wrapped", "12-\n3456789"),
+                    Form.notRedacted("split-without-hyphen", "12\n3456789")
             )),
 
             new FilterSpec("email-address", "emailAddress", FilterType.EMAIL_ADDRESS, "email", List.of(
@@ -268,6 +282,7 @@ public final class FilterCases {
             new FilterSpec("iban-code", "ibanCode", FilterType.IBAN_CODE, "IBAN", List.of(
                     Form.of("germany", "DE89370400440532013000"),
                     Form.of("germany-grouped", "DE89 3704 0044 0532 0130 00"),
+                    Form.of("germany-grouped-wrapped", "DE89 3704 0044\n0532 0130 00"),
                     Form.of("united-kingdom", "GB82WEST12345698765432")
             )),
 
@@ -282,7 +297,9 @@ public final class FilterCases {
                     Form.of("spaced-groups", "912 70 1234"),
                     Form.of("unseparated", "912701234"),
                     Form.of("digit-boxes", "9 1 2 7 0 1 2 3 4"),
-                    Form.of("dotted", "912.70.1234")
+                    Form.of("dotted", "912.70.1234"),
+                    Form.of("wrapped", "912-\n70-1234"),
+                    Form.notRedacted("split-without-hyphen", "912\n70 1234")
             )),
 
             new FilterSpec("mac-address", "macAddress", FilterType.MAC_ADDRESS, "MAC", List.of(

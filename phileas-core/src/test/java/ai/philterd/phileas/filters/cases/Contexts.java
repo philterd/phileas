@@ -26,6 +26,11 @@ import java.util.List;
  *
  * <p>The words around the value are chosen not to be contextual terms of any filter, so that only {@code cue}
  * contexts have one.
+ *
+ * <p>A value split across a line break is a form, not a context, because only some filters accept one: the
+ * SSN, EIN, ITIN, and Canadian SIN filters accept a line break after a hyphen, and the IBAN filter accepts one
+ * between groups. Each of the first four also has a form split without the hyphen, which must not be redacted.
+ * No other filter accepts a line break inside a value.
  */
 public final class Contexts {
 
@@ -75,6 +80,10 @@ public final class Contexts {
      * expected to be redacted.
      */
     public static List<Context> forForm(final FilterCases.Form form) {
+
+        if (!form.redacted()) {
+            return CONTEXTS.stream().map(c -> new Context(c.name(), c.template(), false)).toList();
+        }
 
         if (!form.cueRequired()) {
             return CONTEXTS;

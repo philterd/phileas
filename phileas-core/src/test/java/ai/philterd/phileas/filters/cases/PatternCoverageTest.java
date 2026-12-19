@@ -154,7 +154,7 @@ public class PatternCoverageTest {
 
             for (int i = 0; i < patterns.size(); i++) {
                 final FilterPattern pattern = patterns.get(i);
-                final boolean matched = spec.forms().stream()
+                final boolean matched = spec.forms().stream().filter(FilterCases.Form::redacted)
                         .anyMatch(form -> pattern.getPattern().matcher(form.value()).find());
                 if (!matched) {
                     uncovered.add(spec.name() + " pattern " + i
