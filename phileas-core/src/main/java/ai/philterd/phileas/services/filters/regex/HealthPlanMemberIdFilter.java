@@ -60,7 +60,7 @@ public class HealthPlanMemberIdFilter extends CueWordFilter {
         spans.forEach(span -> foundByCueWord(input, span));
 
         // The policy's patterns may overlap one another.
-        return new Filtered(context, Span.dropOverlappingSpans(spans));
+        return new Filtered(context, resolveSpans(input, spans));
 
     }
 

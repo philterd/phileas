@@ -16,6 +16,7 @@
 package ai.philterd.phileas.services.filters.regex;
 
 import ai.philterd.phileas.filters.FilterConfiguration;
+import ai.philterd.phileas.filters.UsStateCodes;
 import ai.philterd.phileas.filters.rules.regex.RegexFilter;
 import ai.philterd.phileas.model.filtering.FilterPattern;
 import ai.philterd.phileas.model.filtering.FilterType;
@@ -53,6 +54,12 @@ public class DriversLicenseFilter extends RegexFilter {
     // accept it, but so do room and part numbers and ICD-10-CM codes without their dot (E1165 for E11.65),
     // which are at most seven characters.
     private static final Pattern LETTER_AND_FEW_DIGITS = Pattern.compile("[A-Z]\\d{3,6}");
+
+    // Words written before a license number as a label for it, in capitals: ID (also Idaho's state code), No, Nr,
+    // and Num.
+    private static final Set<String> NUMBER_LABELS = Set.of("ID", "NO", "NR", "NUM");
+
+    private static final Pattern JOINING_HYPHEN = Pattern.compile("[" + IdentifierSeparators.JOINING_HYPHENS + "]");
 
     public DriversLicenseFilter(FilterConfiguration filterConfiguration) {
         super(FilterType.DRIVERS_LICENSE_NUMBER, filterConfiguration);
@@ -139,7 +146,17 @@ public class DriversLicenseFilter extends RegexFilter {
 
         final List<Span> spans = findSpans(contextService, policy, analyzer, input, context);
 
+        // Where a match of this filter ends, so the groups of a license printed with hyphens, as in
+        // S530-4567-8901, each continue the match before them rather than another identifier.
+        final Set<Integer> matchEnds = new HashSet<>();
+        for(final Span span : spans) {
+            if(containsDigit(span.getText())) {
+                matchEnds.add(span.getCharacterEnd());
+            }
+        }
+
         spans.removeIf(span -> !containsDigit(span.getText())
+                || joinedToAnotherToken(input, span, matchEnds)
                 || (needsContextualTerm(span.getText()) && !hasContextualTerm(span.getWindow())));
 
         return new Filtered(context, Span.dropOverlappingSpans(spans));
@@ -165,6 +182,52 @@ public class DriversLicenseFilter extends RegexFilter {
         return text.chars().anyMatch(Character::isDigit);
     }
 
+    /**
+     * Whether a match that needs a contextual term is the end of another identifier joined to it by a hyphen, as the
+     * {@code 1234} of {@code AB-1234}: the contextual term in its window describes a license number near it, not this
+     * piece of another value. The token before the hyphen must contain a letter, so a range such as
+     * {@code 1234567-1234569} is kept. A label before the number, in any case, does not count: a contextual term
+     * ({@code DL-1234567}), a U.S. state or territory code ({@code TX-12345678}), or {@code ID}, {@code No},
+     * {@code Nr}, or {@code Num}. Neither does a token that is itself a match of this filter, so each group of a license
+     * printed with hyphens, as in {@code S530-4567-8901}, is kept. A match that contains enough letters to need no
+     * contextual term is kept. See issue #657.
+     * @param matchEnds The end offsets of this filter's matches that contain a digit.
+     */
+    private boolean joinedToAnotherToken(final String input, final Span span, final Set<Integer> matchEnds) {
+
+        final int start = span.getCharacterStart();
+
+        if(!needsContextualTerm(span.getText()) || start < 2 || !isJoiningHyphen(input.charAt(start - 1))
+                || !Character.isLetterOrDigit(input.charAt(start - 2)) || matchEnds.contains(start - 1)) {
+            return false;
+        }
+
+        int tokenStart = start - 2;
+        while(tokenStart > 0 && Character.isLetterOrDigit(input.charAt(tokenStart - 1))) {
+            tokenStart--;
+        }
+        final String token = input.substring(tokenStart, start - 1);
+
+        // The label check ignores case: the match still needs a contextual term in its window, so a lowercase dl
+        // here cannot make a number look like a license the way the deciliter unit could as a contextual term.
+        return containsLetter(token) && !isLabel(token.toUpperCase(Locale.ROOT));
+
+    }
+
+    // A label written before a license number, given in capitals: a contextual term, a U.S. state or territory code,
+    // or ID, No, Nr, or Num.
+    private boolean isLabel(final String upper) {
+        return isContextualTerm(upper) || UsStateCodes.STATES_AND_TERRITORIES.contains(upper) || NUMBER_LABELS.contains(upper);
+    }
+
+    private static boolean isJoiningHyphen(final char c) {
+        return JOINING_HYPHEN.matcher(String.valueOf(c)).matches();
+    }
+
+    private boolean isContextualTerm(final String word) {
+        return CAPITALIZED_TERMS.contains(word) || contextualTerms.contains(word.toLowerCase(Locale.ROOT));
+    }
+
     private boolean hasContextualTerm(final String[] window) {
 
         if(window == null) {
@@ -172,7 +235,7 @@ public class DriversLicenseFilter extends RegexFilter {
         }
 
         for(final String word : window) {
-            if(CAPITALIZED_TERMS.contains(word) || contextualTerms.contains(word.toLowerCase(Locale.ROOT))) {
+            if(isContextualTerm(word)) {
                 return true;
             }
         }

@@ -101,7 +101,7 @@ public class DeviceIdentifierFilter extends CueWordFilter {
         }
 
         // A serial number pattern can match part of a UDI, such as its GTIN; the whole UDI is kept.
-        return new Filtered(context, Span.dropOverlappingSpans(spans));
+        return new Filtered(context, resolveSpans(input, spans));
 
     }
 
