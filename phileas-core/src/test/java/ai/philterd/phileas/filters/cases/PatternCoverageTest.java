@@ -53,7 +53,7 @@ import java.util.stream.Collectors;
  * {@link #NOT_YET_COVERED}. A filter on it that also has a {@link FilterCases.FilterSpec} fails this test.
  * See issue #646.
  */
-public class PatternCoverageTest {
+class PatternCoverageTest {
 
     /**
      * The policy keys of the regex filters, with their default options. The filters that read a dictionary or
@@ -79,7 +79,7 @@ public class PatternCoverageTest {
      * regex filter cannot be added without a place in it, and from there in {@link FilterCases}.
      */
     @Test
-    public void regexFiltersAreEveryRegexFilterInThePolicy() throws Exception {
+    void regexFiltersAreEveryRegexFilterInThePolicy() throws Exception {
 
         final FilterPolicyLoader loader = new FilterPolicyLoader(new PhileasConfiguration(new Properties()),
                 new SecureRandom(), null);
@@ -107,7 +107,7 @@ public class PatternCoverageTest {
     }
 
     @Test
-    public void everyRegexFilterIsCoveredOrListed() {
+    void everyRegexFilterIsCoveredOrListed() {
 
         final Set<String> problems = new TreeSet<>();
 
@@ -138,7 +138,7 @@ public class PatternCoverageTest {
     }
 
     @Test
-    public void everyPatternOfACoveredFilterMatchesAValue() throws Exception {
+    void everyPatternOfACoveredFilterMatchesAValue() throws Exception {
 
         final List<String> uncovered = new ArrayList<>();
         final FilterPolicyLoader loader = new FilterPolicyLoader(new PhileasConfiguration(new Properties()),
@@ -197,7 +197,7 @@ public class PatternCoverageTest {
      * such as {@code enabled}, are left out.
      */
     @Test
-    public void everyBooleanOptionIsExercised() throws Exception {
+    void everyBooleanOptionIsExercised() throws Exception {
 
         final Set<String> missing = new TreeSet<>();
         final Gson gson = new Gson();

@@ -29,10 +29,10 @@ import java.util.stream.Collectors;
  * Runs text with no PII through every regex filter and the phone number filter at once and checks that nothing
  * is redacted, so a change that makes a filter match ordinary words or numbers fails here. See issue #646.
  */
-public class CleanTextTest {
+class CleanTextTest {
 
     @Test
-    public void proseIsNotRedacted() throws Exception {
+    void proseIsNotRedacted() throws Exception {
 
         final String text;
         try (InputStream in = CleanTextTest.class.getResourceAsStream("/alice29.txt")) {

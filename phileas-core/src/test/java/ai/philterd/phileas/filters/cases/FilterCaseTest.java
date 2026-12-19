@@ -60,7 +60,7 @@ import java.util.stream.Collectors;
  *
  * <p>See issue #646.
  */
-public class FilterCaseTest {
+class FilterCaseTest {
 
     private static final String KNOWN_FAILURES = "/filter-cases-known-failures.json";
 
@@ -177,7 +177,7 @@ public class FilterCaseTest {
     }
 
     @TestFactory
-    public List<DynamicTest> cases() throws Exception {
+    List<DynamicTest> cases() throws Exception {
 
         final Map<String, String> known = knownFailures();
         final List<DynamicTest> tests = new ArrayList<>();
@@ -216,7 +216,7 @@ public class FilterCaseTest {
 
     /** Runs every look-alike through each filter alone and checks that nothing is redacted. */
     @TestFactory
-    public List<DynamicTest> lookAlikes() throws Exception {
+    List<DynamicTest> lookAlikes() throws Exception {
 
         final Map<String, String> known = knownFailures();
         final List<DynamicTest> tests = new ArrayList<>();
@@ -248,7 +248,7 @@ public class FilterCaseTest {
     }
 
     @Test
-    public void everyKnownFailureIsACase() throws Exception {
+    void everyKnownFailureIsACase() throws Exception {
 
         final Set<String> ids = new HashSet<>();
         for (final FilterCases.FilterSpec spec : FilterCases.SPECS) {
@@ -272,7 +272,7 @@ public class FilterCaseTest {
     }
 
     @Test
-    public void everySpecNameIsUnique() {
+    void everySpecNameIsUnique() {
 
         final Set<String> names = new HashSet<>();
         for (final FilterCases.FilterSpec spec : FilterCases.SPECS) {
@@ -282,7 +282,7 @@ public class FilterCaseTest {
     }
 
     @Test
-    public void everyFormNameIsUnique() {
+    void everyFormNameIsUnique() {
 
         for (final FilterCases.FilterSpec spec : FilterCases.SPECS) {
             final Set<String> names = new HashSet<>();
