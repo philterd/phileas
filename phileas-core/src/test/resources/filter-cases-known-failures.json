@@ -27,16 +27,6 @@
       "issue": 663
     },
     {
-      "id": "look-alike/zip-code-delimited/decimal",
-      "reason": "The ZIP code pattern matches the digits after a decimal point (\"14159\" in \"3.14159\").",
-      "issue": 660
-    },
-    {
-      "id": "look-alike/zip-code/decimal",
-      "reason": "The ZIP code pattern matches the digits after a decimal point (\"14159\" in \"3.14159\").",
-      "issue": 660
-    },
-    {
       "id": "phone-number-united-kingdom/national/next-to-identifier",
       "reason": "With region GB, the phone number filter redacts short digit runs such as years as phone numbers. Here the \"1234\" in \"AB-1234\".",
       "issue": 663
