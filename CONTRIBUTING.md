@@ -71,6 +71,28 @@ The scripts behind the first three are in `.github/scripts`. To run one locally,
 merge commit (`git merge --no-ff` your branch into a detached `main`), because each takes the merge commit's first
 parent as the base.
 
+### Filter cases
+
+`FilterCaseTest` (in `phileas-core/src/test/java/ai/philterd/phileas/filters/cases/`) runs a value for every form
+each filter accepts through a set of sentences: with and without a contextual term, at the start, middle, and end of
+a sentence, beside punctuation, on its own line, and next to another identifier. Each case checks that exactly the
+value is redacted, with the filter's type, through a policy that turns on only that filter. The values are in
+`FilterCases.java` and the sentences in `Contexts.java`. Most missed redactions come from the text around a value
+rather than the value itself, which is why each value is tried in every sentence.
+
+- **A fix for a missed or wrong redaction** adds the input that failed: a value in `FilterCases.java` in the form
+  that broke, or a test of its own when the problem is not a form of a value.
+- **A change that lets a filter accept a new form** adds a value in that form. `PatternCoverageTest` fails when a
+  pattern of a covered filter matches no value, so a new pattern cannot be added without one.
+- **A filter not covered yet** is listed in `PatternCoverageTest.NOT_YET_COVERED`. To cover it, add its values and
+  remove it from the list.
+- **A case Phileas gets wrong today** goes in `phileas-core/src/test/resources/filter-cases-known-failures.json`
+  with a reason and an issue, rather than out of `FilterCases.java`. A listed case that starts passing fails the
+  build until it is removed from the file. Both files are existing test files, so changing either needs the
+  `changes-existing-tests` label.
+
+`CleanTextTest` runs prose with no PII through every regex filter at once and fails if anything is redacted.
+
 ### The conformance corpus
 
 The corpus is a set of cases, each an input, a policy, and the spans and output expected, with the reason each

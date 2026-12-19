@@ -1,0 +1,4 @@
+{
+  "description": "Cases in FilterCaseTest that Phileas gets wrong today. Each needs a reason and, once filed, an issue. A listed case that starts passing fails the build until it is removed here. See issue #646.",
+  "known_failures": []
+}

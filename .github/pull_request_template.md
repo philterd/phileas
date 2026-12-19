@@ -18,6 +18,7 @@ approves the change with the behavior-change-approved label. See "Changing detec
 ## Checklist
 
 - [ ] New behavior has tests, and no existing test was changed (or each change is explained above, for a maintainer to add the `changes-existing-tests` label).
+- [ ] A fix for a missed or wrong redaction adds the input that failed, in `FilterCases.java` when it is a form of a value (see "Filter cases" in CONTRIBUTING.md).
 - [ ] Each behavior change is in `RELEASE_NOTES.md`, as a change for existing policies with a before and after example.
 - [ ] The documentation under `docs/docs/` is updated for any change in behavior or options.
 - [ ] A change to a filter shared with phileas-python and phileas-dotnet has a phileas-conformance case or an issue for one.
