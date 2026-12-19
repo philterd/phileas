@@ -4,6 +4,41 @@
 
 This filter identifies email addresses such as `john.fake.address@hotmail.com` in text.
 
+The filter recognizes common forms of email address. It does not implement the full address grammar of RFC 5321, so some
+forms the standard allows are not identified: a quoted local part that contains a space or follows a space, such as
+`"john doe"@example.com`; an address literal other than an IPv4 address, such as `x@[IPv6:2001:db8::1]`; and a domain
+with no dot, such as `user@localhost`. With `onlyStrictMatches` set to `false`, a local part is matched only after its
+last character other than a letter, digit, underscore, dot, or hyphen, so the `jo+` of `jo+tag@example.com` is not
+redacted. Addresses with non-ASCII characters are not identified in full either.
+
+### Address Length Limits
+
+RFC 5321, the standard for sending email, limits the local part of an address (the part before the `@`) to 64
+characters (section 4.5.3.1.1). This filter follows that limit: a match must start within the 64 characters before the
+`@`.
+
+The limit is there for speed. Without it, every position in a long run of dot-separated parts, such as
+`ab.ab.ab...` repeated many thousands of times, starts a match attempt that scans to the end of the run. The time grows
+with the square of the run's length, and on a long enough run, matching exceeds the regex time budget and the whole
+document is refused, including any address elsewhere in it. With the limit, each attempt stops within 64 characters,
+and such a document is filtered.
+
+An address whose local part is within the limit is matched as before. An address with a longer local part, which RFC
+5321 does not allow, is matched differently:
+
+| Text | Matched |
+|------|---------|
+| 64 letters followed by `@example.com` | The whole address. |
+| 70 letters followed by `@example.com` | Nothing. A match can start only at a word boundary, and there is none in the last 64 characters before the `@`. |
+| `ab.ab.ab...ab@example.com`, with a local part longer than 64 characters | The address from the first word boundary within its last 64 characters, such as the start of a dot-separated part. The beginning of the local part is not redacted. |
+
+With `onlyStrictMatches` set to `false`, a domain is also matched only up to 127 labels (the parts between dots), the
+most a domain name can have under its 255-character limit. A domain with more labels is matched through its 127th
+label.
+
+These limits change only what is matched for addresses longer than the standard allows. If your documents can contain
+such text, validate the filter's output against your own data.
+
 ### Required Parameters
 
 This filter has no required parameters.

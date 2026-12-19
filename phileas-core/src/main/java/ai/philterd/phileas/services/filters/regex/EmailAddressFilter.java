@@ -47,9 +47,22 @@ public class EmailAddressFilter extends RegexFilter {
     public EmailAddressFilter(FilterConfiguration filterConfiguration, boolean onlyStrictMatches, boolean onlyValidTLDs) throws IOException {
         super(FilterType.EMAIL_ADDRESS, filterConfiguration);
 
+        // Each repetition of a group in java.util.regex is a recursive call, so a pattern that repeats a group once
+        // per dot-separated part overflows the stack on a long dotted run, and the whole document is refused. The
+        // strict pattern repeats its parts possessively instead: the local part and a quoted local part cannot
+        // match any other way, and the domain is written as a label followed by its dot-separated labels, so no
+        // part has to be given back (x@a.b.com. still matches x@a.b.com). The relaxed pattern has to give back
+        // labels (x@a.b.com. matches by giving back "com."), so it allows 126 labels before the last one, 127 in all,
+        // the most a domain name can have, and each label is a character class rather than a group per character.
+        //
+        // Both patterns require an @ within 64 characters of where the local part starts, the RFC 5321 limit.
+        // Without it, every start in a long run with no @ scans to the end of the run, which is quadratic and
+        // exceeds the regex time budget. A longer local part is matched only from a word boundary within its last
+        // 64 characters, so one of 65 or more letters in a row, which RFC 5321 does not allow, is not matched.
+        // See issue #630.
         final Pattern emailAddressPattern = onlyStrictMatches
-                ? Pattern.compile("\\b(?:[a-z\\d!#$%&'*+/=?^_`{|}~-]+(?:\\.[a-z\\d!#$%&'*+/=?^_`{|}~-]+)*|\"(?:[\\x01-\\x08\\x0b\\x0c\\x0e-\\x1f\\x21\\x23-\\x5b\\x5d-\\x7f]|\\\\[\\x01-\\x09\\x0b\\x0c\\x0e-\\x7f])*\")@(?:(?:[a-z\\d](?:[a-z\\d-]*[a-z\\d])?\\.)+[a-z\\d](?:[a-z\\d-]*[a-z\\d])?|\\[(?:(?:25[0-5]|2[0-4][\\d]|[01]?[\\d][\\d]?)\\.){3}(?:25[0-5]|2[0-4][\\d]|[01]?[\\d][\\d]?|[a-z\\d-]*[a-z\\d]:(?:[\\x01-\\x08\\x0b\\x0c\\x0e-\\x1f\\x21-\\x5a\\x53-\\x7f]|\\\\[\\x01-\\x09\\x0b\\x0c\\x0e-\\x7f])+)\\b])", Pattern.CASE_INSENSITIVE)
-                : Pattern.compile("\\b[\\w.-]+?@(?:([a-zA-Z\\d\\-])+?\\.)+(?:[a-zA-Z\\d]{2,4})+\\b");
+                ? Pattern.compile("\\b(?:(?=[a-z\\d!#$%&'*+/=?^_`{|}~.-]{1,64}@)[a-z\\d!#$%&'*+/=?^_`{|}~-]+(?:\\.[a-z\\d!#$%&'*+/=?^_`{|}~-]+)*+|\"(?:[\\x01-\\x08\\x0b\\x0c\\x0e-\\x1f\\x21\\x23-\\x5b\\x5d-\\x7f]|\\\\[\\x01-\\x09\\x0b\\x0c\\x0e-\\x7f])*+\")@(?:[a-z\\d](?:[a-z\\d-]*[a-z\\d])?(?:\\.[a-z\\d](?:[a-z\\d-]*[a-z\\d])?)++|\\[(?:(?:25[0-5]|2[0-4][\\d]|[01]?[\\d][\\d]?)\\.){3}(?:25[0-5]|2[0-4][\\d]|[01]?[\\d][\\d]?|[a-z\\d-]*[a-z\\d]:(?:[\\x01-\\x08\\x0b\\x0c\\x0e-\\x1f\\x21-\\x5a\\x53-\\x7f]|\\\\[\\x01-\\x09\\x0b\\x0c\\x0e-\\x7f])+)\\b])", Pattern.CASE_INSENSITIVE)
+                : Pattern.compile("\\b(?=[\\w.-]{1,64}@)[\\w.-]+?@(?:[a-zA-Z\\d-]+\\.){1,126}[a-zA-Z\\d]{2,}+\\b");
 
         final FilterPattern email1 = new FilterPattern.FilterPatternBuilder(emailAddressPattern, 0.90).build();
 
