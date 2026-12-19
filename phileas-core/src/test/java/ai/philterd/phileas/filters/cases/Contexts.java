@@ -77,7 +77,8 @@ public final class Contexts {
      * Returns the contexts for a form. A form that needs a contextual term gets one just before the value in
      * every context, so the punctuation and line breaks around the value are still tested with the term well
      * inside the filter's window, and keeps the plain {@code no-cue} sentence as a case where nothing is
-     * expected to be redacted.
+     * expected to be redacted. It also gets the term a few words before the value, inside the window, and
+     * nine words before it, outside the window, where nothing is expected to be redacted.
      */
     public static List<Context> forForm(final FilterCases.Form form) {
 
@@ -98,6 +99,10 @@ public final class Contexts {
             }
         }
         contexts.add(new Context("without-cue", "Reference {v} is on file.", false));
+        // The term a few words back, still inside the default window of five words: three words between it and
+        // the value, and a term of up to two words. Then the term too far back to count.
+        contexts.add(new Context("cue-few-words-back", "The {cue} we have is {v}."));
+        contexts.add(new Context("cue-out-of-window", "The {cue} that we have on file for this person is {v}.", false));
         return contexts;
 
     }

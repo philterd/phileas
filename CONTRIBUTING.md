@@ -78,7 +78,9 @@ each filter accepts through a set of sentences: with and without a contextual te
 a sentence, beside punctuation, on its own line, and next to another identifier. Each case checks that exactly the
 value is redacted, with the filter's type, through a policy that turns on only that filter. The values are in
 `FilterCases.java` and the sentences in `Contexts.java`. Most missed redactions come from the text around a value
-rather than the value itself, which is why each value is tried in every sentence. A value split across a line
+rather than the value itself, which is why each value is tried in every sentence. A form that needs a contextual
+term is also tried with the term a few words back, at the edge of the default window of five words, and with it too
+far back to count, where nothing is expected to be redacted. A value split across a line
 break is a form of the filters that accept one (SSN, EIN, ITIN, Canadian SIN, and IBAN), and a form made with
 `Form.notRedacted`, such as digits split without the hyphen a wrapped value needs, is expected to be left alone in
 every sentence.
