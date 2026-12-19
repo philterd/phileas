@@ -261,8 +261,8 @@ class ValueAfterCueWordTest extends AbstractFilterTest {
     @ParameterizedTest
     @ValueSource(strings = {"DL-1234567", "Lic-1234567", "License-1234567"})
     void aLicenseNumberJoinedToItsLabelIsStillFound(final String value) throws Exception {
-        // The hyphen rule keeps a number joined to the filter's own contextual term. A separate term is in the
-        // window, since a number with no letter needs one and a term joined to it is not seen as a word.
+        // The hyphen rule keeps a number joined to the filter's own contextual term. A separate term is also in the
+        // window; a joined term alone is enough since issue #664, which DriversLicenseJoinedTermTest covers.
         final String text = "Driver's license: " + value + ".";
         assertSpans(text, licenseSpans(text), FilterType.DRIVERS_LICENSE_NUMBER, "1234567");
     }

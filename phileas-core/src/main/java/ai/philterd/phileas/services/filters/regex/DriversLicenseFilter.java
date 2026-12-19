@@ -26,6 +26,7 @@ import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.services.Analyzer;
 import ai.philterd.phileas.services.context.ContextService;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
@@ -38,11 +39,13 @@ import java.util.regex.Pattern;
  * Detects U.S. driver's license numbers in the formats of each state.
  *
  * <p>Many states use a plain run of digits, which is indistinguishable from a house number, ZIP code,
- * or amount. A match with no letters is therefore kept only when one of the contextual terms appears
- * in the window around it. So is a match of one letter followed by three to six digits, such as
- * {@code B204} or {@code E1165}, which is also the shape of room, suite, and part numbers and of ICD-10
- * codes written without their dot. A longer match containing a letter, such as {@code D1234567}, needs
- * no context. A match with no digit, such as a word of 12 capital letters, is never a license.</p>
+ * or amount. A match with no letters therefore needs a contextual term. So does a match of one letter
+ * followed by three to six digits, such as {@code B204} or {@code E1165}, which is also the shape of room,
+ * suite, and part numbers and of ICD-10 codes written without their dot. Such a match is kept when a
+ * contextual term appears in the window around it, when a contextual term is joined to it by a hyphen
+ * ({@code DL-1234567}), or when it is joined by a hyphen to a kept match that needed a term (the later
+ * groups of {@code DL-1234-5678-9012}). A longer match containing a letter, such as {@code D1234567},
+ * needs no context. A match with no digit, such as a word of 12 capital letters, is never a license.</p>
  */
 public class DriversLicenseFilter extends RegexFilter {
 
@@ -155,11 +158,29 @@ public class DriversLicenseFilter extends RegexFilter {
             }
         }
 
-        spans.removeIf(span -> !containsDigit(span.getText())
-                || joinedToAnotherToken(input, span, matchEnds)
-                || (needsContextualTerm(span.getText()) && !hasContextualTerm(span.getWindow())));
+        spans.removeIf(span -> !containsDigit(span.getText()) || joinedToAnotherToken(input, span, matchEnds));
 
-        return new Filtered(context, Span.dropOverlappingSpans(spans));
+        // A match that needs a contextual term has one in its window, or joined to it by a hyphen (DL-1234567), or
+        // is joined by a hyphen to the end of a kept match that needed one: the later groups of DL-1234-5678-9012
+        // have no term of their own. Only a hyphen continues a license, so the 2024 of "Flight DL-1234 2024" is not
+        // kept, and only a match that needed a term starts the chain, so a year after a match such as AB123456, which
+        // needs no term, is not kept either. The matches are taken in order so each group can follow the one before
+        // it. See issue #664.
+        spans.sort(Comparator.comparingInt(Span::getCharacterStart));
+        final Set<Integer> chainEnds = new HashSet<>();
+        final List<Span> kept = new LinkedList<>();
+        for(final Span span : spans) {
+            final boolean needsTerm = needsContextualTerm(span.getText());
+            if(!needsTerm || hasContextualTerm(span.getWindow()) || joinedToContextualTerm(input, span)
+                    || continuesChain(input, span, chainEnds)) {
+                kept.add(span);
+                if(needsTerm) {
+                    chainEnds.add(span.getCharacterEnd());
+                }
+            }
+        }
+
+        return new Filtered(context, Span.dropOverlappingSpans(kept));
 
     }
 
@@ -197,20 +218,57 @@ public class DriversLicenseFilter extends RegexFilter {
 
         final int start = span.getCharacterStart();
 
-        if(!needsContextualTerm(span.getText()) || start < 2 || !isJoiningHyphen(input.charAt(start - 1))
-                || !Character.isLetterOrDigit(input.charAt(start - 2)) || matchEnds.contains(start - 1)) {
+        if(!needsContextualTerm(span.getText()) || matchEnds.contains(start - 1)) {
             return false;
+        }
+
+        final String token = tokenJoinedBefore(input, start);
+        if(token == null) {
+            return false;
+        }
+
+        // The label check ignores case: a match kept here still needs a contextual term, in its window or as a joined
+        // term in capitals, so a lowercase dl here cannot make a number look like a license the way the deciliter unit
+        // could as a contextual term.
+        return containsLetter(token) && !isLabel(token.toUpperCase(Locale.ROOT));
+
+    }
+
+    /**
+     * Whether a match is joined by a hyphen to the end of a kept match that needed a contextual term, as the
+     * {@code 5678} of {@code DL-1234-5678}. Any other character between them ends the chain.
+     */
+    private static boolean continuesChain(final String input, final Span span, final Set<Integer> chainEnds) {
+        final int start = span.getCharacterStart();
+        return start >= 1 && isJoiningHyphen(input.charAt(start - 1)) && chainEnds.contains(start - 1);
+    }
+
+    /**
+     * Whether a match is joined by a hyphen to one of this filter's contextual terms before it, as in
+     * {@code DL-1234567} or {@code Lic-1234567}. The window splits words at spaces and strips punctuation, so the term
+     * is not one of its words. The capitals rule applies as it does in the window: {@code dl-1234567} does not count,
+     * since lowercase dl is usually the deciliter unit. See issue #664.
+     */
+    private boolean joinedToContextualTerm(final String input, final Span span) {
+        final String token = tokenJoinedBefore(input, span.getCharacterStart());
+        return token != null && isContextualTerm(token);
+    }
+
+    /**
+     * The letters and digits joined by a hyphen to the text at {@code start}, as the {@code AB} of {@code AB-1234}, or
+     * {@code null} when no hyphen joins a token there.
+     */
+    private static String tokenJoinedBefore(final String input, final int start) {
+
+        if(start < 2 || !isJoiningHyphen(input.charAt(start - 1)) || !Character.isLetterOrDigit(input.charAt(start - 2))) {
+            return null;
         }
 
         int tokenStart = start - 2;
         while(tokenStart > 0 && Character.isLetterOrDigit(input.charAt(tokenStart - 1))) {
             tokenStart--;
         }
-        final String token = input.substring(tokenStart, start - 1);
-
-        // The label check ignores case: the match still needs a contextual term in its window, so a lowercase dl
-        // here cannot make a number look like a license the way the deciliter unit could as a contextual term.
-        return containsLetter(token) && !isLabel(token.toUpperCase(Locale.ROOT));
+        return input.substring(tokenStart, start - 1);
 
     }
 
