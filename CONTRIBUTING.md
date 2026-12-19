@@ -84,12 +84,17 @@ rather than the value itself, which is why each value is tried in every sentence
   that broke, or a test of its own when the problem is not a form of a value.
 - **A change that lets a filter accept a new form** adds a value in that form. `PatternCoverageTest` fails when a
   pattern of a covered filter matches no value, so a new pattern cannot be added without one.
-- **A filter not covered yet** is listed in `PatternCoverageTest.NOT_YET_COVERED`. To cover it, add its values and
-  remove it from the list.
+- **A new regex filter** goes in `PatternCoverageTest.REGEX_FILTERS`, which a test checks against the policy's
+  identifiers, and then needs values in `FilterCases.java` or a place in `PatternCoverageTest.NOT_YET_COVERED`.
 - **A case Phileas gets wrong today** goes in `phileas-core/src/test/resources/filter-cases-known-failures.json`
-  with a reason and an issue, rather than out of `FilterCases.java`. A listed case that starts passing fails the
+  with a reason and the number of its issue (`"issue"`), rather than out of `FilterCases.java`. A listed case that starts passing fails the
   build until it is removed from the file. Both files are existing test files, so changing either needs the
   `changes-existing-tests` label.
+
+- **A look-alike**, text that no reading makes an identifier (a decimal, a version, a fiscal quarter), goes in
+  `FilterCases.LOOK_ALIKES`, and every filter is run against it expecting nothing redacted. A value with the exact
+  shape of an identifier, such as nine digits for an SSN or five for a ZIP code, is redacted on purpose and is not
+  a look-alike: a filter cannot tell an invoice number from an SSN by its digits alone.
 
 `CleanTextTest` runs prose with no PII through every regex filter at once and fails if anything is redacted.
 

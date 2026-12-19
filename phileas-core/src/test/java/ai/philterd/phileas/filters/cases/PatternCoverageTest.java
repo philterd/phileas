@@ -19,8 +19,11 @@ import ai.philterd.phileas.PhileasConfiguration;
 import ai.philterd.phileas.filters.Filter;
 import ai.philterd.phileas.filters.rules.regex.RegexFilter;
 import ai.philterd.phileas.model.filtering.FilterPattern;
+import ai.philterd.phileas.policy.Identifiers;
 import ai.philterd.phileas.services.Analyzer;
 import ai.philterd.phileas.services.FilterPolicyLoader;
+import com.google.gson.JsonElement;
+import com.google.gson.annotations.SerializedName;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -38,8 +41,10 @@ import java.util.TreeSet;
  * values. Each pattern is one form the filter accepts, so this proves every form has an example in
  * {@link FilterCaseTest}, and a pattern cannot be added without one.
  *
- * <p>Filters not covered yet are listed in {@link #NOT_YET_COVERED}. The list may only shrink: a filter on it
- * that also has a {@link FilterCases.FilterSpec} fails this test. See issue #646.
+ * <p>{@link #REGEX_FILTERS} is checked against the policy, so a new regex filter fails this test until it is
+ * listed there and has a {@link FilterCases.FilterSpec}. Filters not covered yet are listed in
+ * {@link #NOT_YET_COVERED}. A filter on it that also has a {@link FilterCases.FilterSpec} fails this test.
+ * See issue #646.
  */
 public class PatternCoverageTest {
 
@@ -55,6 +60,38 @@ public class PatternCoverageTest {
 
     /** The regex filters with no {@link FilterCases.FilterSpec} yet. Remove a filter when you add its spec. */
     static final Set<String> NOT_YET_COVERED = Set.of();
+
+    /**
+     * {@link #REGEX_FILTERS} is every policy key in {@link Identifiers} that loads a {@link RegexFilter}, so a new
+     * regex filter cannot be added without a place in it, and from there in {@link FilterCases}.
+     */
+    @Test
+    public void regexFiltersAreEveryRegexFilterInThePolicy() throws Exception {
+
+        final FilterPolicyLoader loader = new FilterPolicyLoader(new PhileasConfiguration(new Properties()),
+                new SecureRandom(), null);
+        final Set<String> found = new TreeSet<>();
+
+        for (final Field field : Identifiers.class.getDeclaredFields()) {
+
+            final SerializedName name = field.getAnnotation(SerializedName.class);
+            // Lists (dictionaries, identifiers, sections, PhEye models) and unparsed elements have no fixed patterns.
+            if (name == null || List.class.isAssignableFrom(field.getType())
+                    || JsonElement.class.isAssignableFrom(field.getType())) {
+                continue;
+            }
+
+            final List<Filter> filters = loader.getFiltersForPolicy(FilterCaseTest.policyFor(name.value()), new HashMap<>());
+            if (filters.stream().anyMatch(RegexFilter.class::isInstance)) {
+                found.add(name.value());
+            }
+
+        }
+
+        Assertions.assertEquals(found, new TreeSet<>(REGEX_FILTERS),
+                "REGEX_FILTERS must list every regex filter in the policy");
+
+    }
 
     @Test
     public void everyRegexFilterIsCoveredOrListed() {

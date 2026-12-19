@@ -65,6 +65,32 @@ public final class FilterCases {
 
     }
 
+    /**
+     * Text that looks like an identifier but is not one, which no filter may redact.
+     * @param name The name used in case IDs, such as {@code decimal}.
+     * @param text The sentence.
+     */
+    public record LookAlike(String name, String text) {
+    }
+
+    /**
+     * Look-alikes every filter in {@link #SPECS} is run against. A value with the exact shape of an identifier, such
+     * as nine digits for an SSN or five for a ZIP code, is redacted on purpose and does not belong here: only text
+     * that no reading makes an identifier does.
+     */
+    public static final List<LookAlike> LOOK_ALIKES = List.of(
+            new LookAlike("fiscal-quarter", "The FY2024Q3 report is due."),
+            new LookAlike("part-number", "Part AB12C is in stock."),
+            new LookAlike("letters-and-zip-digits", "Code CA90210 was entered."),
+            new LookAlike("letters-and-year", "Batch DE2024 shipped."),
+            new LookAlike("years", "It happened in 1999 and again in 2024."),
+            new LookAlike("version", "Upgrade to version 2.4.1 today."),
+            new LookAlike("decimal", "The ratio was 3.14159 overall."),
+            new LookAlike("count", "He scored 35 points."),
+            new LookAlike("chapter-and-page", "Chapter 12 begins on page 345."),
+            new LookAlike("x-in-a-word", "Take the x-ray to radiology.")
+    );
+
     public static final List<FilterSpec> SPECS = List.of(
 
             new FilterSpec("tracking-number", "trackingNumber", FilterType.TRACKING_NUMBER, "tracking number", List.of(

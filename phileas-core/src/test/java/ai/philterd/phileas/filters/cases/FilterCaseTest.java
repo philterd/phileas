@@ -49,6 +49,7 @@ import java.util.stream.Collectors;
  * on only that value's filter, and checks that exactly the value's characters are redacted, with the filter's
  * type. Nothing more and nothing less: a span that stops short of the value, or grows into the words around
  * it, fails the case. For a form that needs a contextual term, the case without one expects nothing redacted.
+ * Every filter is also run alone against each of {@link FilterCases#LOOK_ALIKES}, expecting nothing redacted.
  *
  * <p>Each case runs through {@link PlainTextFilterService} with a policy loaded from JSON, as Philter and the
  * conformance corpus do, so it tests what users run rather than one filter class alone.
@@ -147,6 +148,8 @@ public class FilterCaseTest {
                 final String id = entry.get("id").getAsString();
                 Assertions.assertTrue(entry.has("reason") && !entry.get("reason").getAsString().isBlank(),
                         id + " in " + KNOWN_FAILURES + " needs a reason");
+                Assertions.assertTrue(entry.has("issue") && entry.get("issue").getAsInt() > 0,
+                        id + " in " + KNOWN_FAILURES + " needs the number of its issue");
                 Assertions.assertNull(known.put(id, entry.get("reason").getAsString()),
                         id + " is listed twice in " + KNOWN_FAILURES);
             }
@@ -193,10 +196,52 @@ public class FilterCaseTest {
 
     }
 
+    static String lookAlikeId(final FilterCases.FilterSpec spec, final FilterCases.LookAlike lookAlike) {
+        return "look-alike/" + spec.name() + "/" + lookAlike.name();
+    }
+
+    /** Runs every look-alike through each filter alone and checks that nothing is redacted. */
+    @TestFactory
+    public List<DynamicTest> lookAlikes() throws Exception {
+
+        final Map<String, String> known = knownFailures();
+        final List<DynamicTest> tests = new ArrayList<>();
+
+        for (final FilterCases.FilterSpec spec : FilterCases.SPECS) {
+            for (final FilterCases.LookAlike lookAlike : FilterCases.LOOK_ALIKES) {
+
+                final String id = lookAlikeId(spec, lookAlike);
+                tests.add(DynamicTest.dynamicTest(id, () -> {
+
+                    final List<String> redacted = appliedSpans(policyFor(spec.policyKey()), lookAlike.text()).stream()
+                            .map(span -> "\"" + span.getText() + "\"").toList();
+
+                    if (known.containsKey(id)) {
+                        Assertions.assertFalse(redacted.isEmpty(), id + " passes now: remove it from "
+                                + KNOWN_FAILURES + " (listed because: " + known.get(id) + ")");
+                    } else {
+                        Assertions.assertTrue(redacted.isEmpty(), id + " in \"" + lookAlike.text()
+                                + "\": expected nothing redacted, got " + String.join(", ", redacted));
+                    }
+
+                }));
+
+            }
+        }
+
+        return tests;
+
+    }
+
     @Test
     public void everyKnownFailureIsACase() throws Exception {
 
         final Set<String> ids = new HashSet<>();
+        for (final FilterCases.FilterSpec spec : FilterCases.SPECS) {
+            for (final FilterCases.LookAlike lookAlike : FilterCases.LOOK_ALIKES) {
+                ids.add(lookAlikeId(spec, lookAlike));
+            }
+        }
         for (final FilterCases.FilterSpec spec : FilterCases.SPECS) {
             for (final FilterCases.Form form : spec.forms()) {
                 for (final Contexts.Context context : Contexts.forForm(form)) {
