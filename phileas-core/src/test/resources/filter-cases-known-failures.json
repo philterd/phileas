@@ -73,17 +73,7 @@
     },
     {
       "id": "street-address/abbreviated-suffix/end-period",
-      "reason": "The street address span takes the sentence's closing period (\"4567 Oak Ave.\").",
-      "issue": 658
-    },
-    {
-      "id": "street-address/directional/end-period",
-      "reason": "The street address span takes the sentence's closing period (\"1600 North Elm Road.\").",
-      "issue": 658
-    },
-    {
-      "id": "street-address/number-street/end-period",
-      "reason": "The street address span takes the sentence's closing period (\"123 Main Street.\").",
+      "reason": "By design, the street address span keeps the period after an abbreviated street type (\"4567 Oak Ave.\"), since it is part of the abbreviation. It cannot tell that the period also ends the sentence.",
       "issue": 658
     }
   ]

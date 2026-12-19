@@ -48,6 +48,11 @@ public class StreetAddressFilter extends RegexFilter {
             "|Crossing|Xing|Crescent|Cres|Plaza|Plz|Landing|Lndg|Gardens|Garden|Gdns|Commons|Manor|Mnr|Ridge|Rdg" +
             "|Point|Pt|Grove|Grv|Alley|Aly|Cove|Cv|Bend|Bnd|Loop|Pike|Path|Mews|Row|Run|Walk|Close)";
 
+    // The street types that are abbreviations, so a period after one is part of the word.
+    private static final String ABBREVIATED_STREET_TYPE =
+            "(?:St|Ave|Blvd|Dr|Rd|Ln|Ct|Pl|Cir|Hwy|Pkwy|Sq|Trl|Ter|Tpke|Expy|Fwy|Xing|Cres|Plz|Lndg|Gdns|Mnr|Rdg" +
+            "|Pt|Grv|Aly|Cv|Bnd)";
+
     // Unit / secondary-address designators and the unit number after them. The address pattern is
     // case-insensitive, so [A-Z] matches lowercase letters too.
     private static final String UNIT_WORD = "(?:Apt|Apartment|Suite|Ste|Unit|Bldg|Building|Floor|Fl|Room|Rm)";
@@ -68,6 +73,17 @@ public class StreetAddressFilter extends RegexFilter {
     private static final String UNIT =
             "(?:" + SAME_LINE_UNIT + "|" + NEXT_LINE_UNIT + ")?";
 
+    // A unit number with a digit in it, so a sentence that starts with a unit word, as in "Unit tests pass" or "Room for
+    // all", is not taken for a unit.
+    private static final String UNIT_NUMBER_WITH_DIGIT = "\\.?[ \\t]*#?[ \\t]*[A-Z]*\\d[A-Z0-9-]*\\b";
+
+    // The period after the street type. After an abbreviation, as in "Oak Ave.", the period is part of the word and is
+    // taken. After a full word, as in "Main Street.", it ends the sentence and is left out, unless a unit follows it,
+    // on the same line, as in "Main Street. Apt 4B", or alone on the next line. See issue #658.
+    private static final String STREET_TYPE_PERIOD =
+            "(?:(?<=\\b" + ABBREVIATED_STREET_TYPE + ")\\.|\\.(?=[ \\t]+" + UNIT_WORD + "(?![A-Z])" + UNIT_NUMBER_WITH_DIGIT +
+            "|[ \\t]*#[ \\t]*\\d|" + NEXT_LINE_UNIT + "))?";
+
     // A street address: a house number (optionally a range and/or a trailing letter), an optional
     // leading directional, one to five name words (ordinals, saint/abbreviated names, etc.), a
     // street type, an optional trailing directional, and an optional unit. The parts are joined by
@@ -78,7 +94,7 @@ public class StreetAddressFilter extends RegexFilter {
             "\\b\\d{1,6}(?:-\\d{1,6})?[A-Za-z]?[ \\t]+" +
             "(?:" + DIRECTIONAL + "[ \\t]+)?" +
             "(?:[A-Za-z0-9'.-]+[ \\t]+){1,5}" +
-            STREET_TYPE + "\\b\\.?" +
+            STREET_TYPE + "\\b" + STREET_TYPE_PERIOD +
             "(?:[ \\t]+" + DIRECTIONAL + "\\b)?" +
             UNIT,
             Pattern.CASE_INSENSITIVE);

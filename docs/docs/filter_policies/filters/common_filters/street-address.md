@@ -4,6 +4,8 @@
 
 This filter identifies US street addresses in text, such as `123 Main Street` or `123 Main Street, Suite 100`. An address must be on one line; in a multi-line address block, the street line, such as `123 Main Street`, is found. A unit alone on the next line, such as `Apt 4B` below `123 Main Street`, is included in the street's span.
 
+A period after the street type is in the span only when it belongs to the address. After an abbreviation, such as `St`, `Ave`, or `Rd`, the period is part of the abbreviation and is always included: in `Mail it to 4567 Oak Ave. by Friday` and in `Please use 4567 Oak Ave.`, the span is `4567 Oak Ave.`. The filter cannot tell when that period also ends the sentence, so at the end of a sentence the redaction removes the sentence's period too. After a full word, such as `Street` or `Road`, the period ends the sentence and is not included: in `Please use 123 Main Street.`, the span is `123 Main Street`. It is included when a unit with a number follows it, on the same line, as in `123 Main Street. Apt 4B`, or alone on the next line. A next sentence that begins with a unit word or a directional, as in `123 Main Street. Unit tests pass` or `123 Main Street. East of there`, is not part of the address.
+
 ### Required Parameters
 
 This filter has no required parameters.
