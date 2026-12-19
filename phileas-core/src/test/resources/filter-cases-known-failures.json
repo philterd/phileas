@@ -32,36 +32,6 @@
       "issue": 663
     },
     {
-      "id": "phone-number-united-kingdom/national/parentheses",
-      "reason": "A phone number inside parentheses is redacted with the opening parenthesis but not the closing one.",
-      "issue": 661
-    },
-    {
-      "id": "phone-number/country-code-spaced/parentheses",
-      "reason": "A phone number inside parentheses is redacted with the opening parenthesis but not the closing one.",
-      "issue": 661
-    },
-    {
-      "id": "phone-number/dotted/parentheses",
-      "reason": "A phone number inside parentheses is redacted with the opening parenthesis but not the closing one.",
-      "issue": 661
-    },
-    {
-      "id": "phone-number/hyphenated/parentheses",
-      "reason": "A phone number inside parentheses is redacted with the opening parenthesis but not the closing one.",
-      "issue": 661
-    },
-    {
-      "id": "phone-number/toll-free/parentheses",
-      "reason": "A phone number inside parentheses is redacted with the opening parenthesis but not the closing one.",
-      "issue": 661
-    },
-    {
-      "id": "phone-number/united-kingdom/parentheses",
-      "reason": "A phone number inside parentheses is redacted with the opening parenthesis but not the closing one.",
-      "issue": 661
-    },
-    {
       "id": "street-address/abbreviated-suffix/end-period",
       "reason": "By design, the street address span keeps the period after an abbreviated street type (\"4567 Oak Ave.\"), since it is part of the abbreviation. It cannot tell that the period also ends the sentence.",
       "issue": 658

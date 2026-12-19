@@ -12,6 +12,8 @@ Without a `+`, libphonenumber reads a leading `1` as the North American country 
 
 A number does not run across the end of a sentence. A period after a digit and before whitespace ends a number when at least 7 digits come before it, counted across the number's groups and not counting a `+` country code or, in a North American region, a leading `1`, so `123-45-6789. 57-year-old` gives no phone number, `412-555-0187. 57 people` gives `412-555-0187`, and `412. 555. 0187. 57 people` gives `412. 555. 0187`. With fewer digits before it, the period is read as a separator, so `412. 555. 0187` is found as one number.
 
+Parentheses around a whole number are not part of it, so in `See the file (555-123-4567) for details.` only `555-123-4567` is identified. The same holds for square brackets and for full-width parentheses and brackets. Parentheses around an area code are part of the number, so `(555) 123-4567` is identified with them.
+
 ### Required Parameters
 
 This filter has no required parameters.

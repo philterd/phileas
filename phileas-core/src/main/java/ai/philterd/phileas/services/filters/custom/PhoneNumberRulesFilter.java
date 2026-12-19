@@ -163,8 +163,10 @@ public class PhoneNumberRulesFilter extends RulesFilter {
 
             for (final PhoneNumberMatch match : dedupe(allMatches)) {
 
+                final int start = startInsideBrackets(input, match.start(), match.end());
+
                 // Taken from the input rather than rawString(), which is the rewritten text for a match found in a copy.
-                final String text = input.substring(match.start(), match.end());
+                final String text = input.substring(start, match.end());
 
                 // Is it formatted like a phone number?
                 double confidence;
@@ -178,17 +180,17 @@ public class PhoneNumberRulesFilter extends RulesFilter {
                     }
                 }
 
-                confidence = applyContextualTerms(contextualTerms, confidence, input, match.start(), match.end());
+                confidence = applyContextualTerms(contextualTerms, confidence, input, start, match.end());
 
                 final double finalConfidence = confidence;
-                final String[] window = getWindow(input, match.start(), match.end());
+                final String[] window = getWindow(input, start, match.end());
                 final String classification = "";
                 final Replacer replacer = replacer(contextService, policy, context, window, finalConfidence,
                         classification, null);
                 final Replacement replacement = initialReplacement(contextService, replacer, text);
                 final boolean isIgnored = isIgnored(text);
 
-                final Span span = pend(Span.make(match.start(), match.end(), getFilterType(), context, confidence,
+                final Span span = pend(Span.make(start, match.end(), getFilterType(), context, confidence,
                         text, replacement.getReplacement(), replacement.getSalt(), isIgnored, replacement.isApplied(), window, priority),
                         contextService);
 
@@ -203,6 +205,51 @@ public class PhoneNumberRulesFilter extends RulesFilter {
 
         return new Filtered(context, spans);
 
+    }
+
+    // The opening brackets libphonenumber accepts before a number, each with its closing bracket: parentheses, square
+    // brackets, and their full-width forms.
+    private static final String OPENING_BRACKETS = "([\uFF08\uFF3B";
+    private static final String CLOSING_BRACKETS = ")]\uFF09\uFF3D";
+
+    /**
+     * Where a match starts once an opening bracket around the whole number is left out. libphonenumber takes a "("
+     * before a number as the start of a parenthesized area code, so in "(555-123-4567)" the match is "(555-123-4567",
+     * with the opening parenthesis and without the closing one. An opening bracket the match does not close is not
+     * part of the number, nor are the spaces after it. One it closes, as in "(555) 123-4567", is. Square brackets and
+     * full-width brackets are treated the same way. See issue #661.
+     * @param input The text the match was found in.
+     * @param start The match's start.
+     * @param end The match's end.
+     * @return The start of the number in the match.
+     */
+    private static int startInsideBrackets(final String input, final int start, final int end) {
+
+        int numberStart = start;
+        while (numberStart < end) {
+            final int bracket = OPENING_BRACKETS.indexOf(input.charAt(numberStart));
+            if (bracket < 0 || count(input, numberStart, end, OPENING_BRACKETS.charAt(bracket))
+                    <= count(input, numberStart, end, CLOSING_BRACKETS.charAt(bracket))) {
+                break;
+            }
+            numberStart++;
+            while (numberStart < end && (Character.isWhitespace(input.charAt(numberStart)) || Character.isSpaceChar(input.charAt(numberStart)))) {
+                numberStart++;
+            }
+        }
+
+        return numberStart;
+
+    }
+
+    private static int count(final String input, final int start, final int end, final char c) {
+        int count = 0;
+        for (int i = start; i < end; i++) {
+            if (input.charAt(i) == c) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /**
