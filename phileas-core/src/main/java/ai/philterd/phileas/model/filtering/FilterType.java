@@ -15,6 +15,10 @@
  */
 package ai.philterd.phileas.model.filtering;
 
+// Philter Diffuse keeps a copy of these type names (PHILTER_PII_TYPES in philterd/philter-diffuse's
+// main.py) to warn about misspelled --pii-types. Add a new type there too. Keep a removed type there
+// while a supported Philter release still uses a Phileas version that has it.
+
 /**
  * A filter type.
  */
