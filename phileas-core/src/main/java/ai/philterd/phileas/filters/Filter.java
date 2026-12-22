@@ -259,7 +259,7 @@ public abstract class Filter {
 
         if(CollectionUtils.isNotEmpty(this.ignored)) {
             // PHL-151: Lowercase all terms in the ignore list to not be case-sensitive.
-            this.ignored = ignored.stream().map(t -> normalizeWhitespace(t).toLowerCase()).collect(Collectors.toSet());
+            this.ignored = ignored.stream().map(t -> normalizeWhitespace(t).toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
         }
 
         // Parse each strategy's condition now, once per policy, so a condition that cannot be parsed, or that
@@ -795,7 +795,7 @@ public abstract class Filter {
 
         // Is this term ignored? Whitespace is collapsed so "UCLA Medical Center" also ignores
         // the same words separated by a line break.
-        boolean isIgnored = ignored.contains(normalizeWhitespace(token).toLowerCase());
+        boolean isIgnored = ignored.contains(normalizeWhitespace(token).toLowerCase(Locale.ROOT));
 
         // Is this term ignored by a pattern?
         // No reason to check if it is already ignored by an ignored term.

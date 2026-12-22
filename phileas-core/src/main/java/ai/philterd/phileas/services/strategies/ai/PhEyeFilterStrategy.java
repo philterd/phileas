@@ -183,7 +183,7 @@ public class PhEyeFilterStrategy extends AbstractFilterStrategy {
         } else if(Strings.CI.equals(strategy, HMAC_SHA256_REPLACE)) {
 
             // As in REDACT, the label is the type, since a PhEye filter can have any filter type.
-            final String type = StringUtils.lowerCase(label);
+            final String type = StringUtils.lowerCase(label, Locale.ROOT);
             replacement = getHmacReplacement(token, filterType, type, type);
 
         } else if(Strings.CI.equals(strategy, ABBREVIATE)) {

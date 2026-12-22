@@ -27,6 +27,7 @@ import ai.philterd.phileas.services.context.ContextService;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 public class VinFilter extends RegexFilter {
@@ -67,7 +68,7 @@ public class VinFilter extends RegexFilter {
         String s = vin;
         s = s.replaceAll("-", "");
         s = s.replaceAll(" ", "");
-        s = s.toUpperCase();
+        s = s.toUpperCase(Locale.ROOT);
         if (s.length() != 17) {
             return false;
         }

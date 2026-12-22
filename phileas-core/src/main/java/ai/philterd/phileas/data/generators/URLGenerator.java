@@ -18,6 +18,7 @@ package ai.philterd.phileas.data.generators;
 import ai.philterd.phileas.data.DataGenerator;
 
 import java.security.SecureRandom;
+import java.util.Locale;
 
 /**
  * Generates random URLs.
@@ -55,7 +56,7 @@ public class URLGenerator implements DataGenerator.Generator<String> {
 
     @Override
     public String random() {
-        final String domain = firstNames.random().toLowerCase() + random.nextInt(100);
+        final String domain = firstNames.random().toLowerCase(Locale.ROOT) + random.nextInt(100);
         return protocols[random.nextInt(protocols.length)] + "://www." + domain + "." + extensions[random.nextInt(extensions.length)];
     }
 

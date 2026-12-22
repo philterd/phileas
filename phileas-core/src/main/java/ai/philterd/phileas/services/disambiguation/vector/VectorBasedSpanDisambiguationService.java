@@ -30,6 +30,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -227,7 +228,7 @@ public class VectorBasedSpanDisambiguationService extends AbstractSpanDisambigua
         for(final String token : window) {
 
             // Lowercase the token and remove any whitespace.
-            final String lowerCasedToken = token.toLowerCase().trim();
+            final String lowerCasedToken = token.toLowerCase(Locale.ROOT).trim();
 
             // Ignore stop words?
             if(ignoreStopWords && stopwords.contains(lowerCasedToken)) {

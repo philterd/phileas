@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletionException;
@@ -111,7 +112,7 @@ public abstract class DictionaryFilter extends RulesFilter {
         int maxNgramSize = 0;
         for (final String term : data.keySet()) {
             maxNgramSize = Math.max(maxNgramSize, wordCount(term));
-            lowerCaseTerms.add(normalizeWhitespace(term).toLowerCase());
+            lowerCaseTerms.add(normalizeWhitespace(term).toLowerCase(Locale.ROOT));
         }
 
         return new PredefinedDictionary(
