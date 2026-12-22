@@ -12,6 +12,12 @@ Without a `+`, libphonenumber reads a leading `1` as the North American country 
 
 A number does not run across the end of a sentence. A period after a digit and before whitespace ends a number when at least 7 digits come before it, counted across the number's groups and not counting a `+` country code or, in a North American region, a leading `1`, so `123-45-6789. 57-year-old` gives no phone number, `412-555-0187. 57 people` gives `412-555-0187`, and `412. 555. 0187. 57 people` gives `412. 555. 0187`. With fewer digits before it, the period is read as a separator, so `412. 555. 0187` is found as one number.
 
+A number written without its country code needs at least 7 digits in its national number, as libphonenumber reads it, unless it is a valid number of its region. libphonenumber's possible-number check accepts four to six digits in many regions, such as a local number without its area code in GB and a short number in DE or AU, so years, five-digit codes, and decimals such as `1999`, `90210`, and `3.14159` would otherwise be identified. A North American number in national format has at least 7 digits, so the default region's numbers in national format are not affected. A number written with its country code, after a `+` (`+44 1234`) or an international dialing prefix (`011 44 1234` with the region US, `00 44 1234` with GB), is still identified.
+
+This rule has two costs. A real local number of four to six digits written without its area code, such as `567890` with the region GB, is no longer identified unless it is a valid number, and no setting restores it. And in a region whose numbering plan has many valid short numbers, such as LU, DE, AT, or FI, a year or a five- or six-digit code that happens to be a valid number, such as `2024` with LU or `891234` with DE, is still identified. Validate the output against your own documents.
+
+Parentheses around a whole number are not part of it, so in `See the file (555-123-4567) for details.` only `555-123-4567` is identified. The same holds for square brackets and for full-width parentheses and brackets. Parentheses around an area code are part of the number, so `(555) 123-4567` is identified with them.
+
 ### Required Parameters
 
 This filter has no required parameters.
@@ -95,8 +101,10 @@ The `region` property requires redaction policy schema 1.2.0.
 
 ### Requiring valid phone numbers
 
-Set `leniency` to `VALID` to reject candidates that are merely possible, such as
-short numeric identifiers or years that can be detected under some regions:
+Set `leniency` to `VALID` to reject candidates that are merely possible. A number of fewer than 7 digits written
+without its country code is already identified only when valid, as described above, so this mainly affects longer
+numbers, and short numbers written with their country code, that have a possible length but are not valid under the
+numbering plan:
 
 ```json
 {

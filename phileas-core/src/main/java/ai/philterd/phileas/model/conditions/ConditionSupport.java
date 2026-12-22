@@ -76,8 +76,16 @@ public final class ConditionSupport {
                 if (!COMPARISONS.contains(operator)) {
                     return "population supports >, <, >=, <=, ==, and !=, not " + operator + ".";
                 }
-                return condition.getValue() != null && condition.getValue().matches("[0-9]+") ? null
-                        : "population compares with a whole number.";
+                if (condition.getValue() == null || !condition.getValue().matches("[0-9]+")) {
+                    return "population compares with a whole number.";
+                }
+                try {
+                    // ZipCodeFilterStrategy reads the value with Integer.parseInt, so refuse what it cannot read.
+                    Integer.parseInt(condition.getValue());
+                    return null;
+                } catch (final NumberFormatException e) {
+                    return "population compares with a number no greater than " + Integer.MAX_VALUE + ".";
+                }
             default:
                 return "no filter evaluates " + field + ".";
         }

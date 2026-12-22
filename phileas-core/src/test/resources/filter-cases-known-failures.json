@@ -1,0 +1,10 @@
+{
+  "description": "Cases in FilterCaseTest that Phileas gets wrong today. Each needs a reason and the number of its issue in philterd/phileas. A listed case that starts passing fails the build until it is removed here. See issue #646.",
+  "known_failures": [
+    {
+      "id": "street-address/abbreviated-suffix/end-period",
+      "reason": "By design, the street address span keeps the period after an abbreviated street type (\"4567 Oak Ave.\"), since it is part of the abbreviation. It cannot tell that the period also ends the sentence.",
+      "issue": 658
+    }
+  ]
+}

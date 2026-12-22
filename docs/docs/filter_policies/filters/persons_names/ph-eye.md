@@ -88,7 +88,8 @@ ignoring case, and `other` for any other label. A span's classification is the m
 model returned it, for spans from the PhEye service and from a local model alike. A span from a model
 run with `"labels": ["hospital"]` therefore has the type `other` and the classification `hospital`, so
 a caller can tell what the model found. In a `REDACT` strategy's `redactionFormat`, `%t` prints the
-label in lower case.
+label in lower case. A filter with no strategies redacts with the label in the same way, so a `name` span
+becomes `{{{REDACTED-name}}}` whether or not the policy lists a `REDACT` strategy.
 
 ## Different strategies for different labels
 

@@ -15,6 +15,7 @@
  */
 package ai.philterd.phileas.filters.rules.dictionary;
 
+import ai.philterd.phileas.filters.UsStateCodes;
 import ai.philterd.phileas.model.filtering.FilterType;
 
 import java.io.BufferedReader;
@@ -37,10 +38,7 @@ public final class CityCommonWords {
 
     private static final Set<String> LOCATION_WORDS = Set.of("in", "from", "to", "near", "outside", "toward", "towards", "via");
 
-    private static final Set<String> STATE_ABBREVIATIONS = Set.of("AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "DC",
-            "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT",
-            "NE", "NV", "NH", "NJ", "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT",
-            "VT", "VA", "WA", "WV", "WI", "WY");
+    private static final Set<String> STATE_ABBREVIATIONS = UsStateCodes.STATES;
 
     private static final Set<String> WORDS = load();
 

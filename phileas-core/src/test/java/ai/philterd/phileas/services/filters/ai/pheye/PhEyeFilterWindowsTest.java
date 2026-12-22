@@ -68,7 +68,7 @@ public class PhEyeFilterWindowsTest {
     @Test
     public void textThatFitsIsDetectedInOneCallAsItIs() throws Exception {
         final String input = "Name1 Name2 met the clerk.";
-        Assertions.assertEquals("{{{REDACTED-pheye}}} met the clerk.", filter(input, false));
+        Assertions.assertEquals("{{{REDACTED-name}}} met the clerk.", filter(input, false));
         Assertions.assertEquals(List.of(input), INPUTS);
     }
 
@@ -76,8 +76,8 @@ public class PhEyeFilterWindowsTest {
     public void namesAfterTheModelsLimitAreDetected() throws Exception {
         final String input = "Name1 met the clerk. " + "The report was filed. ".repeat(60) + "Later Name2 signed it.";
 
-        Assertions.assertEquals("{{{REDACTED-pheye}}} met the clerk. " + "The report was filed. ".repeat(60)
-                + "Later {{{REDACTED-pheye}}} signed it.", filter(input, false));
+        Assertions.assertEquals("{{{REDACTED-name}}} met the clerk. " + "The report was filed. ".repeat(60)
+                + "Later {{{REDACTED-name}}} signed it.", filter(input, false));
         Assertions.assertTrue(INPUTS.size() > 1);
     }
 
@@ -91,7 +91,7 @@ public class PhEyeFilterWindowsTest {
             input.append("Name").append(n++).append(" Name").append(n++).append(" and ".repeat(i % 3)).append(", ");
         }
 
-        final String expected = NAME.matcher(input).replaceAll("{{{REDACTED-pheye}}}");
+        final String expected = NAME.matcher(input).replaceAll("{{{REDACTED-name}}}");
 
         Assertions.assertEquals(expected, filter(input.toString(), false));
         Assertions.assertTrue(INPUTS.size() > 5);
@@ -135,8 +135,8 @@ public class PhEyeFilterWindowsTest {
     public void spansLineUpWithTheTextWhenPunctuationIsRemoved() throws Exception {
         final String input = "Name1, met the clerk! " + "The report: filed. ".repeat(30) + "Later (Name2) signed.";
 
-        Assertions.assertEquals("{{{REDACTED-pheye}}}, met the clerk! " + "The report: filed. ".repeat(30)
-                + "Later ({{{REDACTED-pheye}}}) signed.", filter(input, true));
+        Assertions.assertEquals("{{{REDACTED-name}}}, met the clerk! " + "The report: filed. ".repeat(30)
+                + "Later ({{{REDACTED-name}}}) signed.", filter(input, true));
     }
 
     /** Runs the input through a policy with the truncating local model, served by {@link TruncatingProvider}. */

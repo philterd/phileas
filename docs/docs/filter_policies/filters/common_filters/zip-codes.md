@@ -5,7 +5,9 @@
 This filter identifies zip codes in text.
 
 Five digits joined by a hyphen to a letter or digit before them, as in a case number such as `2026-00847` or a reference code such as `FR-48213`, are part of a longer identifier and are not identified as a zip 
-code. Both zip codes of a range such as `02116-02118` are still identified. 
+code. Both zip codes of a range such as `02116-02118` are still identified. Five digits right after a digit and a period, such as the `14159` of `3.14159`, are the decimal places of a number and are not identified as a zip code. A zip code after a period with no digit before it, as in `Ship to Apt. 90210`, is still identified. 
+
+The extension of a ZIP+4 code may follow the ASCII hyphen, a Unicode hyphen (U+2010, U+2011, or U+2012), the minus sign, the soft hyphen, the small or fullwidth hyphen-minus, or an en dash, as in `02116–1234`. Four digits after a space, as in `02116 1234`, are not part of the zip code, since they are more often another number, such as a year or a count.
 
 Please note that the information used to map a zip code to a population is derived from publicly available 2020 US Census data. This bundled population data is an approximation and will most likely not be exact.
 Please use the `SAFE_HARBOR` strategy and the `POPULATION` conditional with this in mind.
@@ -62,7 +64,7 @@ Census data and is an approximation. Please use the `POPULATION` conditional wit
 | `TOKEN`      | Whether the zip code's address is residential or organizational. See below. | `is`, `is not`                  |
 | `CONTEXT`    | Compares the filtering context.                                          | `==` , `!=`                        |
 | `CONFIDENCE` | Compares the confidence in the sensitive text against a threshold value. | `<` , `<=`, `>` , `>=`, `==`, `!=` |
-| `POPULATION` | Compares the population of the zip code against the 2020 US Census values. | `<` , `<=`, `>` , `>=`, `==`, `!=` |
+| `POPULATION` | Compares the population of the zip code against the 2020 US Census values, with a whole number up to 2147483647. A larger number refuses the policy when it is loaded. | `<` , `<=`, `>` , `>=`, `==`, `!=` |
 
 #### Differentiating Between Home and Business Addresses
 

@@ -73,7 +73,12 @@ class ZipPlus4RedactionEndToEndTest {
     }
 
     private static Stream<Arguments> redactions() {
-        return Stream.of(
+        // Issue #613: a ZIP+4 joined by a hyphen other than the ASCII one is redacted whole, extension included.
+        final Stream<Arguments> unicodeHyphens = Stream.of("\u2010", "\u2011", "\u2012", "\u2212", "\u00AD", "\uFE63", "\uFF0D", "\u2013")
+                .map(hyphen -> Arguments.of(String.format("ZIP+4 joined by U+%04X", (int) hyphen.charAt(0)),
+                        "ships to 52168" + hyphen + "1208 today",
+                        "ships to {{{REDACTED-zip-code}}} today"));
+        return Stream.concat(unicodeHyphens, Stream.of(
                 Arguments.of("ZIP+4",
                         "ships to 52168-1208 today",
                         "ships to {{{REDACTED-zip-code}}} today"),
@@ -89,7 +94,7 @@ class ZipPlus4RedactionEndToEndTest {
                 Arguments.of("ITIN",
                         "ITIN: 912-70-1234 end",
                         "ITIN: {{{REDACTED-itin}}} end")
-        );
+        ));
     }
 
     @ParameterizedTest(name = "{0}")
