@@ -203,7 +203,7 @@ public class AgeFilter extends RegexFilter {
 
         for(final Span span : spans) {
 
-            final List<String> window = Arrays.stream(span.getWindow()).map(String::toLowerCase).toList();
+            final List<String> window = Arrays.stream(span.getWindow()).map(word -> word.toLowerCase(Locale.ROOT)).toList();
 
             // Compared in lower case, so "93 YEARS OLD" and "61 Y/O" are kept like "93 years old".
             final String text = span.getText().toLowerCase(Locale.ROOT);

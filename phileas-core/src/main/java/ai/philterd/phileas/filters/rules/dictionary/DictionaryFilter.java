@@ -112,7 +112,7 @@ public abstract class DictionaryFilter extends RulesFilter {
         int maxNgramSize = 0;
         for (final String term : data.keySet()) {
             maxNgramSize = Math.max(maxNgramSize, wordCount(term));
-            lowerCaseTerms.add(normalizeWhitespace(term).toLowerCase(Locale.ROOT));
+            lowerCaseTerms.add(matchKey(term));
         }
 
         return new PredefinedDictionary(
@@ -120,6 +120,27 @@ public abstract class DictionaryFilter extends RulesFilter {
                 Collections.unmodifiableSet(lowerCaseTerms),
                 maxNgramSize);
 
+    }
+
+    /**
+     * Returns the form of a word or term that is compared, so that two match when they differ only in case or
+     * whitespace, or in the Turkish letters: {@code İ}, {@code I}, {@code ı}, and {@code i} are the same letter.
+     * @param text The word or term.
+     * @return The form to compare. It can be shorter than the text.
+     */
+    static String matchKey(final String text) {
+        // Text lowercased elsewhere can have "i" and a combining dot (U+0307) for "İ".
+        return plainI(normalizeWhitespace(text)).toLowerCase(Locale.ROOT).replace("i\u0307", "i");
+    }
+
+    /**
+     * Replaces the Turkish {@code İ} and {@code ı} with {@code I} and {@code i}. The length does not change, so
+     * positions in the result are positions in the text.
+     * @param text The text.
+     * @return The text with the letters replaced.
+     */
+    static String plainI(final String text) {
+        return text.replace('\u0130', 'I').replace('\u0131', 'i');
     }
 
     /**
@@ -134,13 +155,14 @@ public abstract class DictionaryFilter extends RulesFilter {
 
     /**
      * Returns a case-insensitive pattern matching a term as a whole word. The term is matched
-     * literally, and its words may be separated by any run of whitespace, such as a line break.
+     * literally, and its words may be separated by any run of whitespace, such as a line break. The text
+     * it is matched against must first go through {@link #plainI(String)}, as the term does here.
      * @param term The term.
      * @return The compiled pattern.
      */
     static Pattern termPattern(final String term) {
 
-        final String words = Arrays.stream(normalizeWhitespace(term).split(" "))
+        final String words = Arrays.stream(plainI(normalizeWhitespace(term)).split(" "))
                 .map(Pattern::quote)
                 .collect(Collectors.joining("\\s+"));
 

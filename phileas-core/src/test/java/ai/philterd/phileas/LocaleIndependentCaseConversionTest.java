@@ -31,13 +31,14 @@ import java.util.stream.Stream;
  * which in Turkish or Azerbaijani turns "I" into a dotless "ı" and breaks matching. Every module's main code passes
  * a locale (normally Locale.ROOT).
  */
-public class LocaleIndependentCaseConversionTest {
+class LocaleIndependentCaseConversionTest {
 
     private static final Pattern DEFAULT_LOCALE_CASE = Pattern.compile(
-            "\\.to(Lower|Upper)Case\\(\\s*\\)|StringUtils\\.(lower|upper)Case\\([^,()]*\\)");
+            "\\.to(Lower|Upper)Case\\(\\s*\\)|::(to)?(Lower|Upper|lower|upper)Case\\b"
+                    + "|StringUtils\\.(lower|upper)Case\\((?!.*[Ll]ocale)");
 
     @Test
-    public void mainCodePassesALocaleToCaseConversions() throws IOException {
+    void mainCodePassesALocaleToCaseConversions() throws IOException {
 
         // Tests run in the phileas-core directory; its parent holds every module.
         final Path root = Path.of("").toAbsolutePath().getParent();

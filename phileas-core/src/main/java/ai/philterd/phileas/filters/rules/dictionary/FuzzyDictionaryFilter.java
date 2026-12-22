@@ -32,7 +32,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -100,6 +99,9 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
                 ngrams.put(x, getNgramsOfLength(input, x));
             }
 
+            // The same length as the input, so a match's positions are positions in the input.
+            final String searchable = plainI(input);
+
             for(final String entry : dictionary.keySet()) {
 
                 // A bundled city name that is also a common word, such as "Call", needs a location context,
@@ -109,16 +111,16 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
                 // Exact matches: every occurrence, not only the first. Each is remembered, whether or not
                 // the capitalization check reports it, so the fuzzy pass does not report it again.
                 final List<Position> exactMatches = new ArrayList<>();
-                final Matcher matcher = dictionary.get(entry).matcher(input);
+                final Matcher matcher = dictionary.get(entry).matcher(searchable);
 
                 while (matcher.find()) {
 
                     final int startPosition = matcher.start();
 
                     // The match is case-insensitive and the term is interpolated into the
-                    // pattern as-is, so take the end and text from the matcher, not the term.
+                    // pattern as-is, so take the end from the matcher, not the term.
                     final int endPosition = matcher.end();
-                    final String matched = matcher.group();
+                    final String matched = input.substring(startPosition, endPosition);
 
                     exactMatches.add(new Position(startPosition, endPosition));
 
@@ -135,6 +137,7 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
 
                     final int wordsInEntry = wordCount(entry);
                     final String normalizedEntry = normalizeWhitespace(entry);
+                    final String term = matchKey(entry);
                     final boolean trimLeading = !normalizedEntry.isEmpty() && Character.isLetterOrDigit(normalizedEntry.charAt(0));
                     final boolean trimTrailing = !normalizedEntry.isEmpty()
                             && Character.isLetterOrDigit(normalizedEntry.charAt(normalizedEntry.length() - 1));
@@ -177,8 +180,7 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
                                 // AUTO allows more edits for longer words, counts two swapped neighboring
                                 // letters as one edit, and requires a capital letter, so that common short
                                 // words ("and", "the") do not match names and places in a large list.
-                                final String word = normalizeWhitespace(ngram).toLowerCase(Locale.ROOT);
-                                final String term = normalizedEntry.toLowerCase(Locale.ROOT);
+                                final String word = matchKey(ngram);
                                 final int allowed = autoEditsAllowed(word.length());
 
                                 if (Character.isUpperCase(ngram.charAt(0)) && Math.abs(term.length() - word.length()) <= allowed) {
@@ -192,7 +194,7 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
 
                                 // TODO: Should this be customizable in the dictionary's properties in the filter policy?
                                 final LevenshteinDistance levenshteinDistance = LevenshteinDistance.getDefaultInstance();
-                                final int distance = levenshteinDistance.apply(normalizedEntry.toLowerCase(Locale.ROOT), normalizeWhitespace(ngram).toLowerCase(Locale.ROOT));
+                                final int distance = levenshteinDistance.apply(term, matchKey(ngram));
 
                                 if (!requireCapitalization || Character.isUpperCase(ngram.charAt(0))) {
 

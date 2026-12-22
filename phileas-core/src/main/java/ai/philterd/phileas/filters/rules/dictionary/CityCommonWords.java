@@ -47,7 +47,7 @@ public final class CityCommonWords {
 
     /** Whether a city name, in any case, is also a common word. */
     public static boolean isCommonWord(final String city) {
-        return WORDS.contains(city.toLowerCase(Locale.ROOT));
+        return WORDS.contains(DictionaryFilter.matchKey(city));
     }
 
     /**
@@ -129,7 +129,7 @@ public final class CityCommonWords {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (!line.isBlank() && !line.startsWith("#")) {
-                    words.add(line.trim().toLowerCase(Locale.ROOT));
+                    words.add(DictionaryFilter.matchKey(line));
                 }
             }
 

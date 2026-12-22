@@ -107,7 +107,7 @@ public class TurkishDefaultLocaleTest extends AbstractFilterTest {
     @Test
     public void conditionsBehaveAsUnderEnglish() throws Exception {
 
-        final String[] window = new String[]{"DATE", "OF", "BIRTH"};
+        final String[] window = {"DATE", "OF", "BIRTH"};
         final String condition = "token is \"birthdate\"";
 
         Assertions.assertNull(ConditionSupport.unsupported(ParserListener.getTerminals("token is \"BIRTHDATE\"").get(0), FilterType.DATE));
