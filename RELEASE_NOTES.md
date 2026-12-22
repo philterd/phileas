@@ -30,6 +30,7 @@ These change the output of existing policies.
 * With `onlyValidCreditCardNumbers`, the default, the credit card filter detects UnionPay, Maestro, and Mir numbers, all RuPay numbers instead of only those beginning with 65, Discover numbers beginning with 644 to 649, and Diners Club numbers beginning with 39 or 3095. Before, they were left in the output. (issue #597)
 * The credit card filter detects numbers of 12 to 19 digits, such as a 19-digit Visa or UnionPay number. Before, it detected 13 to 16. With `onlyValidCreditCardNumbers` set to `false`, any number of 12 to 19 digits is redacted. (issue #598)
 * The `ssn`, `itin`, `ein`, and `canadaSin` filters detect values with whitespace before a hyphen, such as `123 - 45 - 6789`, and values with dots between the groups, such as `123.45.6789`, `912.70.1234`, `12.3456789`, and `112.345.673`. Before, they were left in the output. Both separators must still be the same kind, and a dotted value inside a longer run of dotted numbers, such as an IP address or a version string, is not detected. A decimal with two digits before the point and seven after, such as the coordinate `40.7127753`, is now detected as an EIN, and a nine-digit number with dots between its thousands that passes the Luhn check as a SIN. A dotted value has a confidence of `0.7`, or `0.75` with a contextual term near it, instead of `0.9`, so a strategy with the condition `confidence >= 0.75` redacts a dotted value only when a term is near it. (issue #600)
+* **Changes output for existing policies.** A PhEye filter with no strategies redacts with the model's label, as a `REDACT` strategy does. With the default `name` label, a `pheyes` entry writes `{{{REDACTED-name}}}` instead of `{{{REDACTED-pheye}}}`, and the `person` filter writes `{{{REDACTED-name}}}` instead of `{{{REDACTED-person}}}`. (issue #589)
 
 ### New features
 
@@ -41,9 +42,6 @@ These change the output of existing policies.
 ### Fixes
 
 * A `population` condition with a number greater than 2147483647 refuses the policy when it is loaded. Before, the policy loaded and filtering a document with a zip code in it threw a `NumberFormatException`. (issue #632)
-* **Changes output for existing policies.** A PhEye filter with no strategies now redacts with the model's
-  label, as a `REDACT` strategy does: a `name` span becomes `{{{REDACTED-name}}}` instead of
-  `{{{REDACTED-pheye}}}`. (issue #589)
 * Filtering a PDF no longer takes time that grows with the square of its number of lines, as it did from 4.6.0. A PDF with many lines, such as a long table, where each cell is read as a line, is filtered much faster. (issue #637)
 * Local PhEye inference limits the tokens in each model call as well as the words, so base64 and other text with many tokens per word no longer runs the process out of memory. Where text is over the limit, words longer than 85 tokens are scored from their first 85. (issue #633)
 * Local PhEye inference runs one model call of more than 1,024 tokens at a time, so several requests with such text at once no longer run the process out of memory. `PHEYE_ONNX_MAX_LARGE_CALLS` or `pheye.onnx.max.large.calls` allows more. If you lowered `PHEYE_ONNX_THREADS`, raise `PHEYE_ONNX_MAX_LARGE_CALLS` to keep throughput for text with many tokens per word, including some languages other than English. (issue #633)
