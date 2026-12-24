@@ -208,7 +208,7 @@ The benchmark tests (timed redaction workloads) are excluded from the normal bui
 
 ## Using Phileas
 
-Phileas snapshots and releases as of version 2.12.1 are published to Maven Central. Earlier versions were in the [Philterd repository](https://artifacts.philterd.ai).
+Phileas snapshots and releases as of version 2.12.1 are published to Maven Central. Earlier versions are no longer published.
 
 ```xml
 <dependency>
