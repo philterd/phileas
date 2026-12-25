@@ -40,6 +40,7 @@ These change the output of existing policies.
 * `classCues` on the `date` and `streetAddress` filters changes the cue words that decide a value's class. Before, it was ignored. (issue #395)
 * `classifications` on the `streetAddress` filter asks a decision model, named in the policy's new `classifiers`, whose address an address is when the cue words do not settle it. Zip codes take their street address's answer. A low-confidence answer, a timeout, or an error gives `role-unknown`. A classifier's `bearerToken` must name an environment variable that `policy.env.allowed` lists. Explain output gives each classified span a `classDecision`. (issue #564)
 * In a PDF, a date's, street address's, or zip code's class is decided from the words around it in its column on its page, across lines and paragraph breaks and within the same window as in plain text, so a firm's name on the line above its address makes the address `organizational`. Values are still found line by line. A decision model is sent the text across those lines and paragraphs and asked about each address once, not again for each pair of lines it is in. Conditions on a class can give different results for PDFs than before. (issues #634 and #637)
+* `phileas-pheye-onnx` requires Java 17 instead of Java 25, like the other Phileas modules, so local PhEye inference runs in Java 17 and 21 runtimes. Detection does not change.
 
 ### Fixes
 

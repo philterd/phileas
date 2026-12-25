@@ -12,17 +12,6 @@
     <description>Optional local (on-device) GLiNER inference for the Phileas PhEye filter, via ONNX Runtime.
     </description>
     <inceptionYear>2026</inceptionYear>
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <release>25</release>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
     <dependencies>
         <!-- Defines the PhEyeDetector and PhEyeDetectorProvider SPI this module implements.
              Provided scope: the consuming application already brings phileas. -->
