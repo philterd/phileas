@@ -6,7 +6,7 @@ Phileas finds and redacts PII and PHI in text and documents. People run it on re
 
 ## Build and test
 
-Building needs JDK 25, Maven, and `redis-server`. Every module except `phileas-pheye-onnx` (Java 25) is compiled for Java 17, so do not use newer language features or APIs in them.
+Building needs JDK 25, Maven, and `redis-server`. The code is compiled for Java 17, so do not use newer language features or APIs.
 
 ```sh
 # Everything, as CI runs it
