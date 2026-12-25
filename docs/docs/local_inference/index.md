@@ -25,7 +25,7 @@ Add the dependency alongside `phileas` or `phileas-core`, at the same version:
 </dependency>
 ```
 
-This module requires Java 25, while the other Phileas modules require Java 17.
+This module requires Java 17, like the other Phileas modules. Through version 4.6.0 it required Java 25.
 
 Adding the artifact to the classpath is all that is needed to enable local inference. The module registers its detector provider through `java.util.ServiceLoader`, so Phileas discovers it automatically. See [How It Works](how-it-works.md) for the mechanism.
 

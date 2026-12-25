@@ -49,6 +49,12 @@ class LargeCallsTest {
 
     private static final String SMALL = "The clerk filed the report.";
 
+    /** Interrupts the calls still running and waits for them, so none uses the detector after it is closed. */
+    private static void stop(final ExecutorService executor) throws InterruptedException {
+        executor.shutdownNow();
+        assertTrue(executor.awaitTermination(20, TimeUnit.SECONDS));
+    }
+
     /** Stands in for the model, counting the large calls. */
     private static class CountingDetector extends LocalPhEyeDetector {
 
@@ -95,8 +101,8 @@ class LargeCallsTest {
                 running.decrementAndGet();
             }
         }
-        try (final CountingDetector first = new Shared(); final CountingDetector second = new Shared();
-             final ExecutorService executor = Executors.newFixedThreadPool(8)) {
+        final ExecutorService executor = Executors.newFixedThreadPool(8);
+        try (final CountingDetector first = new Shared(); final CountingDetector second = new Shared()) {
             final List<Future<?>> calls = new ArrayList<>();
             try {
                 for (int i = 0; i < 8; i++) {
@@ -107,8 +113,7 @@ class LargeCallsTest {
                     call.get(20, TimeUnit.SECONDS);
                 }
             } finally {
-                // Otherwise closing the executor waits forever for a call that never gets its turn.
-                executor.shutdownNow();
+                stop(executor);
             }
             assertEquals(8, first.large.get() + second.large.get());
             assertEquals(1, most.get());
@@ -119,14 +124,14 @@ class LargeCallsTest {
     void aSmallCallDoesNotWaitForALargeOne() throws Exception {
         final CountDownLatch started = new CountDownLatch(1);
         final CountDownLatch finish = new CountDownLatch(1);
+        final ExecutorService executor = Executors.newFixedThreadPool(2);
         try (final CountingDetector detector = new CountingDetector(fixture()) {
                  @Override
                  void onLargeCall() throws Exception {
                      started.countDown();
                      finish.await();
                  }
-             };
-             final ExecutorService executor = Executors.newFixedThreadPool(2)) {
+             }) {
             final Future<?> large = executor.submit(() -> detector.detect(LARGE, LABELS, "ctx", 0));
             try {
                 assertTrue(started.await(20, TimeUnit.SECONDS));
@@ -135,7 +140,7 @@ class LargeCallsTest {
                 finish.countDown();
                 large.get(20, TimeUnit.SECONDS);
             } finally {
-                executor.shutdownNow();
+                stop(executor);
             }
         }
     }
@@ -171,6 +176,7 @@ class LargeCallsTest {
                 LocalPhEyeDetector.threads(System::getProperty, System::getenv, processors));
         final AtomicInteger running = new AtomicInteger();
         final AtomicInteger most = new AtomicInteger();
+        final ExecutorService executor = Executors.newFixedThreadPool(4 * limit);
         try (final LocalPhEyeDetector detector = new LocalPhEyeDetector(fixture()) {
                  @Override
                  float[][][] runModel(final long[] inputIds, final long[] attentionMask, final long[] wordsMask,
@@ -181,8 +187,7 @@ class LargeCallsTest {
                      running.decrementAndGet();
                      return new float[numWords][maxWidth()][1];
                  }
-             };
-             final ExecutorService executor = Executors.newFixedThreadPool(4 * limit)) {
+             }) {
             final List<Future<?>> calls = new ArrayList<>();
             try {
                 for (int i = 0; i < 4 * limit; i++) {
@@ -192,7 +197,7 @@ class LargeCallsTest {
                     call.get(20, TimeUnit.SECONDS);
                 }
             } finally {
-                executor.shutdownNow();
+                stop(executor);
             }
             assertTrue(most.get() <= limit, most.get() + " calls ran at once");
         }
