@@ -83,23 +83,21 @@ public class FilterPattern {
         }
 
         public FilterPattern build() {
-            return new FilterPattern(pattern, initialConfidence, format, classification, alwaysValid, groupNumber, confidenceModifiers, contextualTerms);
+            return new FilterPattern(this);
         }
 
     }
 
-    private FilterPattern(final Pattern pattern, final double initialConfidence, final String format,
-                          final String classification, final boolean alwaysValid, final int groupNumber,
-                          final List<ConfidenceModifier> confidenceModifiers, final boolean contextualTerms) {
+    private FilterPattern(final FilterPatternBuilder builder) {
 
-        this.pattern = pattern;
-        this.initialConfidence = initialConfidence;
-        this.format = format;
-        this.classification = classification;
-        this.alwaysValid = alwaysValid;
-        this.groupNumber = groupNumber;
-        this.confidenceModifiers = confidenceModifiers;
-        this.contextualTerms = contextualTerms;
+        this.pattern = builder.pattern;
+        this.initialConfidence = builder.initialConfidence;
+        this.format = builder.format;
+        this.classification = builder.classification;
+        this.alwaysValid = builder.alwaysValid;
+        this.groupNumber = builder.groupNumber;
+        this.confidenceModifiers = builder.confidenceModifiers;
+        this.contextualTerms = builder.contextualTerms;
 
     }
 

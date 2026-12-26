@@ -47,6 +47,7 @@ final class UnevenDigits {
     private static final String AFTER = "(?!\\h?\\d)(?![\\w.,/$-])";
     private static final String DIGITS_AFTER_AREA = "(?:\\h?\\d){4}";
 
+    @SuppressWarnings("java:S5843") // One pattern, so the area, group, and serial checks stay with the digits they check.
     private static final Pattern SSN = Pattern.compile(BEFORE + "(?!0\\h?0\\h?0|6\\h?6\\h?6|9)\\d\\h?\\d\\h?\\d"
             + "(?!\\h?0\\h?0)(?:\\h?\\d){2}(?!\\h?0\\h?0\\h?0\\h?0)" + DIGITS_AFTER_AREA + AFTER);
 

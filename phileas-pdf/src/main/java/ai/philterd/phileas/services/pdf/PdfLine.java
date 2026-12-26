@@ -338,33 +338,50 @@ public class PdfLine {
         float labelRise = Float.MAX_VALUE;
         float lineRise = Float.MAX_VALUE;
 
-        // Lines on the page both before and after it, since a line set a little higher can be read after it.
-        for (final int step : new int[]{-1, 1}) {
-            for (int i = index + step; i >= 0 && i < lines.size() && lines.get(i).pageNumber == line.pageNumber; i += step) {
+        for (final PdfLine above : samePage(lines, index)) {
 
-                final PdfLine above = lines.get(i);
-                if (above.textPositions == null || above.textPositions.isEmpty() || above.text.isBlank()
-                        || above.textPositions.get(0).getDir() != first.getDir()) {
-                    continue;
+            final float rise = above.riseOver(first);
+            // Not the line itself, which on a tilted scan can start higher than the part.
+            if (above != line && rise > em / 4 && rise <= LABEL_ABOVE) {
+                if (above.hasLabelOver(left, label)) {
+                    labelRise = Math.min(labelRise, rise);
                 }
-
-                final float rise = first.getYDirAdj() - above.textPositions.get(0).getYDirAdj();
-                if (rise <= em / 4 || rise > LABEL_ABOVE) {
-                    continue;
+                if (above.left() < right && above.right() > left) {
+                    lineRise = Math.min(lineRise, rise);
                 }
-
-                if (rise < labelRise && above.hasLabelOver(left, label)) {
-                    labelRise = rise;
-                }
-                if (rise < lineRise && above.left() < right && above.right() > left) {
-                    lineRise = rise;
-                }
-
             }
+
         }
 
         // The label's own line, or one level with it, is not between.
         return labelRise != Float.MAX_VALUE && lineRise >= labelRise - em / 4;
+
+    }
+
+    // The lines on a line's page, before and after it, since a line set a little higher can be read after it.
+    private static List<PdfLine> samePage(final List<PdfLine> lines, final int index) {
+
+        final int page = lines.get(index).pageNumber;
+        int from = index;
+        while (from > 0 && lines.get(from - 1).pageNumber == page) {
+            from--;
+        }
+        int to = index + 1;
+        while (to < lines.size() && lines.get(to).pageNumber == page) {
+            to++;
+        }
+        return lines.subList(from, to);
+
+    }
+
+    // How far this line is above a glyph, or 0 when it has no text to compare or runs in another direction.
+    private float riseOver(final TextPosition glyph) {
+
+        if (textPositions == null || textPositions.isEmpty() || text.isBlank()
+                || textPositions.get(0).getDir() != glyph.getDir()) {
+            return 0;
+        }
+        return glyph.getYDirAdj() - textPositions.get(0).getYDirAdj();
 
     }
 

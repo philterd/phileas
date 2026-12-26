@@ -41,13 +41,13 @@ import java.util.Properties;
  * In a PDF whose text came from OCR, an unevenly spaced SSN or ITIN is detected when its label is directly over it
  * (philterd/phileas#679). All numbers are invented.
  */
-public class PdfOcrTextSourceTest {
+class PdfOcrTextSourceTest {
 
     private static final String LABEL = "Social security number";
     private static final String NUMBER = "51248732 9";
 
     @Test
-    public void aLabelDirectlyOverTheNumberCounts() throws Exception {
+    void aLabelDirectlyOverTheNumberCounts() throws Exception {
 
         final byte[] input = document(text(0, 400, 700, LABEL), text(0, 404, 688, NUMBER));
 
@@ -57,13 +57,13 @@ public class PdfOcrTextSourceTest {
     }
 
     @Test
-    public void aLabelOnTheSameLineCounts() throws Exception {
+    void aLabelOnTheSameLineCounts() throws Exception {
         Assertions.assertEquals(List.of(NUMBER), found("ocr", document(text(0, 72, 700, "SSN " + NUMBER))));
     }
 
     @ParameterizedTest
     @CsvSource({"329, false", "331, true", "400, true", "439, true", "441, false"})
-    public void theNumberStartsNearWhereTheLabelDoes(final float x, final boolean expected) throws Exception {
+    void theNumberStartsNearWhereTheLabelDoes(final float x, final boolean expected) throws Exception {
         // From 70 points left to 40 points right of the label at 400.
         Assertions.assertEquals(expected ? List.of(NUMBER) : List.of(),
                 found("ocr", document(text(0, 400, 700, LABEL), text(0, x, 688, NUMBER))));
@@ -71,13 +71,13 @@ public class PdfOcrTextSourceTest {
 
     @ParameterizedTest
     @CsvSource({"35, true", "37, false", "-12, false"})
-    public void theLabelIsAboveAndNear(final float drop, final boolean expected) throws Exception {
+    void theLabelIsAboveAndNear(final float drop, final boolean expected) throws Exception {
         Assertions.assertEquals(expected ? List.of(NUMBER) : List.of(),
                 found("ocr", document(text(0, 400, 700, LABEL), text(0, 400, 700 - drop, NUMBER))));
     }
 
     @Test
-    public void aLineBetweenTheLabelAndTheNumberBreaksThem() throws Exception {
+    void aLineBetweenTheLabelAndTheNumberBreaksThem() throws Exception {
 
         Assertions.assertEquals(List.of(), found("ocr", document(text(0, 400, 700, LABEL), text(0, 400, 688, "Account number"),
                 text(0, 400, 676, NUMBER))));
@@ -88,7 +88,20 @@ public class PdfOcrTextSourceTest {
     }
 
     @Test
-    public void aLabelLaterInALongLineAboveCounts() throws Exception {
+    void theNumbersOwnLineIsNotBetween() throws Exception {
+
+        // On a tilted scan, a line starts higher than the number at its end.
+        final byte[] input = document(text(0, 400, 700, LABEL), text(0, 380, 690, "Avery"),
+                text(0, 384 + width("Avery"), 687, NUMBER));
+
+        Assertions.assertTrue(new PdfTextExtractor().getLines(input).stream()
+                .anyMatch(line -> line.getText().trim().equals("Avery " + NUMBER)));
+        Assertions.assertEquals(List.of(NUMBER), found("ocr", input));
+
+    }
+
+    @Test
+    void aLabelLaterInALongLineAboveCounts() throws Exception {
 
         // OCR reads the row of labels as one line. Only the number under the SSN's label is labeled.
         final String row = "First name and middle initial Last name ";
@@ -100,12 +113,12 @@ public class PdfOcrTextSourceTest {
     }
 
     @Test
-    public void aLabelOnThePageBeforeDoesNotCount() throws Exception {
+    void aLabelOnThePageBeforeDoesNotCount() throws Exception {
         Assertions.assertEquals(List.of(), found("ocr", document(text(0, 400, 700, LABEL), text(1, 400, 688, NUMBER))));
     }
 
     @Test
-    public void theRedactedPdfDoesNotHaveTheNumber() throws Exception {
+    void theRedactedPdfDoesNotHaveTheNumber() throws Exception {
 
         final byte[] redacted = service().filter(policy("ocr"), "context",
                 document(text(0, 400, 700, LABEL), text(0, 404, 688, NUMBER)), MimeType.APPLICATION_PDF).getDocument();

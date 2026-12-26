@@ -38,17 +38,17 @@ import java.util.Properties;
  * With {@code config.ocr.textSource} set to {@code ocr}, the {@code ssn} and {@code itin} filters detect a number OCR
  * spaced unevenly, after a label (philterd/phileas#679). All numbers are invented.
  */
-public class OcrTextSourceTest {
+class OcrTextSourceTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"51248732 9", "5124873 2 9", "512487 32 9", "5 12487329", "5 1 2 48 7329", "512 487329"})
-    public void anUnevenSsnAfterALabelIsDetected(final String number) throws Exception {
+    void anUnevenSsnAfterALabelIsDetected(final String number) throws Exception {
         assertFound("ssn", number, "Your social security number " + number);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"912701 234", "9 12701234", "91270123 4", "9127 0 1 2 3 4"})
-    public void anUnevenItinAfterALabelIsDetected(final String number) throws Exception {
+    void anUnevenItinAfterALabelIsDetected(final String number) throws Exception {
         assertFound("itin", number, "ITIN: " + number);
         // An ITIN goes in the same fields as an SSN.
         assertFound("itin", number, "Your social security number " + number);
@@ -57,14 +57,14 @@ public class OcrTextSourceTest {
     @ParameterizedTest
     @ValueSource(strings = {"social security number", "SOCIAL SECURITY NO.", "Social Security #", "SSN", "SSN:", "ssn", "ITIN",
             "SS#", "SS #", "SS No.", "Soc. Sec. No.", "Soc Sec Number"})
-    public void eachLabelCounts(final String label) throws Exception {
+    void eachLabelCounts(final String label) throws Exception {
         assertFound("ssn", "51248732 9", label + " 51248732 9");
     }
 
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"digital"})
-    public void withoutOcrTextNothingChanges(final String textSource) throws Exception {
+    void withoutOcrTextNothingChanges(final String textSource) throws Exception {
         Assertions.assertEquals(List.of(), spans(textSource, "Your social security number 51248732 9"));
         Assertions.assertEquals(List.of(), spans(textSource, "ITIN: 912701 234"));
     }
@@ -85,12 +85,12 @@ public class OcrTextSourceTest {
             "SSN 51248732  9",
             // The area, group, and serial checks.
             "SSN 00048732 9", "SSN 6 6648732 9", "SSN 51200732 9", "SSN 512 0 07329", "SSN 51248000 0"})
-    public void otherNumbersAreNotDetected(final String text) throws Exception {
+    void otherNumbersAreNotDetected(final String text) throws Exception {
         Assertions.assertEquals(List.of(), spans("ocr", text));
     }
 
     @Test
-    public void theLabelMustBeWithinSixtyCharacters() throws Exception {
+    void theLabelMustBeWithinSixtyCharacters() throws Exception {
         final String number = "51248732 9";
         assertFound("ssn", number, "SSN" + ".".repeat(59) + " " + number);
         Assertions.assertEquals(List.of(), spans("ocr", "SSN" + ".".repeat(60) + " " + number));
@@ -99,7 +99,7 @@ public class OcrTextSourceTest {
     }
 
     @Test
-    public void theOtherFormsKeepTheirConfidence() throws Exception {
+    void theOtherFormsKeepTheirConfidence() throws Exception {
 
         for (final String number : List.of("512487329", "512-48-7329", "512 48 7329", "5 1 2 4 8 7 3 2 9", "512.48.7329")) {
             final String text = "SSN " + number;
@@ -110,7 +110,7 @@ public class OcrTextSourceTest {
     }
 
     @Test
-    public void onlyValidRangesStillApplies() throws Exception {
+    void onlyValidRangesStillApplies() throws Exception {
 
         final String policy = "{\"config\": {\"ocr\": {\"textSource\": \"ocr\"}}, \"identifiers\": {\"itin\": {\"onlyValidRanges\": true}}}";
 
@@ -122,14 +122,15 @@ public class OcrTextSourceTest {
     @ParameterizedTest
     @ValueSource(strings = {"{\"textSource\": \"auto\"}", "{\"textSource\": \"OCR\"}", "{\"textSource\": true}",
             "{\"textsource\": \"ocr\"}", "\"ocr\""})
-    public void anInvalidSettingIsRefused(final String ocr) {
+    void anInvalidSettingIsRefused(final String ocr) {
         final String policy = "{\"config\": {\"ocr\": " + ocr + "}, \"identifiers\": {}}";
-        Assertions.assertThrows(JsonParseException.class, () -> new Gson().fromJson(policy, Policy.class));
+        final Gson gson = new Gson();
+        Assertions.assertThrows(JsonParseException.class, () -> gson.fromJson(policy, Policy.class));
         Assertions.assertFalse(PolicySchema.validate(policy));
     }
 
     @Test
-    public void theSettingIsInTheSchemaAndSurvivesSerialization() {
+    void theSettingIsInTheSchemaAndSurvivesSerialization() {
 
         final Policy policy = policy("ocr");
         final Policy read = new Gson().fromJson(new Gson().toJson(policy), Policy.class);
@@ -143,7 +144,7 @@ public class OcrTextSourceTest {
 
     @Test
     @Timeout(20)
-    public void longRepetitiveTextIsFiltered() throws Exception {
+    void longRepetitiveTextIsFiltered() throws Exception {
         Assertions.assertEquals(List.of(), spans("ocr", "SSN " + "1 ".repeat(50_000)));
         Assertions.assertEquals(List.of(), spans("ocr", "SSN" + " ".repeat(100_000) + "51248732 9"));
         Assertions.assertEquals(5_000, spans("ocr", "SSN 51248732 9 x ".repeat(5_000)).size());

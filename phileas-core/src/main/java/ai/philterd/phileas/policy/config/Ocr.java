@@ -38,23 +38,23 @@ public class Ocr {
     public static final String DIGITAL = "digital";
 
     /** The text is OCR output, so the {@code ssn} and {@code itin} filters also accept unevenly spaced digits. */
-    public static final String OCR = "ocr";
+    public static final String OCR_TEXT = "ocr";
 
     @SerializedName("textSource")
     @Expose
     private String textSource = DIGITAL;
 
-    /** Where the text came from: {@link #DIGITAL} or {@link #OCR}. */
+    /** Where the text came from: {@link #DIGITAL} or {@link #OCR_TEXT}. */
     public String getTextSource() {
         return textSource;
     }
 
     /**
-     * @param textSource {@link #DIGITAL} or {@link #OCR}.
+     * @param textSource {@link #DIGITAL} or {@link #OCR_TEXT}.
      * @throws IllegalArgumentException If it is neither.
      */
     public void setTextSource(final String textSource) {
-        if (!DIGITAL.equals(textSource) && !OCR.equals(textSource)) {
+        if (!DIGITAL.equals(textSource) && !OCR_TEXT.equals(textSource)) {
             throw new IllegalArgumentException("The ocr textSource '" + textSource
                     + "' is not valid. Valid values are digital and ocr.");
         }
@@ -63,7 +63,7 @@ public class Ocr {
 
     /** Whether the text came from OCR. */
     public boolean isOcrText() {
-        return OCR.equals(textSource);
+        return OCR_TEXT.equals(textSource);
     }
 
     /**

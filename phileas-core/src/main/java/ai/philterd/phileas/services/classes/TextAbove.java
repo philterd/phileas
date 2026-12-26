@@ -82,6 +82,7 @@ public final class TextAbove {
      * @param label The label.
      * @return {@code false} when the input has no positions, such as plain text.
      */
+    @SuppressWarnings("java:S4973") // The same string on purpose.
     public static boolean isDirectlyOver(final String input, final int start, final int end, final Pattern label) {
         final TextAbove current = CURRENT.get();
         // The same string, not an equal one, so text filtered for another reason during the call has no positions.
