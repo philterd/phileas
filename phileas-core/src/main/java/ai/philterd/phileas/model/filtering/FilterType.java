@@ -39,6 +39,7 @@ public enum FilterType {
     DEA_NUMBER("dea-number", true),
     DEVICE_IDENTIFIER("device-identifier", true),
     EMAIL_ADDRESS("email-address", true),
+    FINANCIAL_ACCOUNT("financial-account", true),
     FIRST_NAME("first-name", false),
     HEALTH_PLAN_MEMBER_ID("health-plan-member-id", true),
     HOSPITAL("hospital", false),

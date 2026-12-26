@@ -72,12 +72,18 @@ class KeyedDateShiftTest {
     }
 
     @Test
+    void anAccountNumberCannotIdentifyAPerson() {
+        Assertions.assertFalse(KeyedDateShift.FILTERS.containsKey("financialAccount"));
+    }
+
+    @Test
     void recordNumbersAreUpperCasedWithoutSpacesOrHyphens() {
         Assertions.assertEquals("MRN0042", KeyedDateShift.normalize("mrn-00 42", FilterType.MEDICAL_RECORD_NUMBER, false));
         Assertions.assertEquals("1EG4TE5MK73", KeyedDateShift.normalize("1eg4-te5-mk73", FilterType.MBI, false));
         Assertions.assertEquals("X1234567", KeyedDateShift.normalize("x123 4567", FilterType.PASSPORT_NUMBER, false));
         Assertions.assertEquals("A.B", KeyedDateShift.normalize("a.b", FilterType.DRIVERS_LICENSE_NUMBER, false));
         Assertions.assertEquals("W123", KeyedDateShift.normalize("w-123", FilterType.HEALTH_PLAN_MEMBER_ID, false));
+        Assertions.assertEquals("884122107", KeyedDateShift.normalize("8841-22 107", FilterType.FINANCIAL_ACCOUNT, false));
     }
 
     @Test

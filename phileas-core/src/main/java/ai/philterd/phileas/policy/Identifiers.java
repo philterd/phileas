@@ -30,6 +30,7 @@ import ai.philterd.phileas.policy.filters.Date;
 import ai.philterd.phileas.policy.filters.DriversLicense;
 import ai.philterd.phileas.policy.filters.Ein;
 import ai.philterd.phileas.policy.filters.EmailAddress;
+import ai.philterd.phileas.policy.filters.FinancialAccount;
 import ai.philterd.phileas.policy.filters.FirstName;
 import ai.philterd.phileas.policy.filters.Hospital;
 import ai.philterd.phileas.policy.filters.IbanCode;
@@ -140,6 +141,10 @@ public class Identifiers {
     @SerializedName("deviceIdentifier")
     @Expose
     private DeviceIdentifier deviceIdentifier;
+
+    @SerializedName("financialAccount")
+    @Expose
+    private FinancialAccount financialAccount;
 
     @SerializedName("medicalRecordNumber")
     @Expose
@@ -258,7 +263,7 @@ public class Identifiers {
                         macAddress, passportNumber, person, phoneNumber,
                         phoneNumberExtension, ssn, state, streetAddress, surname,
                         trackingNumber, url, vin, zipCode, npi, deaNumber, mbi, healthPlanMemberId,
-                        deviceIdentifier, medicalRecordNumber)
+                        deviceIdentifier, medicalRecordNumber, financialAccount)
                 .filter(Objects::nonNull)
                 .forEach(filters::add);
 
@@ -320,6 +325,8 @@ public class Identifiers {
                 if(this.getHealthPlanMemberId() != null) { return true; } break;
             case MEDICAL_RECORD_NUMBER:
                 if(this.getMedicalRecordNumber() != null) { return true; } break;
+            case FINANCIAL_ACCOUNT:
+                if(this.getFinancialAccount() != null) { return true; } break;
             case DEVICE_IDENTIFIER:
                 if(this.getDeviceIdentifier() != null) { return true; } break;
             case EMAIL_ADDRESS:
@@ -445,6 +452,14 @@ public class Identifiers {
 
     public void setHealthPlanMemberId(HealthPlanMemberId healthPlanMemberId) {
         this.healthPlanMemberId = healthPlanMemberId;
+    }
+
+    public FinancialAccount getFinancialAccount() {
+        return financialAccount;
+    }
+
+    public void setFinancialAccount(FinancialAccount financialAccount) {
+        this.financialAccount = financialAccount;
     }
 
     public MedicalRecordNumber getMedicalRecordNumber() {

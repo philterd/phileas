@@ -83,7 +83,7 @@ public final class KeyedDateShift {
     /**
      * Normalizes an identifier's value before it is hashed and before values are compared. Every value is first
      * converted with Unicode NFKC. Then an SSN, ITIN, or Canadian SIN keeps only its ASCII digits; a medical record
-     * number, health plan member ID, MBI, driver's license number, or passport number is upper-cased, with spaces
+     * number, health plan member ID, MBI, driver's license number, passport number, or financial account number is upper-cased, with spaces
      * (U+0020) and hyphens (U+002D) removed; and a custom identifier's value has surrounding whitespace removed, and is
      * lowercased when every custom identifier with its classification is case-insensitive. Changing this changes every
      * offset.
@@ -108,7 +108,8 @@ public final class KeyedDateShift {
                 }
                 yield digits.toString();
             }
-            case MEDICAL_RECORD_NUMBER, HEALTH_PLAN_MEMBER_ID, MBI, DRIVERS_LICENSE_NUMBER, PASSPORT_NUMBER ->
+            case MEDICAL_RECORD_NUMBER, HEALTH_PLAN_MEMBER_ID, MBI, DRIVERS_LICENSE_NUMBER, PASSPORT_NUMBER,
+                    FINANCIAL_ACCOUNT ->
                     nfkc.toUpperCase(Locale.ROOT).replace(" ", "").replace("-", "");
             default -> caseInsensitive ? nfkc.strip().toLowerCase(Locale.ROOT) : nfkc.strip();
         };

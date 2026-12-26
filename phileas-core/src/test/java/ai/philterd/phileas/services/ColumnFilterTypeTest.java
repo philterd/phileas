@@ -122,6 +122,13 @@ public class ColumnFilterTypeTest {
     }
 
     @Test
+    void spacesAndHyphensInAnAccountNumberDoNotChangeItsToken() throws Exception {
+        final String expected = "[financial-account-" + hmac16("884122107") + "]";
+        Assertions.assertEquals(expected, cell(columnPolicy("{}", "financialAccount", HMAC_16), "8841-22107"));
+        Assertions.assertEquals(expected, cell(columnPolicy("{}", "financialAccount", HMAC_16), "884122107"));
+    }
+
+    @Test
     void anotherKeyIsOnlyTrimmed() throws Exception {
         Assertions.assertEquals("[email-address-" + hmac16("Jo@Example.com") + "]",
                 cell(columnPolicy("{}", "emailAddress", HMAC_16), " Jo@Example.com "));

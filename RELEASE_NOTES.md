@@ -38,6 +38,7 @@ These change the output of existing policies.
 
 ### New features
 
+* New `financialAccount` filter for bank, brokerage, and loan account numbers: 6 to 17 digits, with single spaces or hyphens between them, after a cue word such as `Account`, `Acct`, or `Loan No.`. With `LAST_4`, `Account 8841-22107` becomes `Account 2107`. With the bank routing number filter in the policy, `Account 111000025 884122107` is a routing number and an account number. `financialAccount` is also a `filterType` for a `redact` column rule. The filter is off unless a policy has it, but the leftover check, when a policy turns it on, now looks for these numbers too. (issue #399)
 * The `streetAddress` and `zipCode` filters support `token is` and `token is not` with `"residential"`, `"organizational"`, and `"role-unknown"`, decided by the words around the address. (issue #395)
 * `classCues` on the `date` and `streetAddress` filters changes the cue words that decide a value's class. Before, it was ignored. (issue #395)
 * `classifications` on the `streetAddress` filter asks a decision model, named in the policy's new `classifiers`, whose address an address is when the cue words do not settle it. Zip codes take their street address's answer. A low-confidence answer, a timeout, or an error gives `role-unknown`. A classifier's `bearerToken` must name an environment variable that `policy.env.allowed` lists. Explain output gives each classified span a `classDecision`. (issue #564)

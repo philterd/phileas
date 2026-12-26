@@ -79,6 +79,7 @@ public final class LeftoverChecker {
         BUILT_IN_FILTERS.put("driversLicense", "driversLicenseFilterStrategies");
         BUILT_IN_FILTERS.put("ein", "einFilterStrategies");
         BUILT_IN_FILTERS.put("emailAddress", "emailAddressFilterStrategies");
+        BUILT_IN_FILTERS.put("financialAccount", "financialAccountFilterStrategies");
         BUILT_IN_FILTERS.put("healthPlanMemberId", "healthPlanMemberIdFilterStrategies");
         BUILT_IN_FILTERS.put("hospital", "hospitalFilterStrategies");
         BUILT_IN_FILTERS.put("ibanCode", "ibanCodeFilterStrategies");
