@@ -57,6 +57,7 @@ import org.apache.logging.log4j.Logger;
 import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -650,6 +651,9 @@ public class PdfFilterService extends BinaryFilterService {
      * the pairs a value can wrap across, but the classes of its values are decided from its column, so a cue word in
      * the paragraph above counts as in plain text. A line that two lines are above stays with the one a value can wrap
      * from, and otherwise with the first.
+     *
+     * A value found only after a cue word looks for it on its page instead, in the lines before its own, in the order
+     * they are read. In a form, a label is often not in the column of its value.
      */
     private static final class Columns {
 
@@ -662,6 +666,9 @@ public class PdfFilterService extends BinaryFilterService {
         private final int[] offset;
         // Whether a line's column continues to the line below it.
         private final boolean[] linked;
+        // The text of each line's page, its lines joined with line breaks, and where the line starts in it.
+        private final String[] page;
+        private final int[] pageOffset;
 
         private Columns(final int lines) {
             this.below = new int[lines];
@@ -669,6 +676,8 @@ public class PdfFilterService extends BinaryFilterService {
             this.text = new String[lines];
             this.offset = new int[lines];
             this.linked = new boolean[lines];
+            this.page = new String[lines];
+            this.pageOffset = new int[lines];
         }
 
         static Columns of(final List<PdfLine> lines) {
@@ -718,20 +727,33 @@ public class PdfFilterService extends BinaryFilterService {
                 }
             }
 
+            for (int start = 0, end; start < lines.size(); start = end) {
+                final StringBuilder page = new StringBuilder();
+                for (end = start; end < lines.size()
+                        && lines.get(end).getPageNumber() == lines.get(start).getPageNumber(); end++) {
+                    columns.pageOffset[end] = page.length();
+                    page.append(lines.get(end).getText()).append('\n');
+                }
+                Arrays.fill(columns.page, start, end, page.toString());
+            }
+
             return columns;
 
         }
 
-        // Filters a line with its column around it.
+        // Filters a line with its column around it and its page before it.
         <T> T around(final int line, final String lineText, final Callable<T> call) throws Exception {
-            return text[line] == null ? call.call() : SurroundingText.around(lineText, text[line], offset[line], call);
+            return text[line] == null
+                    ? SurroundingText.around(lineText, lineText, 0, page[line], pageOffset[line], call)
+                    : SurroundingText.around(lineText, text[line], offset[line], page[line], pageOffset[line], call);
         }
 
-        // Filters a pair of lines with their column around them, when the pair is in one.
+        // Filters a pair of lines with their column around them, when the pair is in one, and the page before the first.
         <T> T aroundPair(final int above, final int below, final String pairText, final Callable<T> call)
                 throws Exception {
             return linked[above] && under[above] == below
-                    ? SurroundingText.around(pairText, text[above], offset[above], call) : call.call();
+                    ? SurroundingText.around(pairText, text[above], offset[above], page[above], pageOffset[above], call)
+                    : SurroundingText.around(pairText, pairText, 0, page[above], pageOffset[above], call);
         }
 
     }

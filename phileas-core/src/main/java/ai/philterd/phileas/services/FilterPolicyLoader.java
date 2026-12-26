@@ -781,7 +781,8 @@ public class FilterPolicyLoader {
                     final SpanValidator validator = IdentifierValidators.fromPolicy(identifier.getValidator());
 
                     final Filter identifierFilter = new IdentifierFilter(
-                            filterConfiguration, classification, pattern, caseSensitive, groupNumber, validator
+                            filterConfiguration, classification, pattern, caseSensitive, groupNumber, validator,
+                            identifier.getCueWords()
                     );
 
                     enabledFilters.add(identifierFilter);

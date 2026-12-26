@@ -110,6 +110,9 @@ public final class Span {
     // The cue word the span's value was found after, or null if it was not found by a cue word.
     private transient Cue cue;
 
+    // What found the cue word, when the filter type does not tell it apart: two custom identifiers share a type.
+    private transient Object cueSource;
+
     // Chooses the span's strategy and makes its replacement as its filter would, or null if the filter set none.
     private transient Replacer replacer;
 
@@ -221,6 +224,7 @@ public final class Span {
         copy.setYieldsTo(yieldsTo);
         copy.setOutranks(outranks);
         copy.setCue(cue);
+        copy.setCueSource(cueSource);
         copy.setClassDecision(classDecision);
         copy.setReplacer(replacer);
         copy.setMatchedText(matchedText);
@@ -596,10 +600,14 @@ public final class Span {
 
     }
 
-    /** Whether a span of another filter type was found after a cue word nearer than the given span's. */
+    /** Whether a span of another filter was found after a cue word nearer than the given span's. */
     private static boolean hasNearerCue(final Span other, final Span span) {
-        return span.cue != null && other.cue != null && other.getFilterType() != span.getFilterType()
+        return span.cue != null && other.cue != null && !other.cueSource().equals(span.cueSource())
                 && other.cue.isNearerThan(span.cue);
+    }
+
+    private Object cueSource() {
+        return cueSource == null ? filterType : cueSource;
     }
 
     // Whether the outer span covers all of the inner span's text.
@@ -613,7 +621,7 @@ public final class Span {
 
     /**
      * The spans without those that are covered whole by a span, changing the text, of a type they yield to (see
-     * {@link #setYieldsTo(Set)}), or that overlap a span of another filter type found after a nearer cue word (see
+     * {@link #setYieldsTo(Set)}), or that overlap a span of another filter found after a nearer cue word (see
      * {@link #setCue(Cue)}), or that a span which outranks their type covers whole (see {@link #setOutranks(Set)}).
      * A span that changes no text does not outrank one of another filter, as in the
      * rest of the resolution. The given list is not modified.
@@ -1065,6 +1073,15 @@ public final class Span {
      */
     public void setCue(final Cue cue) {
         this.cue = cue;
+    }
+
+    /**
+     * Sets what found the span's cue word, for filters that share a filter type. When overlaps are resolved, spans of
+     * one type with different sources are compared by their cue words as spans of different types are.
+     * @param cueSource The source, or null to use the span's filter type.
+     */
+    public void setCueSource(final Object cueSource) {
+        this.cueSource = cueSource;
     }
 
     /**
