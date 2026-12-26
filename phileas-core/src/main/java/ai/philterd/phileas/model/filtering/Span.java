@@ -103,8 +103,16 @@ public final class Span {
     // covers it whole. Used for values found only by a cue word, which a validated filter covering them outranks.
     private transient Set<FilterType> yieldsTo = Collections.emptySet();
 
+    // Filter types that give way to this span where it covers one of theirs whole and changes the text. Used for a
+    // plain number after a cue word, which another filter could also match by its length alone.
+    private transient Set<FilterType> outranks = Collections.emptySet();
+
     // The cue word the span's value was found after, or null if it was not found by a cue word.
     private transient Cue cue;
+
+    // What found the cue word, when the filter type does not tell it apart: two custom identifiers share a type.
+    @SuppressWarnings("java:S2065") // Gson leaves out transient fields, and this can be a filter.
+    private transient Object cueSource;
 
     // Chooses the span's strategy and makes its replacement as its filter would, or null if the filter set none.
     private transient Replacer replacer;
@@ -215,7 +223,9 @@ public final class Span {
         copy.setClassification(classification);
         copy.setPageAssignment(pageAssignment);
         copy.setYieldsTo(yieldsTo);
+        copy.setOutranks(outranks);
         copy.setCue(cue);
+        copy.setCueSource(cueSource);
         copy.setClassDecision(classDecision);
         copy.setReplacer(replacer);
         copy.setMatchedText(matchedText);
@@ -591,10 +601,14 @@ public final class Span {
 
     }
 
-    /** Whether a span of another filter type was found after a cue word nearer than the given span's. */
+    /** Whether a span of another filter was found after a cue word nearer than the given span's. */
     private static boolean hasNearerCue(final Span other, final Span span) {
-        return span.cue != null && other.cue != null && other.getFilterType() != span.getFilterType()
+        return span.cue != null && other.cue != null && !other.cueSource().equals(span.cueSource())
                 && other.cue.isNearerThan(span.cue);
+    }
+
+    private Object cueSource() {
+        return cueSource == null ? filterType : cueSource;
     }
 
     // Whether the outer span covers all of the inner span's text.
@@ -608,35 +622,95 @@ public final class Span {
 
     /**
      * The spans without those that are covered whole by a span, changing the text, of a type they yield to (see
-     * {@link #setYieldsTo(Set)}), or that overlap a span of another filter type found after a nearer cue word (see
-     * {@link #setCue(Cue)}). A span that changes no text does not outrank one of another filter, as in the
+     * {@link #setYieldsTo(Set)}), or that overlap a span of another filter found after a nearer cue word (see
+     * {@link #setCue(Cue)}), or that a span which outranks their type covers whole (see {@link #setOutranks(Set)}).
+     * A span that changes no text does not outrank one of another filter, as in the
      * rest of the resolution. The given list is not modified.
      * @param spans A list of {@link Span spans}.
      * @return The spans that do not yield to another.
      */
     public static List<Span> dropYieldingSpans(final List<Span> spans) {
 
-        if (spans.stream().allMatch(span -> span.yieldsTo.isEmpty() && span.cue == null)) {
+        if (spans.stream().allMatch(span -> span.yieldsTo.isEmpty() && span.outranks.isEmpty() && span.cue == null)) {
             return spans;
+        }
+
+        final OverlapIndex index = new OverlapIndex(spans);
+        final Set<Span> yielding = Collections.newSetFromMap(new IdentityHashMap<>());
+
+        for (final Span span : spans) {
+            if (yields(span, index)) {
+                yielding.add(span);
+            }
         }
 
         final List<Span> kept = new ArrayList<>(spans.size());
 
         for (final Span span : spans) {
 
-            final boolean yields = (!span.yieldsTo.isEmpty() || span.cue != null) && spans.stream().anyMatch(other ->
-                    other != span
-                            && changesText(other)
-                            && ((span.yieldsTo.contains(other.getFilterType()) && covers(other, span))
-                                || (hasNearerCue(other, span) && overlaps(other, span))));
-
-            if (!yields) {
+            // A span that gives way itself outranks nothing, so three spans cannot each drop another.
+            if (!yielding.contains(span) && index.overlapping(span).stream().noneMatch(other ->
+                    other.outranks.contains(span.getFilterType()) && changesText(other) && covers(other, span)
+                            && !yielding.contains(other))) {
                 kept.add(span);
             }
 
         }
 
         return kept;
+
+    }
+
+    /** Whether a span gives way to another, by its {@code yieldsTo} types or a nearer cue word. */
+    private static boolean yields(final Span span, final OverlapIndex index) {
+        return (!span.yieldsTo.isEmpty() || span.cue != null) && index.overlapping(span).stream().anyMatch(other ->
+                changesText(other)
+                        && ((span.yieldsTo.contains(other.getFilterType()) && covers(other, span))
+                            || hasNearerCue(other, span)));
+    }
+
+    /** Finds the spans that overlap one, among spans that may overlap each other, without comparing every pair. */
+    private static final class OverlapIndex {
+
+        private final List<Span> byStart;
+        // For each span in order of start, the furthest end of it and the spans before it.
+        private final int[] furthestEnds;
+
+        private OverlapIndex(final List<Span> spans) {
+            byStart = new ArrayList<>(spans);
+            byStart.sort(Comparator.comparingInt(Span::getCharacterStart));
+            furthestEnds = new int[byStart.size()];
+            int furthest = Integer.MIN_VALUE;
+            for (int i = 0; i < furthestEnds.length; i++) {
+                furthest = Math.max(furthest, byStart.get(i).getCharacterEnd());
+                furthestEnds[i] = furthest;
+            }
+        }
+
+        /** The other spans that overlap a span. */
+        private List<Span> overlapping(final Span span) {
+
+            // The first span that starts at or after the end of this one.
+            int low = 0;
+            int high = byStart.size();
+            while (low < high) {
+                final int middle = (low + high) >>> 1;
+                if (byStart.get(middle).getCharacterStart() < span.getCharacterEnd()) {
+                    low = middle + 1;
+                } else {
+                    high = middle;
+                }
+            }
+
+            final List<Span> found = new ArrayList<>();
+            for (int i = low - 1; i >= 0 && furthestEnds[i] > span.getCharacterStart(); i--) {
+                if (byStart.get(i) != span && byStart.get(i).getCharacterEnd() > span.getCharacterStart()) {
+                    found.add(byStart.get(i));
+                }
+            }
+            return found;
+
+        }
 
     }
 
@@ -969,6 +1043,23 @@ public final class Span {
     }
 
     /**
+     * The filter types that give way to this span where it covers a span of one of them whole.
+     * @return The filter types, empty when none does.
+     */
+    public Set<FilterType> getOutranks() {
+        return outranks;
+    }
+
+    /**
+     * Sets the filter types that give way to this span: when overlaps are resolved, a span of one of these types is
+     * dropped where this span covers it whole and changes the text, unless this span gives way to another itself.
+     * @param outranks The filter types.
+     */
+    public void setOutranks(final Set<FilterType> outranks) {
+        this.outranks = outranks == null ? Collections.emptySet() : Set.copyOf(outranks);
+    }
+
+    /**
      * The cue word the span's value was found after.
      * @return The cue word, or null if the value was not found by a cue word.
      */
@@ -983,6 +1074,15 @@ public final class Span {
      */
     public void setCue(final Cue cue) {
         this.cue = cue;
+    }
+
+    /**
+     * Sets what found the span's cue word, for filters that share a filter type. When overlaps are resolved, spans of
+     * one type with different sources are compared by their cue words as spans of different types are.
+     * @param cueSource The source, or null to use the span's filter type.
+     */
+    public void setCueSource(final Object cueSource) {
+        this.cueSource = cueSource;
     }
 
     /**

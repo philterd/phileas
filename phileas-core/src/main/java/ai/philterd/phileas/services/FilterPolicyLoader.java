@@ -29,6 +29,7 @@ import ai.philterd.phileas.policy.RegexMatchFailedException;
 import ai.philterd.phileas.policy.Tabular;
 import ai.philterd.phileas.policy.filters.AbstractFilter;
 import ai.philterd.phileas.policy.filters.CustomDictionary;
+import ai.philterd.phileas.policy.filters.FinancialAccount;
 import ai.philterd.phileas.policy.filters.Identifier;
 import ai.philterd.phileas.policy.filters.PhEye;
 import ai.philterd.phileas.policy.filters.Section;
@@ -62,6 +63,7 @@ import ai.philterd.phileas.services.filters.regex.IpAddressFilter;
 import ai.philterd.phileas.services.filters.regex.ItinFilter;
 import ai.philterd.phileas.services.filters.regex.DeaNumberFilter;
 import ai.philterd.phileas.services.filters.regex.DeviceIdentifierFilter;
+import ai.philterd.phileas.services.filters.regex.FinancialAccountFilter;
 import ai.philterd.phileas.services.filters.regex.HealthPlanMemberIdFilter;
 import ai.philterd.phileas.services.filters.regex.MedicalRecordNumberFilter;
 import ai.philterd.phileas.services.filters.regex.MbiFilter;
@@ -467,7 +469,7 @@ public class FilterPolicyLoader {
 
             final FilterConfiguration filterConfiguration = configuration(policy, policy.getIdentifiers().getItin(), policy.getIdentifiers().getItin().getItinFilterStrategies(), replacementGenerators);
 
-            final Filter filter = new ItinFilter(filterConfiguration, policy.getIdentifiers().getItin().isOnlyValidRanges());
+            final Filter filter = new ItinFilter(filterConfiguration, policy.getIdentifiers().getItin().isOnlyValidRanges(), isOcrText(policy));
             enabledFilters.add(filter);
 
         }
@@ -478,7 +480,7 @@ public class FilterPolicyLoader {
 
             final FilterConfiguration filterConfiguration = configuration(policy, policy.getIdentifiers().getSsn(), policy.getIdentifiers().getSsn().getSsnFilterStrategies(), replacementGenerators);
 
-            final Filter filter = new SsnFilter(filterConfiguration);
+            final Filter filter = new SsnFilter(filterConfiguration, isOcrText(policy));
             enabledFilters.add(filter);
 
         }
@@ -779,7 +781,8 @@ public class FilterPolicyLoader {
                     final SpanValidator validator = IdentifierValidators.fromPolicy(identifier.getValidator());
 
                     final Filter identifierFilter = new IdentifierFilter(
-                            filterConfiguration, classification, pattern, caseSensitive, groupNumber, validator
+                            filterConfiguration, classification, pattern, caseSensitive, groupNumber, validator,
+                            identifier.getCueWords()
                     );
 
                     enabledFilters.add(identifierFilter);
@@ -856,6 +859,20 @@ public class FilterPolicyLoader {
 
         // Wire the generated-value PII re-scan into every MAP_REPLACE strategy. The validator runs the
         // now-complete filter set over a candidate replacement and reports whether any PII is detected.
+        // Last, since it looks for the numbers the policy's credit card, IBAN, and bank routing number filters find.
+        if(policy.getIdentifiers().hasFilter(FilterType.FINANCIAL_ACCOUNT) && policy.getIdentifiers().getFinancialAccount().isEnabled()) {
+
+            final FinancialAccount financialAccount = policy.getIdentifiers().getFinancialAccount();
+            final FilterConfiguration filterConfiguration = configuration(policy, financialAccount, financialAccount.getFinancialAccountFilterStrategies(), replacementGenerators);
+
+            final List<Filter> validatedFilters = enabledFilters.stream()
+                    .filter(filter -> FinancialAccountFilter.VALIDATED_TYPES.contains(filter.getFilterType())).toList();
+
+            enabledFilters.add(new FinancialAccountFilter(filterConfiguration, financialAccount.getPatterns(),
+                    financialAccount.getCueWords(), financialAccount.isDefaultCueWords(), policy, validatedFilters));
+
+        }
+
         wireReplacementValidators(policy, enabledFilters);
 
         return enabledFilters;
@@ -932,6 +949,10 @@ public class FilterPolicyLoader {
         return streetAddress == null ? new AddressClassifier(null, phileasConfiguration.spanWindowSize(), model)
                 : new AddressClassifier(streetAddress.getClassCues(),
                         streetAddress.getWindowSizeOrDefault(phileasConfiguration.spanWindowSize()), model);
+    }
+
+    private static boolean isOcrText(final Policy policy) {
+        return policy.getConfig() != null && policy.getConfig().getOcr().isOcrText();
     }
 
     private FilterConfiguration configuration(final Policy policy, final AbstractFilter filter,

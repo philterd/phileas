@@ -81,9 +81,10 @@ nine digits and the spaces between them. A match may not be part of a longer run
 this way, so eight or ten such digits produce no span. A form may print the boxes in groups of 3, 2,
 and 4, so the two gaps between the groups may instead be two or three spaces, or a hyphen with or
 without a space on each side, as in `5 1 2  4 8  7 3 2 9` or `5 1 2 - 4 8 - 7 3 2 9`, as long as both
-gaps are the same. Digits with a wider gap anywhere else are not joined. So an SSN whose text runs into another single
-digit, such as a box number that follows it on a Form W-2 (`5 1 2 4 8 7 3 2 9 1 Wages`) or a second
-comb field after one space, is not detected. The [ITIN filter](itin.md)
+gaps are the same. In place of the ASCII hyphen the form may print any of the substitutes listed in
+[Separators](#separators), such as the en dash on Form W-7, but here both must be the same character.
+Digits with a wider gap anywhere else are not joined. So an SSN whose text runs into another single
+digit, such as a box number that follows it on a Form W-2 (`5 1 2 4 8 7 3 2 9 1 Wages`), is not detected. The [ITIN filter](itin.md)
 detects nine such digits beginning with 9 the same way.
 
 In a PDF, the digits of a comb are read as one line of spaced digits when the space between each digit and the next is
@@ -98,8 +99,39 @@ condition `confidence >= 0.9` applies only to those forms. A contextual term nea
 `SSN` label, raises its confidence by `0.05` (see [Filters](../../filters.md)), to `0.8` for this
 form, so such a condition still leaves an SSN written one digit to a box in a form field unredacted.
 
+Fields side by side, as in the dependents table on Form 1040, can read as one run with a single space between every
+digit: `5 1 2 4 8 7 3 2 9 2 1 7 4 5 6 8 0 3`. A run of 18, 27, or 36 digits is detected as two, three, or four values,
+each with its own span, when every nine digits in it are a valid SSN or an ITIN. The `ssn` filter reports the SSNs and the
+[`itin` filter](itin.md) the ITINs, so enable both to redact a run that has both. A run of any other length, or with a
+value that fails the checks, is not detected. Most rows of exactly 18, 27, or 36 single digits, such as scores in a
+table, also divide this way, so these spans have a confidence of `0.7`, or `0.75` with a contextual term near the value.
+A strategy condition such as `confidence >= 0.75` leaves out those with no term near them.
+
 `LAST_4` and `TRUNCATE` count the spaces as characters, so they leave fewer digits of a spaced value
 visible: `LAST_4` keeps only the last two digits.
+
+### Unevenly spaced digits from OCR
+
+OCR often reads every digit of a number written one digit to a box but puts spaces in only some of the gaps, such as
+`51248732 9` or `5124873 2 9`. When the policy says its text came from OCR, with
+[`config.ocr.textSource`](../../filter_policies.md#text-from-ocr) set to `ocr`, this filter and the [ITIN filter](itin.md)
+also detect nine digits with one space, or none, in each gap. By default they do not.
+
+Unrelated numbers side by side take the same shape, such as `8812 19 236` from a form number, a line number, and an
+amount. So the number needs a label: `SSN`, `ITIN`, `SS#`, `SS No.`, or `social security` or `Soc. Sec.` followed by
+`number`, `no.`, or `#`, in any case. The label must be in one of these places:
+
+* Before the number on its line, with no more than 60 characters between them.
+* In a PDF, on a line above and directly over the number, with no other line between them: the number starts from 70
+  points left to 40 points right of where the label starts, and no more than 36 points below it.
+
+Plain text has no positions, so there a label on the line above does not count. The digits may not be part of a longer
+run of digits, or touch a letter or any of `-`, `.`, `,`, `/`, and `$`, so a number that ends a sentence, as in
+`SSN 51248732 9.`, is not detected this way. The same area, group, and serial exclusions apply.
+
+These spans have a confidence of `0.65`, which a contextual term does not raise, since they always have a label. That is
+below the other forms, so a strategy condition such as `confidence >= 0.7` leaves them out. Where OCR reads a digit wrong,
+the span can still cover the number, but its text is not the true value.
 
 ### Required Parameters
 
