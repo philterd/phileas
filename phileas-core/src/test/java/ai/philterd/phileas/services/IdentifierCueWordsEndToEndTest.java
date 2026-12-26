@@ -162,9 +162,11 @@ class IdentifierCueWordsEndToEndTest {
     @ValueSource(strings = {"", "\"\"", "\" \"", "\"\\t\"", "\"\\u00a0\"", "\"\\u0085\"", "\"Control\", \" \"", "null"})
     void anEmptyListOrABlankCueWordIsRefused(final String cueWords) {
 
+        final String policy = identifiers(identifier("control", SIX_DIGITS, cueWords, 5));
+
         // Refused before any text is filtered, so even with no text.
         final IllegalArgumentException e = Assertions.assertThrows(IllegalArgumentException.class,
-                () -> filter(identifiers(identifier("control", SIX_DIGITS, cueWords, 5)), ""));
+                () -> filter(policy, ""));
 
         Assertions.assertTrue(e.getMessage().contains("control"), e.getMessage());
 

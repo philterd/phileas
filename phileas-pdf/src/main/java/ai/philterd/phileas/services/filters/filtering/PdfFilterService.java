@@ -727,17 +727,29 @@ public class PdfFilterService extends BinaryFilterService {
                 }
             }
 
-            for (int start = 0, end; start < lines.size(); start = end) {
-                final StringBuilder page = new StringBuilder();
-                for (end = start; end < lines.size()
-                        && lines.get(end).getPageNumber() == lines.get(start).getPageNumber(); end++) {
-                    columns.pageOffset[end] = page.length();
-                    page.append(lines.get(end).getText()).append('\n');
-                }
-                Arrays.fill(columns.page, start, end, page.toString());
-            }
+            columns.readPages(lines);
 
             return columns;
+
+        }
+
+        // Joins the lines of each page.
+        private void readPages(final List<PdfLine> lines) {
+
+            int start = 0;
+
+            while (start < lines.size()) {
+                final int pageNumber = lines.get(start).getPageNumber();
+                final StringBuilder joined = new StringBuilder();
+                int end = start;
+                while (end < lines.size() && lines.get(end).getPageNumber() == pageNumber) {
+                    pageOffset[end] = joined.length();
+                    joined.append(lines.get(end).getText()).append('\n');
+                    end++;
+                }
+                Arrays.fill(page, start, end, joined.toString());
+                start = end;
+            }
 
         }
 

@@ -111,6 +111,7 @@ public final class Span {
     private transient Cue cue;
 
     // What found the cue word, when the filter type does not tell it apart: two custom identifiers share a type.
+    @SuppressWarnings("java:S2065") // Gson leaves out transient fields, and this can be a filter.
     private transient Object cueSource;
 
     // Chooses the span's strategy and makes its replacement as its filter would, or null if the filter set none.
