@@ -326,7 +326,7 @@ public class Identifiers {
             case MEDICAL_RECORD_NUMBER:
                 if(this.getMedicalRecordNumber() != null) { return true; } break;
             case FINANCIAL_ACCOUNT:
-                if(this.getFinancialAccount() != null) { return true; } break;
+                return this.getFinancialAccount() != null;
             case DEVICE_IDENTIFIER:
                 if(this.getDeviceIdentifier() != null) { return true; } break;
             case EMAIL_ADDRESS:
