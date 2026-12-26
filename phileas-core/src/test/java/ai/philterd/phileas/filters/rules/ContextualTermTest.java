@@ -177,6 +177,43 @@ public class ContextualTermTest {
         Assertions.assertEquals(expected, one("\"ssn\": {}, \"canadaSin\": {}", input).getFilterType());
     }
 
+    // https://github.com/philterd/phileas/issues/674
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "EIN 821234567 | EIN",
+            "Tax ID: 821234567 | EIN",
+            "TIN 821234567 | EIN",
+            "Taxpayer Identification Number 821234567 | EIN",
+            "Taxpayer ID 821234567 (SSN on file) | EIN",
+            "Taxpayer ID 912701234 | ITIN",
+            "TaxID 821234567 (SSN on file) | EIN",
+            "Tax-ID 821234567 (SSN on file) | EIN",
+            "SSN or EIN 821234567 | EIN",               // both terms, the EIN's nearer
+            "EIN 821234567 is not an SSN | EIN",        // the SSN's after the number
+            "SSN 821234567 | SSN",
+            "EIN or SSN 821234567 | SSN",               // both terms, the SSN's nearer
+            "SSN 821234567 for tax use | SSN",
+            "Employer record, SSN 821234567 | SSN",
+            "Ref 821234567 | SSN",                      // no term for either
+            "EIN 912701234 | EIN",
+            "ITIN 912701234 | ITIN",
+            "TIN 912701234 | ITIN"                      // a term for both, and the shape of an ITIN
+    })
+    public void aCueWordDecidesANumberBothEinAndAnotherFilterMatch(final String input, final FilterType expected) throws Exception {
+        // The result does not depend on the order in the policy.
+        Assertions.assertEquals(expected, one("\"ein\": {}, \"ssn\": {}, \"itin\": {}", input).getFilterType());
+        Assertions.assertEquals(expected, one("\"itin\": {}, \"ssn\": {}, \"ein\": {}", input).getFilterType());
+    }
+
+    @Test
+    public void aRoutingNumberChecksumOutranksAnEinCueWord() throws Exception {
+        // 123456780 passes the routing number checksum and 821234567 does not.
+        for (final String json : List.of("\"ein\": {}, \"bankRoutingNumber\": {}", "\"bankRoutingNumber\": {}, \"ein\": {}")) {
+            Assertions.assertEquals(FilterType.BANK_ROUTING_NUMBER, one(json, "EIN 123456780").getFilterType());
+            Assertions.assertEquals(FilterType.EIN, one(json, "EIN 821234567").getFilterType());
+        }
+    }
+
     // One row per identifier with contextual terms, so a filter whose analyzer lost its terms fails here. The passport
     // filter is left out: its cue words also set its confidence, so PassportNumberFilterTest covers it.
     @ParameterizedTest
