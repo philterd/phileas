@@ -41,6 +41,7 @@ The filter strategies are described below. Each filter type can specify zero or 
 * [`STATIC_REPLACE`](filter_strategies.md#static)
 * [`MAP_REPLACE`](filter_strategies.md#map)
 * [`TRUNCATE`](filter_strategies.md#truncate)
+* [`LAST_4`](filter_strategies.md#last_4)
 * [`ZERO_LEADING`](filter_strategies.md#zero_leading)
 * [`SAFE_HARBOR`](filter_strategies.md#safe_harbor)
 * [`ABBREVIATE`](filter_strategies.md#abbreviate)
@@ -518,6 +519,16 @@ token of `90210` will result in `9021*` (`*0210` with `TRAILING`).
    }
 }
 ```
+
+### The `LAST_4` Filter Strategy {id="last_4"}
+
+This strategy replaces the value with its last four letters or digits. Spaces, hyphens, dots, and other characters
+are not counted and are left out, so a value gives the same result however it is grouped: both
+`DE89 3704 0044 0532 0130 00` and `DE89370400440532013000` become `3000`.
+
+A value with four or fewer letters or digits, such as `$5.00`, would be left readable, so it is redacted as
+with `REDACT`, using the strategy's `redactionFormat`. The count includes a letter the filter matches as part of the
+value: a phone extension matched as `x1234` has five, so it becomes `1234`.
 
 ### The `ZERO_LEADING` Filter Strategy {id="zero_leading"}
 
