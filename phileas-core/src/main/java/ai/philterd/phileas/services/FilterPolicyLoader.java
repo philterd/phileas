@@ -29,6 +29,7 @@ import ai.philterd.phileas.policy.RegexMatchFailedException;
 import ai.philterd.phileas.policy.Tabular;
 import ai.philterd.phileas.policy.filters.AbstractFilter;
 import ai.philterd.phileas.policy.filters.CustomDictionary;
+import ai.philterd.phileas.policy.filters.FinancialAccount;
 import ai.philterd.phileas.policy.filters.Identifier;
 import ai.philterd.phileas.policy.filters.PhEye;
 import ai.philterd.phileas.policy.filters.Section;
@@ -62,6 +63,7 @@ import ai.philterd.phileas.services.filters.regex.IpAddressFilter;
 import ai.philterd.phileas.services.filters.regex.ItinFilter;
 import ai.philterd.phileas.services.filters.regex.DeaNumberFilter;
 import ai.philterd.phileas.services.filters.regex.DeviceIdentifierFilter;
+import ai.philterd.phileas.services.filters.regex.FinancialAccountFilter;
 import ai.philterd.phileas.services.filters.regex.HealthPlanMemberIdFilter;
 import ai.philterd.phileas.services.filters.regex.MedicalRecordNumberFilter;
 import ai.philterd.phileas.services.filters.regex.MbiFilter;
@@ -856,6 +858,20 @@ public class FilterPolicyLoader {
 
         // Wire the generated-value PII re-scan into every MAP_REPLACE strategy. The validator runs the
         // now-complete filter set over a candidate replacement and reports whether any PII is detected.
+        // Last, since it looks for the numbers the policy's credit card, IBAN, and bank routing number filters find.
+        if(policy.getIdentifiers().hasFilter(FilterType.FINANCIAL_ACCOUNT) && policy.getIdentifiers().getFinancialAccount().isEnabled()) {
+
+            final FinancialAccount financialAccount = policy.getIdentifiers().getFinancialAccount();
+            final FilterConfiguration filterConfiguration = configuration(policy, financialAccount, financialAccount.getFinancialAccountFilterStrategies(), replacementGenerators);
+
+            final List<Filter> validatedFilters = enabledFilters.stream()
+                    .filter(filter -> FinancialAccountFilter.VALIDATED_TYPES.contains(filter.getFilterType())).toList();
+
+            enabledFilters.add(new FinancialAccountFilter(filterConfiguration, financialAccount.getPatterns(),
+                    financialAccount.getCueWords(), financialAccount.isDefaultCueWords(), policy, validatedFilters));
+
+        }
+
         wireReplacementValidators(policy, enabledFilters);
 
         return enabledFilters;

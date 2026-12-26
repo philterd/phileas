@@ -49,6 +49,7 @@ Phileas uses several methods to identify person's names.
 | [Driver's License Numbers](filters/common_filters/drivers-license-numbers.md) | Identifies driver's license numbers for all 50 US states                        |
 | [Email Addresses](filters/common_filters/email-addresses.md)                  | Identifies email addresses                                                      |
 | [Employer Identification Numbers (EIN)](filters/common_filters/ein.md)        | Identifies US Employer Identification Numbers such as `12-3456789`              |
+| [Financial Account Numbers](filters/common_filters/financial-accounts.md)       | Identifies bank, brokerage, and loan account numbers after a cue word such as `Account` |
 | [Health Plan Member IDs](filters/common_filters/health-plan-member-ids.md)       | Identifies health plan member IDs after a cue word such as `Member ID`          |
 | [Medical Record Numbers](filters/common_filters/medical-record-numbers.md)       | Identifies medical record numbers after a cue word such as `MRN`                |
 | [Hospitals](filters/locations/hospitals.md)                                   | Identifies common hospital names                                                |

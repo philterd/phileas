@@ -61,7 +61,8 @@ class PatternCoverageTest {
      */
     static final List<String> REGEX_FILTERS = List.of(
             "age", "bankRoutingNumber", "bitcoinAddress", "canadaSin", "creditCard", "currency", "date",
-            "deaNumber", "deviceIdentifier", "driversLicense", "ein", "emailAddress", "healthPlanMemberId",
+            "deaNumber", "deviceIdentifier", "driversLicense", "ein", "emailAddress", "financialAccount",
+            "healthPlanMemberId",
             "ibanCode", "ipAddress", "itin", "macAddress", "mbi", "medicalRecordNumber", "npi", "passportNumber",
             "phoneNumberExtension", "ssn", "streetAddress", "trackingNumber", "url", "vin", "zipCode");
 

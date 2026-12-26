@@ -306,6 +306,12 @@ public final class FilterCases {
                     Form.of("subdomain", "j_doe@mail.example.org")
             )),
 
+            new FilterSpec("financial-account", "financialAccount", FilterType.FINANCIAL_ACCOUNT, "account", List.of(
+                    Form.needsCue("unseparated", "884122107"),
+                    Form.needsCue("hyphenated", "8841-22107"),
+                    Form.needsCue("spaced-groups", "8841 22107")
+            )),
+
             new FilterSpec("health-plan-member-id", "healthPlanMemberId", FilterType.HEALTH_PLAN_MEMBER_ID, "member ID", List.of(
                     Form.needsCue("alphanumeric", "XQZ884512903")
             )),
