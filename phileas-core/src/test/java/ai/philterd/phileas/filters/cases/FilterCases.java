@@ -366,7 +366,13 @@ public final class FilterCases {
             )),
 
             new FilterSpec("phone-number-extension", "phoneNumberExtension", FilterType.PHONE_NUMBER_EXTENSION, "phone", List.of(
-                    Form.of("x-digits", "x1234")
+                    Form.of("x-digits", "x1234"),
+                    Form.of("ext", "ext. 1234"),
+                    Form.of("ext-colon", "Ext.: 1234"),
+                    Form.of("ext-number-sign", "ext#1234"),
+                    Form.of("extn", "extn. 1234"),
+                    Form.of("extension", "extension: 1234"),
+                    Form.notRedacted("dose", "2 x 500 mg")
             )),
 
             new FilterSpec("street-address", "streetAddress", FilterType.STREET_ADDRESS, "address", List.of(

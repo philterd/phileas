@@ -37,12 +37,19 @@ public class PhoneNumberExtensionFilter extends RegexFilter {
         final Pattern phoneNumberExtendionPattern = Pattern.compile("\\bx[0-9]+\\b");
         final FilterPattern phoneExtension1 = new FilterPattern.FilterPatternBuilder(phoneNumberExtendionPattern, 0.75).build();
 
+        // A keyword, then optionally a period, a colon or number sign, and spaces, as in "ext. 1234" and "Ext.: 1234".
+        // An "x" set apart from its digits is left out: it is often a dose ("2 x 500 mg") or a size ("1920 x 1080").
+        // See issue #621.
+        final Pattern keywordPattern = Pattern.compile("\\b(?:ext|extn|extension)\\.?[:#]?\\h*+[0-9]{1,6}\\b",
+                Pattern.CASE_INSENSITIVE);
+        final FilterPattern phoneExtension2 = new FilterPattern.FilterPatternBuilder(keywordPattern, 0.75).build();
+
         this.contextualTerms = new HashSet<>();
         this.contextualTerms.add("phone");
         this.contextualTerms.add("extension");
         this.contextualTerms.add("ext");
 
-        this.analyzer = new Analyzer(contextualTerms, phoneExtension1);
+        this.analyzer = new Analyzer(contextualTerms, phoneExtension1, phoneExtension2);
 
     }
 
