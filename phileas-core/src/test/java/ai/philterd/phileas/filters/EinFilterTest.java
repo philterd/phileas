@@ -15,9 +15,13 @@
  */
 package ai.philterd.phileas.filters;
 
+import ai.philterd.phileas.PhileasConfiguration;
 import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Filtered;
 import ai.philterd.phileas.model.filtering.Span;
+import ai.philterd.phileas.policy.Policy;
+import ai.philterd.phileas.services.disambiguation.vector.InMemoryVectorService;
+import ai.philterd.phileas.services.filters.filtering.PlainTextFilterService;
 import ai.philterd.phileas.services.filters.regex.EinFilter;
 import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.EinFilterStrategy;
@@ -25,6 +29,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Properties;
 
 import static ai.philterd.phileas.services.strategies.AbstractFilterStrategy.RANDOM_REPLACE;
 
@@ -314,6 +319,73 @@ public class EinFilterTest extends AbstractFilterTest {
                 "Running version 12.3456789.5 today.", "The number is 12/3456789 today.")) {
             Assertions.assertEquals(0, filter(false).filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size(), input);
         }
+
+    }
+
+    // Issue #674: a spaced or unseparated EIN is detected when a cue word is near it.
+    @Test
+    public void filterEinSpacedAndUnseparatedWithCue() throws Exception {
+
+        for (final String input : List.of("EIN 82 1234567", "Tax ID 82 1234567", "EIN 821234567",
+                "FEIN: 82 1234567.", "Employer identification number 821234567.",
+                "TIN 82 1234567 on file.", "82 1234567 is the EIN.", "the ein is 82 1234567 today.")) {
+            final Filtered filtered = filter(false).filter(contextService, getPolicy(), "context", PIECE, input);
+            Assertions.assertEquals(1, filtered.getSpans().size(), input);
+            Assertions.assertEquals(FilterType.EIN, filtered.getSpans().get(0).getFilterType(), input);
+        }
+
+        // The span covers the number only, not the cue word.
+        final Filtered spaced = filter(false).filter(contextService, getPolicy(), "context", PIECE, "EIN 82 1234567");
+        Assertions.assertTrue(checkSpan(spaced.getSpans().get(0), 4, 14, FilterType.EIN));
+        Assertions.assertEquals("82 1234567", spaced.getSpans().get(0).getText());
+
+        final Filtered bare = filter(false).filter(contextService, getPolicy(), "context", PIECE, "EIN 821234567");
+        Assertions.assertTrue(checkSpan(bare.getSpans().get(0), 4, 13, FilterType.EIN));
+        Assertions.assertEquals("821234567", bare.getSpans().get(0).getText());
+
+    }
+
+    @Test
+    public void filterEinSpacedAndUnseparatedWithoutCue() throws Exception {
+
+        // The same numbers with no cue word near are not EINs, and neither is one with an SSN cue.
+        for (final String input : List.of("82 1234567", "821234567", "The number is 82 1234567 today.",
+                "SSN 821234567", "The tax form lists 821234567.")) {
+            Assertions.assertEquals(0, filter(false).filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size(), input);
+        }
+
+        // The hyphenated form still needs no cue.
+        Assertions.assertEquals(1, filter(false).filter(contextService, getPolicy(), "context", PIECE, "82-1234567").getSpans().size());
+
+        // onlyValidPrefixes applies to the cued forms too: 07 is not an IRS-issued prefix.
+        Assertions.assertEquals(0, filter(true).filter(contextService, getPolicy(), "context", PIECE, "EIN 07 1234567").getSpans().size());
+        Assertions.assertEquals(0, filter(true).filter(contextService, getPolicy(), "context", PIECE, "EIN 071234567").getSpans().size());
+        Assertions.assertEquals(1, filter(true).filter(contextService, getPolicy(), "context", PIECE, "EIN 82 1234567").getSpans().size());
+
+    }
+
+    // Issue #674: with both filters on, the cue word decides whether a nine-digit number is an EIN or an SSN.
+    @Test
+    public void filterEinAndSsnCueDecidesType() throws Exception {
+
+        final String json = """
+                {
+                  "identifiers": {
+                    "ein": { "einFilterStrategies": [ { "strategy": "REDACT" } ] },
+                    "ssn": { "ssnFilterStrategies": [ { "strategy": "REDACT" } ] }
+                  }
+                }
+                """;
+        final Policy policy = new com.google.gson.Gson().fromJson(json, Policy.class);
+        final PlainTextFilterService service = new PlainTextFilterService(
+                new PhileasConfiguration(new Properties()), contextService, new InMemoryVectorService(), null);
+
+        Assertions.assertEquals("EIN {{{REDACTED-ein}}}",
+                service.filter(policy, "context", "EIN 821234567").getFilteredText().trim());
+        Assertions.assertEquals("EIN {{{REDACTED-ein}}}",
+                service.filter(policy, "context", "EIN 82 1234567").getFilteredText().trim());
+        Assertions.assertEquals("SSN {{{REDACTED-ssn}}}",
+                service.filter(policy, "context", "SSN 821234567").getFilteredText().trim());
 
     }
 

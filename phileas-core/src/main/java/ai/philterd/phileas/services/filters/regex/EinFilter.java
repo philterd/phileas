@@ -36,10 +36,11 @@ import java.util.regex.Pattern;
  *
  * <p>This is the only filter that detects the {@code NN-NNNNNNN} form. The hyphen may be any hyphen
  * substitute the SSN filter accepts, with whitespace around it, or a dot, and the EIN may be wrapped
- * across a line break after a hyphen (see {@link IdentifierSeparators}). A separator is required: a
- * bare nine-digit run is deliberately not claimed because it is ambiguous with SSN and other
- * identifiers, and the separator after the second digit is what distinguishes an EIN from an SSN
- * (whose canonical form hyphenates after the third and fifth digits).</p>
+ * across a line break after a hyphen (see {@link IdentifierSeparators}). The separator after the
+ * second digit is what distinguishes an EIN from an SSN (whose canonical form hyphenates after the
+ * third and fifth digits), so the spaced form {@code NN NNNNNNN} and a bare nine-digit run are
+ * detected only when a cue word such as "EIN" or "Tax ID" is near: without one they are ambiguous
+ * with an SSN and other identifiers (issue #674).</p>
  */
 public class EinFilter extends RegexFilter {
 
@@ -59,7 +60,18 @@ public class EinFilter extends RegexFilter {
             "80", "81", "82", "83", "84", "85", "86", "87", "88",
             "90", "91", "92", "93", "94", "95", "98", "99");
 
+    /**
+     * The cue words that make a spaced or unseparated number an EIN, the same list as phileas-python
+     * and phileas-dotnet (issue #674). A cue counts within the filter's window of words on either
+     * side of the number, as a contextual term does.
+     */
+    private static final Set<String> CUE_TERMS = Set.of(
+            "ein", "fein", "employer identification number", "tax id", "tin");
+
     private final boolean onlyValidPrefixes;
+
+    // The spaced and unseparated pattern, whose matches need a cue word near them.
+    private FilterPattern cuedPattern;
 
     public EinFilter(final FilterConfiguration filterConfiguration) {
         this(filterConfiguration, false);
@@ -86,6 +98,12 @@ public class EinFilter extends RegexFilter {
                 + "(?![\\w" + joining + "])");
         final FilterPattern ein2 = new FilterPattern.FilterPatternBuilder(dottedPattern, IdentifierSeparators.DOTTED_CONFIDENCE).build();
 
+        // NN NNNNNNN with one space, or nine digits with no separator. Neither form says it is an EIN
+        // on its own, so a match is kept only with a cue word near it (see accepts). The same
+        // longer-token boundaries as the hyphenated form apply.
+        final Pattern cued = Pattern.compile("(?<![\\w" + joining + "])(?:\\d{2} \\d{7}|\\d{9})(?![\\w" + joining + "])");
+        this.cuedPattern = new FilterPattern.FilterPatternBuilder(cued, 0.90).build();
+
         this.contextualTerms = new HashSet<>();
         this.contextualTerms.add("ein");
         this.contextualTerms.add("tin");
@@ -93,8 +111,17 @@ public class EinFilter extends RegexFilter {
         this.contextualTerms.add("employer");
         this.contextualTerms.add("tax");
 
-        this.analyzer = new Analyzer(contextualTerms, ein1, ein2);
+        this.analyzer = new Analyzer(contextualTerms, ein1, ein2, cuedPattern);
 
+    }
+
+    @Override
+    protected boolean accepts(final String input, final int characterStart, final int characterEnd,
+                              final FilterPattern filterPattern) {
+        // A spaced or unseparated number is an EIN only when a cue word is near it, so a bare
+        // nine-digit number with an SSN cue, or with no cue at all, is left to the SSN filter.
+        return filterPattern != cuedPattern
+                || hasContextualTerm(CUE_TERMS, input, characterStart, characterEnd);
     }
 
     @Override

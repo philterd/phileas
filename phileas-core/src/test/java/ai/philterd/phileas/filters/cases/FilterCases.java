@@ -295,6 +295,9 @@ public final class FilterCases {
                     Form.of("dotted", "12.3456789"),
                     Form.of("wrapped", "12-\n3456789"),
                     Form.of("unissued-prefix", "07-1234567"),
+                    // Issue #674: the spaced and unseparated forms need a cue word near them.
+                    Form.needsCue("spaced", "82 1234567"),
+                    Form.needsCue("unseparated", "821234567"),
                     Form.notRedacted("split-without-hyphen", "12\n3456789")
             )),
 

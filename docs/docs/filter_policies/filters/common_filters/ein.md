@@ -4,7 +4,7 @@
 
 This filter identifies US Employer Identification Numbers (EIN), the federal tax ID, in the canonical form `NN-NNNNNNN` (two digits, a hyphen, then seven digits) such as `12-3456789`.
 
-Only the hyphenated form, and the same form with a dot in place of the hyphen (`12.3456789`), is detected. A bare nine-digit run is ambiguous with an SSN and is not claimed as an EIN; the separator after the second digit is what distinguishes an EIN from an SSN (whose canonical form hyphenates after the third and fifth digits). This is the only filter that detects the `NN-NNNNNNN` form: the [SSN filter](ssns-and-tins.md) does not, so a policy must enable `ein` to detect EINs.
+The hyphenated form, and the same form with a dot in place of the hyphen (`12.3456789`), is detected with no cue word. The separator after the second digit is what distinguishes an EIN from an SSN (whose canonical form hyphenates after the third and fifth digits), so an EIN written with a space (`82 1234567`) or with no separator (`821234567`) is detected only when a cue word is near it: `EIN`, `FEIN`, `Employer Identification Number`, `Tax ID`, or `TIN`, within the filter's window of words on either side of the number. Without a cue word those forms are ambiguous with an SSN and are not claimed as an EIN, so with both filters on the cue word decides the type: `EIN 821234567` is an EIN and `SSN 821234567` is an SSN. This is the only filter that detects the `NN-NNNNNNN` form: the [SSN filter](ssns-and-tins.md) does not, so a policy must enable `ein` to detect EINs.
 
 ### Separators
 
@@ -24,6 +24,7 @@ Indentation on the continuation line is allowed. The span covers the whole EIN, 
 The following are not detected:
 
 * An EIN inside a longer token joined by hyphens, such as `45-6789123` in `123-45-6789123-45-6789` or `12-1234567` in `12-1234567-8`. A hyphen next to the start or end of a match (the ASCII hyphen, the soft hyphen, U+2010 through U+2012, the minus sign, or the small or fullwidth hyphen-minus) counts as part of a longer token, as a letter or digit does. An en dash, em dash, horizontal bar, or small em dash next to an EIN is treated as punctuation, so an EIN followed directly by an em dash (U+2014), or a range of two EINs joined by an en dash (U+2013), is still detected.
+* A spaced or unseparated EIN with no cue word near it, such as `82 1234567` on its own.
 * A line break that no hyphen precedes, or a break inside the seven digits.
 * Digits outside ASCII, such as fullwidth or Arabic-Indic digits.
 
