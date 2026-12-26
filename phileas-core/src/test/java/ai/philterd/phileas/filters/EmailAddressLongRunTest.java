@@ -25,7 +25,6 @@ import ai.philterd.phileas.services.strategies.rules.EmailAddressFilterStrategy;
 import com.google.gson.Gson;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -43,6 +42,10 @@ class EmailAddressLongRunTest extends AbstractFilterTest {
 
     private static final int PARTS = 200_000;
     private static final String RUN = "ab.".repeat(PARTS);
+
+    // Ten times the default budget, which GitHub's runners are sometimes slow enough to exceed on this run. A pattern
+    // that is quadratic on it takes minutes, so it still fails.
+    private static final long REGEX_TIMEOUT_MS = 10_000;
 
     /**
      * Runs the work on a thread with a 1 MB stack, the default for a thread on most JVMs, so a pattern that recurses
@@ -73,6 +76,7 @@ class EmailAddressLongRunTest extends AbstractFilterTest {
         final FilterConfiguration configuration = new FilterConfiguration.FilterConfigurationBuilder()
                 .withStrategies(List.of(new EmailAddressFilterStrategy()))
                 .withWindowSize(windowSize)
+                .withRegexTimeoutMs(REGEX_TIMEOUT_MS)
                 .build();
         final EmailAddressFilter filter = new EmailAddressFilter(configuration, onlyStrictMatches, false);
         return onOneMegabyteStack(() -> filter.filter(contextService, getPolicy(), "context", PIECE, text).getSpans());
@@ -108,8 +112,6 @@ class EmailAddressLongRunTest extends AbstractFilterTest {
         Assertions.assertTrue(span.getText().indexOf('@') <= 64, span.getText());
     }
 
-    // Takes close to the 1000 ms regex time budget, and GitHub's runners are sometimes slow enough to exceed it.
-    @DisabledIfEnvironmentVariable(named = "GITHUB_ACTIONS", matches = "true")
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void aLongRunWithNoAtSignIsNotAnAddress(final boolean onlyStrictMatches) throws Exception {
@@ -122,8 +124,10 @@ class EmailAddressLongRunTest extends AbstractFilterTest {
     void aDocumentWithALongRunIsRedacted(final boolean onlyStrictMatches) throws Exception {
         final Policy policy = new Gson().fromJson(
                 "{\"identifiers\": {\"emailAddress\": {\"onlyStrictMatches\": " + onlyStrictMatches + "}}}", Policy.class);
+        final Properties properties = new Properties();
+        properties.setProperty("regex.timeout.ms", String.valueOf(REGEX_TIMEOUT_MS));
         final PlainTextFilterService service = new PlainTextFilterService(
-                new PhileasConfiguration(new Properties()), contextService, new InMemoryVectorService(), null);
+                new PhileasConfiguration(properties), contextService, new InMemoryVectorService(), null);
         final String text = "Contact john.doe@example.com. Ref " + RUN + "com. Or pat@example.org today.";
 
         final String filtered = onOneMegabyteStack(() -> service.filter(policy, "context", text).getFilteredText());
