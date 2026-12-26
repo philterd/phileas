@@ -6,6 +6,8 @@ This filter identifies US Individual Taxpayer Identification Numbers (ITIN). An 
 
 The filter accepts the same forms as the [SSN filter](ssns-and-tins.md): hyphenated (`912-70-1234`, or `912 - 70 - 1234` with whitespace around the hyphens), separated by dots (`912.70.1234`, with a confidence of `0.7`, as described for the [SSN filter](ssns-and-tins.md#separators)) or a single space (`912 70 1234`), unformatted (`912701234`), or [one digit to a box](ssns-and-tins.md#one-digit-to-a-box) (`9 1 2 7 0 1 2 3 4`, with a confidence of `0.75`). The same hyphen substitutes and line-wrap handling apply, so `912-` at the end of one line followed by `70-1234` on the next is detected as one ITIN. `onlyValidRanges` applies to every form. ITINs side by side with other ITINs or SSNs, one digit to a box, are each detected, with a confidence of `0.7`, as described for the [SSN filter](ssns-and-tins.md#one-digit-to-a-box).
 
+In text from OCR, a labeled ITIN with uneven spaces, such as `912701 234`, is detected when the policy sets `config.ocr.textSource` to `ocr`. See [Unevenly spaced digits from OCR](ssns-and-tins.md#unevenly-spaced-digits-from-ocr).
+
 The SSN filter never reports a value beginning with 9, so when both the `itin` and `ssn` filters are enabled an ITIN is reported only as `itin` and an SSN only as `ssn`.
 
 Adoption Taxpayer Identification Numbers (ATIN), which have the form `9XX-93-XXXX`, are reported as `itin` unless `onlyValidRanges` is `true`.

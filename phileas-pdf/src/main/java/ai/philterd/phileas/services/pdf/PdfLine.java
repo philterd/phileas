@@ -23,6 +23,8 @@ import org.apache.pdfbox.util.Matrix;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Uniquely represents a line of text in a PDF document.
@@ -298,6 +300,93 @@ public class PdfLine {
 
         return -1;
 
+    }
+
+    // How far a value may start to the left or right of where the label over it starts, and how far below it, in points.
+    // A form prints a box's label at the box's left edge, and the first digit is a little to the right or left of it.
+    private static final float LABEL_LEFT = 70;
+    private static final float LABEL_RIGHT = 40;
+    private static final float LABEL_ABOVE = 36;
+
+    /**
+     * Whether a label is on a line above part of a line and directly over it, as a form prints a box's label over the
+     * box: the part starts from 70 points left to 40 points right of where the label starts, the label's baseline is
+     * above the line's by more than a quarter of the line's em and by no more than 36 points, and no line between the
+     * two overlaps the part across the page.
+     * @param lines A document's lines, in reading order.
+     * @param index The index of the line the part is on.
+     * @param start The start of the part in the line's text.
+     * @param end The end of the part in the line's text.
+     * @param label The label.
+     * @return Whether the label is there. {@code false} when a line's characters have no positions of their own.
+     */
+    public static boolean isDirectlyOver(final List<PdfLine> lines, final int index, final int start, final int end,
+                                         final Pattern label) {
+
+        final PdfLine line = lines.get(index);
+        if (!line.hasPositionPerCharacter() || start >= end) {
+            return false;
+        }
+
+        final TextPosition first = line.textPositions.get(start);
+        final TextPosition last = line.textPositions.get(end - 1);
+        final float left = first.getXDirAdj();
+        final float right = last.getXDirAdj() + last.getWidthDirAdj();
+        final float em = Math.abs(line.textPositions.get(0).getXScale());
+
+        // How far above the part the nearest label over it is, and the nearest line over it.
+        float labelRise = Float.MAX_VALUE;
+        float lineRise = Float.MAX_VALUE;
+
+        // Lines on the page both before and after it, since a line set a little higher can be read after it.
+        for (final int step : new int[]{-1, 1}) {
+            for (int i = index + step; i >= 0 && i < lines.size() && lines.get(i).pageNumber == line.pageNumber; i += step) {
+
+                final PdfLine above = lines.get(i);
+                if (above.textPositions == null || above.textPositions.isEmpty() || above.text.isBlank()
+                        || above.textPositions.get(0).getDir() != first.getDir()) {
+                    continue;
+                }
+
+                final float rise = first.getYDirAdj() - above.textPositions.get(0).getYDirAdj();
+                if (rise <= em / 4 || rise > LABEL_ABOVE) {
+                    continue;
+                }
+
+                if (rise < labelRise && above.hasLabelOver(left, label)) {
+                    labelRise = rise;
+                }
+                if (rise < lineRise && above.left() < right && above.right() > left) {
+                    lineRise = rise;
+                }
+
+            }
+        }
+
+        // The label's own line, or one level with it, is not between.
+        return labelRise != Float.MAX_VALUE && lineRise >= labelRise - em / 4;
+
+    }
+
+    private boolean hasLabelOver(final float left, final Pattern label) {
+
+        if (!hasPositionPerCharacter()) {
+            return false;
+        }
+
+        final Matcher matcher = label.matcher(text);
+        while (matcher.find()) {
+            final float distance = left - textPositions.get(matcher.start()).getXDirAdj();
+            if (distance >= -LABEL_LEFT && distance <= LABEL_RIGHT) {
+                return true;
+            }
+        }
+        return false;
+
+    }
+
+    private boolean hasPositionPerCharacter() {
+        return textPositions != null && !textPositions.isEmpty() && textPositions.size() == text.length();
     }
 
     private float left() {

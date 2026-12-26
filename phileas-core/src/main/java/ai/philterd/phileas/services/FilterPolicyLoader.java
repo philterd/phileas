@@ -469,7 +469,7 @@ public class FilterPolicyLoader {
 
             final FilterConfiguration filterConfiguration = configuration(policy, policy.getIdentifiers().getItin(), policy.getIdentifiers().getItin().getItinFilterStrategies(), replacementGenerators);
 
-            final Filter filter = new ItinFilter(filterConfiguration, policy.getIdentifiers().getItin().isOnlyValidRanges());
+            final Filter filter = new ItinFilter(filterConfiguration, policy.getIdentifiers().getItin().isOnlyValidRanges(), isOcrText(policy));
             enabledFilters.add(filter);
 
         }
@@ -480,7 +480,7 @@ public class FilterPolicyLoader {
 
             final FilterConfiguration filterConfiguration = configuration(policy, policy.getIdentifiers().getSsn(), policy.getIdentifiers().getSsn().getSsnFilterStrategies(), replacementGenerators);
 
-            final Filter filter = new SsnFilter(filterConfiguration);
+            final Filter filter = new SsnFilter(filterConfiguration, isOcrText(policy));
             enabledFilters.add(filter);
 
         }
@@ -948,6 +948,10 @@ public class FilterPolicyLoader {
         return streetAddress == null ? new AddressClassifier(null, phileasConfiguration.spanWindowSize(), model)
                 : new AddressClassifier(streetAddress.getClassCues(),
                         streetAddress.getWindowSizeOrDefault(phileasConfiguration.spanWindowSize()), model);
+    }
+
+    private static boolean isOcrText(final Policy policy) {
+        return policy.getConfig() != null && policy.getConfig().getOcr().isOcrText();
     }
 
     private FilterConfiguration configuration(final Policy policy, final AbstractFilter filter,
