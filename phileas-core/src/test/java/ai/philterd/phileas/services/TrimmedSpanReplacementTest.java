@@ -197,7 +197,9 @@ class TrimmedSpanReplacementTest {
 
         final TextFilterResult result = filter(policy("LAST_4", ""), INPUT);
 
-        Assertions.assertEquals("CAD", appliedSpan(result, FilterType.CURRENCY).getReplacement());
+        // Issue #673: "CAD" has four or fewer letters, so LAST_4 redacts it whole rather than
+        // revealing it. The replacement still comes from the trimmed text, not the wider span.
+        Assertions.assertEquals("{{{REDACTED-currency}}}", appliedSpan(result, FilterType.CURRENCY).getReplacement());
 
     }
 

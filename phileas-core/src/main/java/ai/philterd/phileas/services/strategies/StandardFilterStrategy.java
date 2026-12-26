@@ -137,7 +137,12 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
 
         } else if(Strings.CI.equals(effectiveStrategy, LAST_4)) {
 
-            replacement = token.substring(Math.max(0, token.length() - 4));
+            replacement = lastFour(token);
+            if(replacement == null) {
+                // Four or fewer letters or digits would be revealed whole, so redact the value.
+                replacement = getRedactedToken(token, label, filterType);
+                effectiveStrategy = REDACT;
+            }
 
         } else if(Strings.CI.equals(effectiveStrategy, HASH_SHA256_REPLACE)) {
 
@@ -176,6 +181,28 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
         }
 
         return new Replacement(replacement, salt).withStrategy(effectiveStrategy);
+
+    }
+
+    /**
+     * The last four letters or digits of a value, for {@code LAST_4}. Spaces, hyphens, dots, and
+     * other separators between them are not counted, so a grouped value gives the same last four as
+     * the same value written without separators: {@code GB82 WEST 1234 5698 7654 32} and
+     * {@code GB82WEST12345698765432} both give {@code 5432} (issue #673).
+     * @param token The detected value.
+     * @return The last four letters or digits, or {@code null} when the value has four or fewer of
+     * them and keeping them would reveal the whole value.
+     */
+    private static String lastFour(final String token) {
+
+        final StringBuilder lettersAndDigits = new StringBuilder(token.length());
+        token.codePoints().filter(Character::isLetterOrDigit).forEach(lettersAndDigits::appendCodePoint);
+
+        if(lettersAndDigits.length() <= 4) {
+            return null;
+        }
+
+        return lettersAndDigits.substring(lettersAndDigits.length() - 4);
 
     }
 
