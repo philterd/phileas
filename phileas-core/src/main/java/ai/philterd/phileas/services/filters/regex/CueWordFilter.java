@@ -85,10 +85,11 @@ public abstract class CueWordFilter extends RegexFilter {
     }
 
     /**
-     * Whether a cue word comes within windowSize tokens before the value.
+     * Whether a cue word comes within windowSize tokens before the value, in a PDF also on the lines before it on its
+     * page.
      */
     protected boolean followsCueWord(final String input, final int characterStart) {
-        return cueWords.precede(input, characterStart, windowSize);
+        return cueWords.nearestInPage(input, characterStart, windowSize) != null;
     }
 
     /**
@@ -97,7 +98,7 @@ public abstract class CueWordFilter extends RegexFilter {
      */
     protected void foundByCueWord(final String input, final Span span) {
         span.setYieldsTo(YIELDS_TO);
-        span.setCue(cueWords.nearest(input, span.getCharacterStart(), windowSize));
+        span.setCue(cueWords.nearestInPage(input, span.getCharacterStart(), windowSize));
     }
 
     /**

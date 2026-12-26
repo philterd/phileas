@@ -121,4 +121,12 @@ public class PolicySchemaValidationTest {
 
     }
 
+    @Test
+    public void customIdentifierCueWordsValidate() {
+
+        Assertions.assertTrue(PolicySchema.validate("{\"identifiers\": {\"identifiers\": [{\"pattern\": \"[0-9]{6}\", \"cueWords\": [\"Control number\"], \"windowSize\": 25}]}}"));
+        Assertions.assertFalse(PolicySchema.validate("{\"identifiers\": {\"identifiers\": [{\"pattern\": \"[0-9]{6}\", \"cueWords\": [\" \"]}]}}"));
+
+    }
+
 }

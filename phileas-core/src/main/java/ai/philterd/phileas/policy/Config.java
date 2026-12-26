@@ -19,6 +19,7 @@ import ai.philterd.phileas.policy.config.Analysis;
 import ai.philterd.phileas.policy.config.Csv;
 import ai.philterd.phileas.policy.config.Email;
 import ai.philterd.phileas.policy.config.Excel;
+import ai.philterd.phileas.policy.config.Ocr;
 import ai.philterd.phileas.policy.config.Pdf;
 import ai.philterd.phileas.policy.config.Review;
 import ai.philterd.phileas.policy.config.Splitting;
@@ -68,6 +69,11 @@ public class Config {
     @Expose
     @JsonAdapter(Excel.Adapter.class)
     private Excel excel = new Excel();
+
+    @SerializedName("ocr")
+    @Expose
+    @JsonAdapter(Ocr.Adapter.class)
+    private Ocr ocr = new Ocr();
 
     public Splitting getSplitting() {
         return splitting;
@@ -119,6 +125,18 @@ public class Config {
 
     public void setEmail(Email email) {
         this.email = email;
+    }
+
+    /**
+     * How text that came from OCR is treated.
+     * @return The {@link Ocr} settings, with the defaults when the policy has none.
+     */
+    public Ocr getOcr() {
+        return ocr == null ? new Ocr() : ocr;
+    }
+
+    public void setOcr(Ocr ocr) {
+        this.ocr = ocr;
     }
 
     /**

@@ -12,7 +12,7 @@ The default cue words are `account`, `acct`, `a/c`, `loan no.`, `loan number`, a
 
 ### Cue Words
 
-A value is detected only when a cue word appears within `windowSize` tokens before it. A cue word after the value does not count. Cue words match case-insensitively as whole words, and a cue word of several words matches as a phrase. A `#` may follow a word with no space, so the cue word `loan #` also matches `Loan#`. A cue word may be followed by punctuation, such as `Account:`, and punctuation at the end of a cue word is optional in the text. The cue word itself is not part of the detected value.
+A value is detected only when a cue word appears within `windowSize` tokens before it. A cue word after the value does not count. In a PDF, a cue word on a line before the value on the same page counts, and tokens are counted across lines in the order the page is read. Cue words match case-insensitively as whole words, and a cue word of several words matches as a phrase. A `#` may follow a word with no space, so the cue word `loan #` also matches `Loan#`. A cue word may be followed by punctuation, such as `Account:`, and punctuation at the end of a cue word is optional in the text. The cue word itself is not part of the detected value.
 
 ### Several Numbers in a Row
 

@@ -45,11 +45,19 @@ public class ItinFilter extends RegexFilter {
     // The pattern for SSNs and ITINs side by side, one digit to a box.
     private final FilterPattern spacedRunPattern;
 
+    // The pattern for ITINs that OCR spaced unevenly, or null when the text is not from OCR.
+    private final FilterPattern unevenPattern;
+
     public ItinFilter(final FilterConfiguration filterConfiguration) {
         this(filterConfiguration, false);
     }
 
     public ItinFilter(final FilterConfiguration filterConfiguration, final boolean onlyValidRanges) {
+        this(filterConfiguration, onlyValidRanges, false);
+    }
+
+    /** @param ocrText Whether the text came from OCR, so unevenly spaced ITINs after a label are detected too. */
+    public ItinFilter(final FilterConfiguration filterConfiguration, final boolean onlyValidRanges, final boolean ocrText) {
         super(FilterType.ITIN, filterConfiguration);
 
         this.onlyValidRanges = onlyValidRanges;
@@ -80,7 +88,12 @@ public class ItinFilter extends RegexFilter {
         this.contextualTerms.add("taxpayer");
         this.contextualTerms.add("tax");
 
-        this.analyzer = new Analyzer(contextualTerms, itin1, itin2, itin3, itin4);
+        // Unevenly spaced, only in text from OCR. Last, so a number another form matches keeps that form's confidence.
+        // See issue #679.
+        this.unevenPattern = ocrText ? UnevenDigits.itin() : null;
+
+        this.analyzer = ocrText ? new Analyzer(contextualTerms, itin1, itin2, itin3, itin4, unevenPattern)
+                : new Analyzer(contextualTerms, itin1, itin2, itin3, itin4);
 
     }
 
@@ -93,6 +106,12 @@ public class ItinFilter extends RegexFilter {
                 ? IdentifierSeparators.spacedRunParts(input, characterStart, characterEnd, true)
                 : super.parts(input, characterStart, characterEnd, filterPattern);
 
+    }
+
+    @Override
+    protected boolean accepts(final String input, final int characterStart, final int characterEnd,
+                              final FilterPattern filterPattern) {
+        return filterPattern != unevenPattern || UnevenDigits.hasLabel(input, characterStart, characterEnd);
     }
 
     @Override

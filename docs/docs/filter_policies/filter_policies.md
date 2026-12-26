@@ -202,6 +202,27 @@ filters are not ambiguous.
 
 `config.analysis` also accepts `identification`, which is deprecated and has no effect.
 
+### Text From OCR
+
+`config.ocr.textSource` says where the text came from: `digital`, the default, or `ocr` for text that OCR produced, such
+as the text layer of a searchable scan.
+
+```
+{
+   "config": {
+      "ocr": {
+         "textSource": "ocr"
+      }
+   }
+}
+```
+
+With `ocr`, the `ssn` and `itin` filters also detect a labeled number whose digits OCR spaced unevenly, such as
+`51248732 9`. See [Unevenly spaced digits from OCR](filters/common_filters/ssns-and-tins.md#unevenly-spaced-digits-from-ocr).
+No other filter changes. The setting applies to every document the policy filters, and it does not turn OCR on: Phileas
+does not perform OCR. Any other value is refused when the policy is loaded. It requires redaction policy schema 1.4.0 as
+bundled with PhiSQL 1.9.0 or later.
+
 ### Review Sampling
 
 A policy can select a share of filter requests for human spot review, so a person can check whole documents for

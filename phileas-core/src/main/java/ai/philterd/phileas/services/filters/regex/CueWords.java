@@ -16,6 +16,7 @@
 package ai.philterd.phileas.services.filters.regex;
 
 import ai.philterd.phileas.model.filtering.Cue;
+import ai.philterd.phileas.services.classes.SurroundingText;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -93,8 +94,38 @@ public final class CueWords {
      * @return The nearest cue word, or null if none is there.
      */
     public Cue nearest(final String input, final int position, final int windowSize) {
+        return nearest(lastTokens(input, position, windowSize));
+    }
+
+    /**
+     * The cue word nearest before a position in the text, as {@link #nearest(String, int, int)} finds it, and also in the
+     * lines before the text on its page when the text is a PDF's line (see {@link SurroundingText#page()}).
+     * @param input The text a filter was given.
+     * @param position The start of the value.
+     * @param windowSize The number of tokens before the value to look in.
+     * @return The nearest cue word, or null if none is there. One on a line before the text has negative offsets.
+     */
+    public Cue nearestInPage(final String input, final int position, final int windowSize) {
 
         final List<Token> before = lastTokens(input, position, windowSize);
+        final SurroundingText around = SurroundingText.of(input);
+        final int lineStart = around.pageOffset();
+
+        if(lineStart == 0 || before.size() >= windowSize) {
+            return nearest(before);
+        }
+
+        final List<Token> all = new ArrayList<>(windowSize);
+        for(final Token token : lastTokens(around.page(), lineStart, windowSize - before.size())) {
+            all.add(new Token(token.text(), token.start() - lineStart, token.end() - lineStart));
+        }
+        all.addAll(before);
+
+        return nearest(all);
+
+    }
+
+    private Cue nearest(final List<Token> before) {
 
         Cue nearest = null;
 

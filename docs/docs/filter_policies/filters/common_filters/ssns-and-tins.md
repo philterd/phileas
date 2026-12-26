@@ -110,6 +110,29 @@ A strategy condition such as `confidence >= 0.75` leaves out those with no term 
 `LAST_4` and `TRUNCATE` count the spaces as characters, so they leave fewer digits of a spaced value
 visible: `LAST_4` keeps only the last two digits.
 
+### Unevenly spaced digits from OCR
+
+OCR often reads every digit of a number written one digit to a box but puts spaces in only some of the gaps, such as
+`51248732 9` or `5124873 2 9`. When the policy says its text came from OCR, with
+[`config.ocr.textSource`](../../filter_policies.md#text-from-ocr) set to `ocr`, this filter and the [ITIN filter](itin.md)
+also detect nine digits with one space, or none, in each gap. By default they do not.
+
+Unrelated numbers side by side take the same shape, such as `8812 19 236` from a form number, a line number, and an
+amount. So the number needs a label: `SSN`, `ITIN`, `SS#`, `SS No.`, or `social security` or `Soc. Sec.` followed by
+`number`, `no.`, or `#`, in any case. The label must be in one of these places:
+
+* Before the number on its line, with no more than 60 characters between them.
+* In a PDF, on a line above and directly over the number, with no other line between them: the number starts from 70
+  points left to 40 points right of where the label starts, and no more than 36 points below it.
+
+Plain text has no positions, so there a label on the line above does not count. The digits may not be part of a longer
+run of digits, or touch a letter or any of `-`, `.`, `,`, `/`, and `$`, so a number that ends a sentence, as in
+`SSN 51248732 9.`, is not detected this way. The same area, group, and serial exclusions apply.
+
+These spans have a confidence of `0.65`, which a contextual term does not raise, since they always have a label. That is
+below the other forms, so a strategy condition such as `confidence >= 0.7` leaves them out. Where OCR reads a digit wrong,
+the span can still cover the number, but its text is not the true value.
+
 ### Required Parameters
 
 This filter has no required parameters.
