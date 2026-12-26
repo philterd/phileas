@@ -39,10 +39,18 @@ public class SsnFilter extends RegexFilter {
     // The pattern for SSNs and ITINs side by side, one digit to a box.
     private final FilterPattern spacedRunPattern;
 
+    // The pattern for SSNs that OCR spaced unevenly, or null when the text is not from OCR.
+    private final FilterPattern unevenPattern;
+
     // One SSN, without the boundaries, to split a run into its SSNs.
     private final Pattern oneSsn;
 
     public SsnFilter(FilterConfiguration filterConfiguration) {
+        this(filterConfiguration, false);
+    }
+
+    /** @param ocrText Whether the text came from OCR, so unevenly spaced SSNs after a label are detected too. */
+    public SsnFilter(final FilterConfiguration filterConfiguration, final boolean ocrText) {
         super(FilterType.SSN, filterConfiguration);
 
         // Between the groups of an SSN: both a hyphen or hyphen substitute, wrapped or not, both one
@@ -86,7 +94,12 @@ public class SsnFilter extends RegexFilter {
         this.contextualTerms.add("social security");
         this.contextualTerms.add("ssid");
 
-        this.analyzer = new Analyzer(contextualTerms, ssn1, ssn2, ssn3, ssn4);
+        // Unevenly spaced, only in text from OCR. Last, so a number another form matches keeps that form's confidence.
+        // See issue #679.
+        this.unevenPattern = ocrText ? UnevenDigits.ssn() : null;
+
+        this.analyzer = ocrText ? new Analyzer(contextualTerms, ssn1, ssn2, ssn3, ssn4, unevenPattern)
+                : new Analyzer(contextualTerms, ssn1, ssn2, ssn3, ssn4);
 
     }
 
@@ -124,6 +137,12 @@ public class SsnFilter extends RegexFilter {
 
         return parts;
 
+    }
+
+    @Override
+    protected boolean accepts(final String input, final int characterStart, final int characterEnd,
+                              final FilterPattern filterPattern) {
+        return filterPattern != unevenPattern || UnevenDigits.hasLabel(input, characterStart, characterEnd);
     }
 
     @Override

@@ -33,6 +33,7 @@ import ai.philterd.phileas.policy.config.LeftoverCheck;
 import ai.philterd.phileas.services.LeftoverChecker;
 import ai.philterd.phileas.services.ReviewSampler;
 import ai.philterd.phileas.services.classes.SurroundingText;
+import ai.philterd.phileas.services.classes.TextAbove;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DocumentContextService;
 import ai.philterd.phileas.services.context.DocumentPasses;
@@ -352,9 +353,12 @@ public class PdfFilterService extends BinaryFilterService {
 
                 // Process the text.
                 final String lineText = pdfLine.getText();
-                final TextFilterResult textFilterResult = columns.around(index, lineText, () ->
-                        unstructuredDocumentProcessor.process(contextService, vectorService, linePolicy, filters,
-                                postFiltersByAssignment.get(assignment), context, piece, lineText));
+                final int line = index;
+                final TextFilterResult textFilterResult = TextAbove.of(lineText,
+                        (start, end, label) -> PdfLine.isDirectlyOver(pdfLines, line, start, end, label),
+                        () -> columns.around(line, lineText, () ->
+                                unstructuredDocumentProcessor.process(contextService, vectorService, linePolicy, filters,
+                                        postFiltersByAssignment.get(assignment), context, piece, lineText)));
 
                 // Add the incremental redactions to the list.
                 incrementalRedactions.addAll(textFilterResult.getIncrementalRedactions());
