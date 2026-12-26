@@ -22,6 +22,24 @@ This filter has no required parameters.
 | `windowSize`                | Sets the size of the window (in terms) surrounding a span to look for contextual terms. If set, this value overrides the value of `span.window.size` in the configuration.                                   | The value of `span.window.size` which is by default `5`. |
 | `priority`                  | The priority (integer) of this filter. Valid values are any positive integer, where a higher value indicates a higher priority. Priority is used for tie-breaking when two spans may be otherwise identical. | `0`                                                      |
 
+### First Names That Are Common Words
+
+About 1,150 names in the bundled list are also common English words, such as `Will`, `May`, `Bill`, `Grant`, and `Any`. The
+filter reports these wherever they appear, in any case, so `She may pay the bill.` reports `may` and `bill`. This is a known
+problem ([#587](https://github.com/philterd/phileas/issues/587)). The intended behavior is to report one of these names only
+when it begins with a capital letter, and to leave it alone when it is:
+
+* the first word of a sentence, as in `Will you sign the form?`, unless it is next to another name or a title, or
+* in all capitals, as in `MI`, unless it is next to another name, as in `WILL SMITH`.
+
+Until then, list the words to leave alone in `ignored`, or give the names you need in `terms`.
+
+With `fuzzy` on, a capitalized word that is close to a name is reported too, even when it is an ordinary word such as
+`Please`, which is one edit from the first name `Elease`
+([#699](https://github.com/philterd/phileas/issues/699)).
+
+Terms a policy gives in `terms` are always reported, including common words.
+
 ### Filter Strategies
 
 The filter may have zero or more filter strategies. When no filter strategy is given the default strategy of `REDACT` is

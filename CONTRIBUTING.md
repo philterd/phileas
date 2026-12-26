@@ -100,7 +100,13 @@ every sentence.
   a look-alike: a filter cannot tell an invoice number from an SSN by its digits alone.
 
 The phone number filter has cases too. It finds numbers with libphonenumber rather than patterns, so it is listed
-in `PatternCoverageTest.NOT_REGEX` and has no pattern check. The dictionary filters are not covered yet (#662).
+in `PatternCoverageTest.NOT_REGEX` and has no pattern check.
+
+`DictionaryCaseTest` does the same for the dictionary filters (city, county, state, hospital, first name, and surname) and
+custom dictionaries, with the values in `DictionaryCases.java`. A name that is also a common word, such as `Will` or
+`Brown`, goes in `DictionaryCases.SENTENCES` with what each sentence should redact, following the rules in that filter's
+documentation. These tests read the word lists that ship. Other tests in `phileas-core` read the copies in
+`src/test/resources`, where the surname and hospital lists are different.
 
 `CleanTextTest` runs prose with no PII through every regex filter and the phone number filter at once and fails if
 anything is redacted.

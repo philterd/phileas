@@ -20,6 +20,20 @@ This filter has no required parameters.
 | `windowSize`             | Sets the size of the window (in terms) surrounding a span to look for contextual terms. If set, this value overrides the value of `span.window.size` in the configuration.                                   | The value of `span.window.size` which is by default `5`. |
 | `priority`               | The priority (integer) of this filter. Valid values are any positive integer, where a higher value indicates a higher priority. Priority is used for tie-breaking when two spans may be otherwise identical. | `0`                                                      |
 
+### Counties That Are Common Words
+
+About 280 names in the bundled list are also common English words, such as `Bay`, `Cook`, `Day`, `Heard`, and `Lake`.
+The filter reports these wherever they appear, in any case, so `The judge heard it.` reports `heard`. This is a known
+problem ([#586](https://github.com/philterd/phileas/issues/586)). The intended behavior is to report one of these names
+only when it begins with a capital letter and is in a location context, such as `Cook County`, `in Cook`, or
+`Bay, Florida`. Until then, list the words to leave alone in `ignored`, or give the counties you need in `terms`.
+
+With `fuzzy` on, a capitalized word that is close to a name is reported too, even when it is an ordinary word such as
+`Batch`, which is one edit from the county name `Bath`
+([#699](https://github.com/philterd/phileas/issues/699)).
+
+Terms a policy gives in `terms` are always reported, including common words.
+
 ### Filter Strategies
 
 The filter may have zero or more filter strategies. When no filter strategy is given the default strategy of `REDACT` is
