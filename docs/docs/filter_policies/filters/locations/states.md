@@ -22,6 +22,14 @@ This filter has no required parameters.
 | `windowSize`            | Sets the size of the window (in terms) surrounding a span to look for contextual terms. If set, this value overrides the value of `span.window.size` in the configuration.                                   | The value of `span.window.size` which is by default `5`. |
 | `priority`              | The priority (integer) of this filter. Valid values are any positive integer, where a higher value indicates a higher priority. Priority is used for tie-breaking when two spans may be otherwise identical. | `0`                                                      |
 
+### States That Are Common Words
+
+No state name in the bundled list is a common English word, so every match is reported, in any case and in any sentence.
+Some are also names of people, so `Georgia signed it.` and `Washington signed it.` are reported as states.
+
+The bundled list has no abbreviations, so `OR`, `IN`, `ME`, and `OK` are not reported. To report an abbreviation, give it
+in `terms` along with the state names. Terms are matched in any case, so `OK` also matches `ok`.
+
 ### Filter Strategies
 
 The filter may have zero or more filter strategies. When no filter strategy is given the default strategy of `REDACT` is

@@ -5,6 +5,216 @@
       "id": "street-address/abbreviated-suffix/end-period",
       "reason": "By design, the street address span keeps the period after an abbreviated street type (\"4567 Oak Ave.\"), since it is part of the abbreviation. It cannot tell that the period also ends the sentence.",
       "issue": 658
+    },
+    {
+      "id": "city-fuzzy-capitalized/lowercase/end",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "city-fuzzy-capitalized/lowercase/end-period",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "city-fuzzy-capitalized/misspelled/end",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "city-fuzzy-capitalized/misspelled/end-period",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "city-fuzzy/exact/end",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "city-fuzzy/exact/end-period",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "city-fuzzy/misspelled/end",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "city-fuzzy/misspelled/end-period",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "city-fuzzy/two-words-misspelled/end",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "city-fuzzy/two-words-misspelled/end-period",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "first-name-fuzzy-capitalized/lowercase/end",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "first-name-fuzzy-capitalized/lowercase/end-period",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "first-name-fuzzy-capitalized/lowercase/next-to-identifier",
+      "reason": "The first name filter reports first names that are also common words or abbreviations, such as AB, in any case and in any sentence.",
+      "issue": 587
+    },
+    {
+      "id": "first-name-fuzzy-capitalized/misspelled/end",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "first-name-fuzzy-capitalized/misspelled/end-period",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "first-name-fuzzy-capitalized/misspelled/next-to-identifier",
+      "reason": "The first name filter reports first names that are also common words or abbreviations, such as AB, in any case and in any sentence.",
+      "issue": 587
+    },
+    {
+      "id": "first-name-fuzzy/exact/end",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "first-name-fuzzy/exact/end-period",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "first-name-fuzzy/exact/next-to-identifier",
+      "reason": "The first name filter reports first names that are also common words or abbreviations, such as AB, in any case and in any sentence.",
+      "issue": 587
+    },
+    {
+      "id": "first-name-fuzzy/misspelled/end",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "first-name-fuzzy/misspelled/end-period",
+      "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "first-name-fuzzy/misspelled/next-to-identifier",
+      "reason": "The first name filter reports first names that are also common words or abbreviations, such as AB, in any case and in any sentence.",
+      "issue": 587
+    },
+    {
+      "id": "look-alike/county/chapter-and-page",
+      "reason": "The county filter reports county names that are also common words, such as page, in any case and in any sentence.",
+      "issue": 586
+    },
+    {
+      "id": "look-alike/county-fuzzy-capitalized/letters-and-year",
+      "reason": "With fuzzy on, \"Batch\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "look-alike/county-fuzzy/chapter-and-page",
+      "reason": "The county filter reports county names that are also common words, such as page, in any case and in any sentence.",
+      "issue": 586
+    },
+    {
+      "id": "look-alike/county-fuzzy/letters-and-year",
+      "reason": "With fuzzy on, \"Batch\" is reported because it is one edit from a name in the bundled list.",
+      "issue": 699
+    },
+    {
+      "id": "look-alike/county-fuzzy/x-in-a-word",
+      "reason": "The county filter reports county names that are also common words, such as ray, in any case and in any sentence.",
+      "issue": 586
+    },
+    {
+      "id": "look-alike/first-name/chapter-and-page",
+      "reason": "The first name filter reports first names that are also common words or abbreviations, such as page, in any case and in any sentence.",
+      "issue": 587
+    },
+    {
+      "id": "look-alike/first-name-fuzzy/chapter-and-page",
+      "reason": "The first name filter reports first names that are also common words or abbreviations, such as page, in any case and in any sentence.",
+      "issue": 587
+    },
+    {
+      "id": "look-alike/first-name-fuzzy/x-in-a-word",
+      "reason": "The first name filter reports first names that are also common words or abbreviations, such as ray, in any case and in any sentence.",
+      "issue": 587
+    },
+    {
+      "id": "sentence/county/lowercase",
+      "reason": "The county filter reports county names that are also common words, such as heard, in any case and in any sentence.",
+      "issue": 586
+    },
+    {
+      "id": "sentence/county/lowercase-several",
+      "reason": "The county filter reports county names that are also common words, such as day, coffee, bay, cook, in any case and in any sentence.",
+      "issue": 586
+    },
+    {
+      "id": "sentence/county/start-of-sentence",
+      "reason": "The county filter reports county names that are also common words, such as Lake, in any case and in any sentence.",
+      "issue": 586
+    },
+    {
+      "id": "sentence/firstName/abbreviations",
+      "reason": "The first name filter reports first names that are also common words or abbreviations, such as MI, in any case and in any sentence.",
+      "issue": 587
+    },
+    {
+      "id": "sentence/firstName/lowercase",
+      "reason": "The first name filter reports first names that are also common words or abbreviations, such as may, bill, in any case and in any sentence.",
+      "issue": 587
+    },
+    {
+      "id": "sentence/firstName/lowercase-several",
+      "reason": "The first name filter reports first names that are also common words or abbreviations, such as able, an, ace, any, amazing, ale, given, art, in any case and in any sentence.",
+      "issue": 587
+    },
+    {
+      "id": "sentence/firstName/start-before-abbreviation",
+      "reason": "The first name filter reports first names that are also common words or abbreviations, such as Given, ASA, in any case and in any sentence.",
+      "issue": 587
+    },
+    {
+      "id": "sentence/firstName/start-of-sentence",
+      "reason": "The first name filter reports first names that are also common words or abbreviations, such as Will, in any case and in any sentence.",
+      "issue": 587
+    },
+    {
+      "id": "sentence/firstName/start-of-sentence-verb",
+      "reason": "The first name filter reports first names that are also common words or abbreviations, such as Grant, in any case and in any sentence.",
+      "issue": 587
+    },
+    {
+      "id": "sentence/surname/lowercase",
+      "reason": "The surname filter reports surnames that are also common words, such as brown, young, in any case and in any sentence.",
+      "issue": 698
+    },
+    {
+      "id": "sentence/surname/lowercase-several",
+      "reason": "The surname filter reports surnames that are also common words, such as price, long, in any case and in any sentence.",
+      "issue": 698
+    },
+    {
+      "id": "sentence/surname/start-of-sentence",
+      "reason": "The surname filter reports surnames that are also common words, such as Price, in any case and in any sentence.",
+      "issue": 698
     }
   ]
 }

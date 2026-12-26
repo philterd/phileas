@@ -29,6 +29,10 @@ About 1,300 names in the bundled list are also common English words, such as `Ca
 
 So `Call the clinic with questions.` and `She lives on Oak Street in Austin.` report only `Austin`. Other names in the list, such as `Austin`, are reported wherever they appear, in any case. This applies to exact and fuzzy matches of the bundled list, not to `terms` a policy gives.
 
+With `fuzzy` on, a capitalized word that is close to a name is reported too, even when it is an ordinary word such as
+`Please`, which is one edit from the city name `Pease`
+([#699](https://github.com/philterd/phileas/issues/699)).
+
 ### Filter Strategies
 
 The filter may have zero or more filter strategies. When no filter strategy is given the default strategy of `REDACT` is
