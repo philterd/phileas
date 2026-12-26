@@ -25,6 +25,10 @@ import java.util.regex.Pattern;
  */
 public final class IdentifierSeparators {
 
+    // Around digits written one to a box: not touching a letter or digit, and not part of a longer run of single digits.
+    private static final String NOT_IN_A_LONGER_RUN_BEFORE = "(?<!\\w)(?<!\\d\\h)";
+    private static final String NOT_IN_A_LONGER_RUN_AFTER = "(?!\\h\\d)(?!\\w)";
+
     /**
      * The ASCII hyphen and its substitutes, for use inside a character class: the soft hyphen, the
      * U+2010 dash block (including the non-breaking hyphen), the minus sign, and the small and
@@ -101,7 +105,7 @@ public final class IdentifierSeparators {
      * of digits written this way, and may not touch a letter or digit. See issue #544.
      */
     public static String spacedDigits(final String... digits) {
-        return "(?<!\\w)(?<!\\d\\h)" + String.join("\\h", digits) + "(?!\\h\\d)(?!\\w)";
+        return NOT_IN_A_LONGER_RUN_BEFORE + String.join("\\h", digits) + NOT_IN_A_LONGER_RUN_AFTER;
     }
 
     // Between two groups of boxes, such as the 3, 2, and 4 boxes of an SSN field: the one space between any two
@@ -116,7 +120,7 @@ public final class IdentifierSeparators {
      * Within a group the digits have one space between each, and every gap between groups is the same. See issue #544.
      */
     public static String spacedDigitGroups(final String[]... groups) {
-        final StringBuilder pattern = new StringBuilder("(?<!\\w)(?<!\\d\\h)");
+        final StringBuilder pattern = new StringBuilder(NOT_IN_A_LONGER_RUN_BEFORE);
         for (int i = 0; i < groups.length; i++) {
             // A form prints every gap alike, so each gap after the first must be the same as the first.
             if (i == 1) {
@@ -126,7 +130,7 @@ public final class IdentifierSeparators {
             }
             pattern.append(String.join("\\h", groups[i]));
         }
-        return pattern.append("(?!\\h\\d)(?!\\w)").toString();
+        return pattern.append(NOT_IN_A_LONGER_RUN_AFTER).toString();
     }
 
     /**
@@ -146,8 +150,8 @@ public final class IdentifierSeparators {
      * valid values and may not be part of a longer run. A run can hold both SSNs and ITINs, so each filter takes its own
      * values from it with {@link #spacedRunParts}. See issue #678.
      */
-    public static final Pattern SPACED_RUN = Pattern.compile("(?<!\\w)(?<!\\d\\h)" + SPACED_SSN_OR_ITIN
-            + "(?:\\h" + SPACED_SSN_OR_ITIN + "){1,3}(?!\\h\\d)(?!\\w)");
+    public static final Pattern SPACED_RUN = Pattern.compile(NOT_IN_A_LONGER_RUN_BEFORE + SPACED_SSN_OR_ITIN
+            + "(?:\\h" + SPACED_SSN_OR_ITIN + "){1,3}" + NOT_IN_A_LONGER_RUN_AFTER);
 
     /**
      * The values of one kind in a match of {@link #SPACED_RUN}, as {@code {start, end}} pairs in order.
