@@ -579,6 +579,53 @@ public class SsnFilterTest extends AbstractFilterTest {
     }
 
     @Test
+    public void filterSsnsSideBySideOneDigitToABox() throws Exception {
+
+        // The dependents' SSNs on Form 1040 are side by side, and extract with one space between every digit.
+        // https://github.com/philterd/phileas/issues/678
+        final SsnFilter filter = new SsnFilter(getSsnFilterConfiguration());
+        final List<String> ssns = List.of("5 1 2 4 8 7 3 2 9", "2 1 7 4 5 6 8 0 3", "0 1 0 0 1 0 0 0 1", "6 6 5 9 9 0 0 1 0");
+
+        for (int count = 2; count <= 4; count++) {
+            final List<String> expected = ssns.subList(0, count);
+            final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "the values are " + String.join(" ", expected) + " here.");
+            Assertions.assertEquals(expected, filtered.getSpans().stream().map(Span::getText).toList());
+            for (int i = 0; i < count; i++) {
+                Assertions.assertTrue(checkSpan(filtered.getSpans().get(i), 15 + 18 * i, 32 + 18 * i, FilterType.SSN));
+                Assertions.assertEquals(0.70, filtered.getSpans().get(i).getConfidence(), 0.0001);
+            }
+        }
+
+        // An ITIN among them is left to the ITIN filter.
+        final Filtered mixed = filter.filter(contextService, getPolicy(), "context", PIECE, "5 1 2 4 8 7 3 2 9 9 1 2 7 0 1 2 3 4 2 1 7 4 5 6 8 0 3");
+        Assertions.assertEquals(List.of("5 1 2 4 8 7 3 2 9", "2 1 7 4 5 6 8 0 3"), mixed.getSpans().stream().map(Span::getText).toList());
+
+        // Only ITINs.
+        Assertions.assertEquals(0, filter.filter(contextService, getPolicy(), "context", PIECE, "9 1 2 7 0 1 2 3 4 9 1 2 7 0 1 2 3 5").getSpans().size());
+
+    }
+
+    @Test
+    public void filterSsnsSideBySideOnlyWhenTheWholeRunDivides() throws Exception {
+
+        // https://github.com/philterd/phileas/issues/678
+        final SsnFilter filter = new SsnFilter(getSsnFilterConfiguration());
+        final String one = "5 1 2 4 8 7 3 2 9";
+        final String two = one + " 2 1 7 4 5 6 8 0 3";
+
+        for (final String input : List.of(
+                // 10, 17, 19, 20, and 45 digits.
+                one + " 1", two.substring(0, two.length() - 2), two + " 1", two + " 1 2", two + " " + two + " " + one,
+                // One value in the run fails a check: area 000, area 666, group 00, or serial 0000.
+                one + " 0 0 0 4 5 6 8 0 3", "6 6 6 4 5 6 8 0 3 " + one, one + " 2 1 7 0 0 6 8 0 3", one + " 2 1 7 4 5 0 0 0 0",
+                // Touching a letter or digit, or a wider gap inside a value.
+                "x" + two, two + "x", "1" + two, one + " 2 1 7  4 5 6 8 0 3")) {
+            Assertions.assertEquals(0, filter.filter(contextService, getPolicy(), "context", PIECE, "the values are " + input + " here.").getSpans().size(), input);
+        }
+
+    }
+
+    @Test
     public void filterSsnOneDigitToABoxNotPartOfALongerRun() throws Exception {
 
         // https://github.com/philterd/phileas/issues/544
@@ -588,7 +635,6 @@ public class SsnFilterTest extends AbstractFilterTest {
                 "5 1 2 4 8 7 3 2",
                 "5 1 2 4 8 7 3 2 9 1",
                 "1 5 1 2 4 8 7 3 2 9",
-                "5 1 2 4 8 7 3 2 9 5 1 2 4 8 7 3 2 9",
                 "5 1  2 4 8 7 3 2 9",
                 "5 1 2 4 8 7 3 2 9a",
                 "a5 1 2 4 8 7 3 2 9",

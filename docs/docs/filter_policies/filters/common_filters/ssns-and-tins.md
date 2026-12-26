@@ -84,8 +84,7 @@ without a space on each side, as in `5 1 2  4 8  7 3 2 9` or `5 1 2 - 4 8 - 7 3 
 gaps are the same. In place of the ASCII hyphen the form may print any of the substitutes listed in
 [Separators](#separators), such as the en dash on Form W-7, but here both must be the same character.
 Digits with a wider gap anywhere else are not joined. So an SSN whose text runs into another single
-digit, such as a box number that follows it on a Form W-2 (`5 1 2 4 8 7 3 2 9 1 Wages`) or a second
-comb field after one space, is not detected. The [ITIN filter](itin.md)
+digit, such as a box number that follows it on a Form W-2 (`5 1 2 4 8 7 3 2 9 1 Wages`), is not detected. The [ITIN filter](itin.md)
 detects nine such digits beginning with 9 the same way.
 
 In a PDF, the digits of a comb are read as one line of spaced digits when the space between each digit and the next is
@@ -99,6 +98,14 @@ with nothing between the groups. A strategy condition can tell them apart: a str
 condition `confidence >= 0.9` applies only to those forms. A contextual term near a value, such as an
 `SSN` label, raises its confidence by `0.05` (see [Filters](../../filters.md)), to `0.8` for this
 form, so such a condition still leaves an SSN written one digit to a box in a form field unredacted.
+
+Fields side by side, as in the dependents table on Form 1040, can read as one run with a single space between every
+digit: `5 1 2 4 8 7 3 2 9 2 1 7 4 5 6 8 0 3`. A run of 18, 27, or 36 digits is detected as two, three, or four values,
+each with its own span, when every nine digits in it are a valid SSN or an ITIN. The `ssn` filter reports the SSNs and the
+[`itin` filter](itin.md) the ITINs, so enable both to redact a run that has both. A run of any other length, or with a
+value that fails the checks, is not detected. Most rows of exactly 18, 27, or 36 single digits, such as scores in a
+table, also divide this way, so these spans have a confidence of `0.7`, or `0.75` with a contextual term near the value.
+A strategy condition such as `confidence >= 0.75` leaves out those with no term near them.
 
 `LAST_4` and `TRUNCATE` count the spaces as characters, so they leave fewer digits of a spaced value
 visible: `LAST_4` keeps only the last two digits.

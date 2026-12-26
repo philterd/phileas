@@ -42,6 +42,9 @@ public class ItinFilter extends RegexFilter {
 
     private final boolean onlyValidRanges;
 
+    // The pattern for SSNs and ITINs side by side, one digit to a box.
+    private final FilterPattern spacedRunPattern;
+
     public ItinFilter(final FilterConfiguration filterConfiguration) {
         this(filterConfiguration, false);
     }
@@ -67,13 +70,28 @@ public class ItinFilter extends RegexFilter {
         final Pattern dottedPattern = Pattern.compile("(?<!\\w)" + IdentifierSeparators.dotted("9\\d{2}", "\\d{2}", "\\d{4}") + "(?!\\w)");
         final FilterPattern itin3 = new FilterPattern.FilterPatternBuilder(dottedPattern, IdentifierSeparators.DOTTED_CONFIDENCE).build();
 
+        // Several side by side, one digit to a box, as in the dependents table on Form 1040. See issue #678.
+        final FilterPattern itin4 = new FilterPattern.FilterPatternBuilder(IdentifierSeparators.SPACED_RUN, IdentifierSeparators.SPACED_RUN_CONFIDENCE).build();
+        this.spacedRunPattern = itin4;
+
         this.contextualTerms = new HashSet<>();
         this.contextualTerms.add("itin");
         this.contextualTerms.add("tin");
         this.contextualTerms.add("taxpayer");
         this.contextualTerms.add("tax");
 
-        this.analyzer = new Analyzer(contextualTerms, itin1, itin2, itin3);
+        this.analyzer = new Analyzer(contextualTerms, itin1, itin2, itin3, itin4);
+
+    }
+
+    /** Takes each ITIN from a run of SSNs and ITINs written one digit to a box, leaving the SSNs to the SSN filter. */
+    @Override
+    protected List<int[]> parts(final String input, final int characterStart, final int characterEnd,
+                                final FilterPattern filterPattern) {
+
+        return filterPattern == spacedRunPattern
+                ? IdentifierSeparators.spacedRunParts(input, characterStart, characterEnd, true)
+                : super.parts(input, characterStart, characterEnd, filterPattern);
 
     }
 
