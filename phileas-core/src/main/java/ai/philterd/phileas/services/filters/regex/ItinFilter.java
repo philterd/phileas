@@ -42,11 +42,22 @@ public class ItinFilter extends RegexFilter {
 
     private final boolean onlyValidRanges;
 
+    // The pattern for SSNs and ITINs side by side, one digit to a box.
+    private final FilterPattern spacedRunPattern;
+
+    // The pattern for ITINs that OCR spaced unevenly, or null when the text is not from OCR.
+    private final FilterPattern unevenPattern;
+
     public ItinFilter(final FilterConfiguration filterConfiguration) {
         this(filterConfiguration, false);
     }
 
     public ItinFilter(final FilterConfiguration filterConfiguration, final boolean onlyValidRanges) {
+        this(filterConfiguration, onlyValidRanges, false);
+    }
+
+    /** @param ocrText Whether the text came from OCR, so unevenly spaced ITINs after a label are detected too. */
+    public ItinFilter(final FilterConfiguration filterConfiguration, final boolean onlyValidRanges, final boolean ocrText) {
         super(FilterType.ITIN, filterConfiguration);
 
         this.onlyValidRanges = onlyValidRanges;
@@ -67,14 +78,40 @@ public class ItinFilter extends RegexFilter {
         final Pattern dottedPattern = Pattern.compile("(?<!\\w)" + IdentifierSeparators.dotted("9\\d{2}", "\\d{2}", "\\d{4}") + "(?!\\w)");
         final FilterPattern itin3 = new FilterPattern.FilterPatternBuilder(dottedPattern, IdentifierSeparators.DOTTED_CONFIDENCE).build();
 
+        // Several side by side, one digit to a box, as in the dependents table on Form 1040. See issue #678.
+        final FilterPattern itin4 = new FilterPattern.FilterPatternBuilder(IdentifierSeparators.SPACED_RUN, IdentifierSeparators.SPACED_RUN_CONFIDENCE).build();
+        this.spacedRunPattern = itin4;
+
         this.contextualTerms = new HashSet<>();
         this.contextualTerms.add("itin");
         this.contextualTerms.add("tin");
         this.contextualTerms.add("taxpayer");
         this.contextualTerms.add("tax");
 
-        this.analyzer = new Analyzer(contextualTerms, itin1, itin2, itin3);
+        // Unevenly spaced, only in text from OCR. Last, so a number another form matches keeps that form's confidence.
+        // See issue #679.
+        this.unevenPattern = ocrText ? UnevenDigits.itin() : null;
 
+        this.analyzer = ocrText ? new Analyzer(contextualTerms, itin1, itin2, itin3, itin4, unevenPattern)
+                : new Analyzer(contextualTerms, itin1, itin2, itin3, itin4);
+
+    }
+
+    /** Takes each ITIN from a run of SSNs and ITINs written one digit to a box, leaving the SSNs to the SSN filter. */
+    @Override
+    protected List<int[]> parts(final String input, final int characterStart, final int characterEnd,
+                                final FilterPattern filterPattern) {
+
+        return filterPattern == spacedRunPattern
+                ? IdentifierSeparators.spacedRunParts(input, characterStart, characterEnd, true)
+                : super.parts(input, characterStart, characterEnd, filterPattern);
+
+    }
+
+    @Override
+    protected boolean accepts(final String input, final int characterStart, final int characterEnd,
+                              final FilterPattern filterPattern) {
+        return filterPattern != unevenPattern || UnevenDigits.hasLabel(input, characterStart, characterEnd);
     }
 
     @Override
