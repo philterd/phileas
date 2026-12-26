@@ -54,6 +54,13 @@ public class Identifier extends AbstractFilter {
     @JsonAdapter(Validator.ValidatorAdapter.class)
     private Validator validator;
 
+    /**
+     * Cue words a value must follow to be identified, or null to identify every match of the pattern.
+     */
+    @SerializedName("cueWords")
+    @Expose
+    private List<String> cueWords;
+
     public List<IdentifierFilterStrategy> getIdentifierFilterStrategies() {
         return identifierFilterStrategies;
     }
@@ -92,6 +99,14 @@ public class Identifier extends AbstractFilter {
 
     public void setGroupNumber(int groupNumber) {
         this.groupNumber = groupNumber;
+    }
+
+    public List<String> getCueWords() {
+        return cueWords;
+    }
+
+    public void setCueWords(List<String> cueWords) {
+        this.cueWords = cueWords;
     }
 
     public Validator getValidator() {

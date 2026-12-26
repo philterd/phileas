@@ -35,16 +35,29 @@ public class IdentifierFilter extends RegexFilter {
 
     private final SpanValidator validator;
 
+    // The cue words a value must follow, or null to keep every match.
+    private final CueWords cueWords;
+
     public IdentifierFilter(FilterConfiguration filterConfiguration, String classification, String regex, boolean caseSensitive, int groupNumber) {
         this(filterConfiguration, classification, regex, caseSensitive, groupNumber, null);
     }
 
     public IdentifierFilter(FilterConfiguration filterConfiguration, String classification, String regex, boolean caseSensitive, int groupNumber, SpanValidator validator) {
+        this(filterConfiguration, classification, regex, caseSensitive, groupNumber, validator, null);
+    }
+
+    /**
+     * @param cueWords The cue words a value must follow within the window to be identified, or null to identify every
+     *                 match of the pattern.
+     * @throws IllegalArgumentException If the cue words are empty or one is blank.
+     */
+    public IdentifierFilter(FilterConfiguration filterConfiguration, String classification, String regex, boolean caseSensitive, int groupNumber, SpanValidator validator, List<String> cueWords) {
         super(FilterType.IDENTIFIER, filterConfiguration);
 
         // The classification is the label a strategy gets, e.g. for %l in a redaction format.
         this.classification = classification;
         this.validator = validator;
+        this.cueWords = cueWords == null ? null : cueWords(classification, cueWords);
 
         final Pattern pattern;
 
@@ -69,6 +82,14 @@ public class IdentifierFilter extends RegexFilter {
 
         final List<Span> rawSpans = findSpans(contextService, policy, analyzer, input, context);
 
+        if(cueWords != null) {
+            for(final Span span : rawSpans) {
+                span.setCue(cueWords.nearestInPage(input, span.getCharacterStart(), windowSize));
+                // Every custom identifier has the same filter type, so the filter tells them apart.
+                span.setCueSource(this);
+            }
+        }
+
         // With no validator, every regex match is kept. With a validator, a match is kept only
         // if it passes (for example a checksum), so a generic identifier can reject format-valid
         // but invalid values.
@@ -86,6 +107,30 @@ public class IdentifierFilter extends RegexFilter {
 
         return new Filtered(context, spans);
 
+    }
+
+    @Override
+    protected boolean accepts(final String input, final int characterStart, final int characterEnd,
+                              final FilterPattern filterPattern) {
+        return cueWords == null || cueWords.nearestInPage(input, characterStart, windowSize) != null;
+    }
+
+    private static CueWords cueWords(final String classification, final List<String> cueWords) {
+
+        if(cueWords.isEmpty() || cueWords.stream().anyMatch(IdentifierFilter::isBlank)) {
+            throw new IllegalArgumentException("The identifier filter for " + classification + " has "
+                    + (cueWords.isEmpty() ? "an empty list of cueWords" : "a blank cue word")
+                    + ", which no value could follow.");
+        }
+
+        return new CueWords(List.of(), cueWords, false);
+
+    }
+
+    // The characters the PhiSQL compilers count as whitespace.
+    private static boolean isBlank(final String cueWord) {
+        return cueWord == null || cueWord.codePoints()
+                .allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c) || c == 0x85);
     }
 
 }
