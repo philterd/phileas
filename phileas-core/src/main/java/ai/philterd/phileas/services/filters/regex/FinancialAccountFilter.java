@@ -51,7 +51,7 @@ public class FinancialAccountFilter extends CueWordFilter {
             "loan #");
 
     /** The validated types that are set apart from the other digits in a run, and that an account number gives way to. */
-    public static final Set<FilterType> VALIDATED_TYPES = EnumSet.of(FilterType.CREDIT_CARD, FilterType.IBAN_CODE,
+    public static final Set<FilterType> VALIDATED_TYPES = Set.of(FilterType.CREDIT_CARD, FilterType.IBAN_CODE,
             FilterType.BANK_ROUTING_NUMBER);
 
     /**
@@ -264,59 +264,82 @@ public class FinancialAccountFilter extends CueWordFilter {
      */
     private List<int[]> validatedGroups(final String input, final List<Digits> groups) {
 
-        final List<int[]> found = new ArrayList<>();
-
         if(validatedFilters.isEmpty() || groups.isEmpty()) {
-            return found;
+            return List.of();
         }
-
-        final int runStart = groups.get(0).start();
-        final int runEnd = groups.get(groups.size() - 1).end();
 
         // The text the filters look in, widened to whole words so none of them sees a word boundary that is not there.
-        int from = Math.max(0, runStart - IBAN_REACH);
-        while(from > 0 && Character.isLetterOrDigit(input.charAt(from - 1))) {
-            from--;
-        }
-        int to = Math.min(input.length(), runEnd + IBAN_REACH);
-        while(to < input.length() && Character.isLetterOrDigit(input.charAt(to))) {
-            to++;
-        }
+        final int from = wordStart(input, Math.max(0, groups.get(0).start() - IBAN_REACH));
+        final int to = wordEnd(input, Math.min(input.length(), groups.get(groups.size() - 1).end() + IBAN_REACH));
 
+        final List<int[]> found = new ArrayList<>();
         // The spans are in order and do not overlap, so each search starts where the last one ended.
-        int first = 0;
+        int next = 0;
 
         for(final Span span : validatedSpans(input.substring(from, to))) {
-
-            final int spanStart = span.getCharacterStart() + from;
-            final int spanEnd = span.getCharacterEnd() + from;
-
-            while(first < groups.size() && groups.get(first).start() < spanStart) {
-                first++;
+            final int[] range = groupsIn(groups, next, span.getCharacterStart() + from, span.getCharacterEnd() + from);
+            if(range[1] > range[0]) {
+                found.add(range);
             }
-            int last = first;
-            while(last < groups.size() && groups.get(last).end() <= spanEnd) {
-                last++;
-            }
-
-            final boolean wholeGroups = (first == 0 || groups.get(first - 1).end() <= spanStart)
-                    && (last == groups.size() || groups.get(last).start() >= spanEnd);
-
-            if(last > first && wholeGroups) {
-                found.add(new int[]{first, last});
-                first = last;
-            }
-
+            next = range[1];
         }
+
+        return withoutShortRemainders(groups, found);
+
+    }
+
+    private static int wordStart(final String input, final int position) {
+        int start = position;
+        while(start > 0 && Character.isLetterOrDigit(input.charAt(start - 1))) {
+            start--;
+        }
+        return start;
+    }
+
+    private static int wordEnd(final String input, final int position) {
+        int end = position;
+        while(end < input.length() && Character.isLetterOrDigit(input.charAt(end))) {
+            end++;
+        }
+        return end;
+    }
+
+    /**
+     * The groups from an index on that lie between two positions in the text, as {@code {first, last + 1}} indexes. The
+     * two are the same when there are none, or when a position is inside a group.
+     */
+    private static int[] groupsIn(final List<Digits> groups, final int from, final int start, final int end) {
+
+        int first = from;
+        while(first < groups.size() && groups.get(first).start() < start) {
+            first++;
+        }
+
+        int last = first;
+        while(last < groups.size() && groups.get(last).end() <= end) {
+            last++;
+        }
+
+        final boolean cutAtStart = first > 0 && groups.get(first - 1).end() > start;
+        final boolean cutAtEnd = last < groups.size() && groups.get(last).start() < end;
+
+        return cutAtStart || cutAtEnd ? new int[]{first, first} : new int[]{first, last};
+
+    }
+
+    /** The ranges of groups without each one that leaves 1 to 5 digits before or after it. */
+    private static List<int[]> withoutShortRemainders(final List<Digits> groups, final List<int[]> ranges) {
 
         // Leaving one out only makes the parts next to it longer, so one pass is enough.
         final List<int[]> kept = new ArrayList<>();
+        int previous = 0;
 
-        for(int i = 0; i < found.size(); i++) {
-            final int previous = kept.isEmpty() ? 0 : kept.get(kept.size() - 1)[1];
-            final int following = i == found.size() - 1 ? groups.size() : found.get(i + 1)[0];
-            if(!isTooShort(groups.subList(previous, found.get(i)[0])) && !isTooShort(groups.subList(found.get(i)[1], following))) {
-                kept.add(found.get(i));
+        for(int i = 0; i < ranges.size(); i++) {
+            final int[] range = ranges.get(i);
+            final int following = i == ranges.size() - 1 ? groups.size() : ranges.get(i + 1)[0];
+            if(!isTooShort(groups.subList(previous, range[0])) && !isTooShort(groups.subList(range[1], following))) {
+                kept.add(range);
+                previous = range[1];
             }
         }
 

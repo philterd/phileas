@@ -27,75 +27,57 @@ import ai.philterd.phileas.services.anonymization.AnonymizationService;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.strategies.StandardFilterStrategy;
 import org.apache.commons.lang3.Strings;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 
-import java.util.List;
-
+/** How a financial account number the filter found is replaced. */
 public class FinancialAccountFilterStrategy extends StandardFilterStrategy {
-
-    private static final Logger LOGGER = LogManager.getLogger(FinancialAccountFilterStrategy.class);
-
-    private final FilterType filterType = FilterType.FINANCIAL_ACCOUNT;
 
     @Override
     public FilterType getFilterType() {
-        return filterType;
+        return FilterType.FINANCIAL_ACCOUNT;
     }
 
     @Override
     public boolean evaluateCondition(Policy policy, String context, String token, String[] window, String condition, double confidence) {
 
-        boolean conditionsSatisfied = false;
+        boolean satisfied = false;
 
-        final List<ParsedCondition> parsedConditions = ParserListener.getTerminals(condition);
+        // Every part of the condition must be satisfied.
+        for(final ParsedCondition part : ParserListener.getTerminals(condition)) {
 
-        for(ParsedCondition parsedCondition : parsedConditions) {
-
-            if(Strings.CI.equals(TOKEN, parsedCondition.getField())) {
-
-                conditionsSatisfied = evaluateTokenCondition(parsedCondition, token, window);
-
-            } else if(Strings.CI.equals(CONTEXT, parsedCondition.getField())) {
-
-                final String conditionContext = parsedCondition.getValue();
-
-                conditionsSatisfied = switch (parsedCondition.getOperator()) {
-                    case EQUALS -> (Strings.CI.equals("\"" + context + "\"", conditionContext));
-                    case NOT_EQUALS -> !(Strings.CI.equals("\"" + context + "\"", conditionContext));
-                    default -> conditionsSatisfied;
-                };
-
-            } else if(Strings.CI.equals(CONFIDENCE, parsedCondition.getField())) {
-
-                final double threshold = Double.parseDouble(parsedCondition.getValue());
-
-                conditionsSatisfied = switch (parsedCondition.getOperator()) {
-                    case GREATER_THAN -> (confidence > threshold);
-                    case LESS_THAN -> (confidence < threshold);
-                    case GREATER_THAN_EQUALS -> (confidence >= threshold);
-                    case LESS_THAN_EQUALS -> (confidence <= threshold);
-                    case EQUALS -> (confidence == threshold);
-                    case NOT_EQUALS -> (confidence != threshold);
-                    default -> conditionsSatisfied;
-                };
-
+            if(Strings.CI.equals(TOKEN, part.getField())) {
+                satisfied = evaluateTokenCondition(part, token, window);
+            } else if(Strings.CI.equals(CONTEXT, part.getField())) {
+                satisfied = compares(part, Strings.CI.equals("\"" + context + "\"", part.getValue()) ? 0 : 1);
+            } else if(Strings.CI.equals(CONFIDENCE, part.getField())) {
+                satisfied = compares(part, Double.compare(confidence, Double.parseDouble(part.getValue())));
             }
 
-            // Short-circuit if we have a failure.
-            if(!conditionsSatisfied) break;
+            if(!satisfied) {
+                return false;
+            }
 
         }
 
-        return conditionsSatisfied;
+        return satisfied;
 
+    }
+
+    /** Whether a comparison's result, negative, zero, or positive, satisfies a condition's operator. */
+    private static boolean compares(final ParsedCondition condition, final int comparison) {
+        return switch (condition.getOperator()) {
+            case EQUALS -> comparison == 0;
+            case NOT_EQUALS -> comparison != 0;
+            case GREATER_THAN -> comparison > 0;
+            case GREATER_THAN_EQUALS -> comparison >= 0;
+            case LESS_THAN -> comparison < 0;
+            case LESS_THAN_EQUALS -> comparison <= 0;
+            default -> false;
+        };
     }
 
     @Override
     public Replacement getReplacement(ContextService contextService, String label, String context, String token, String[] window, Crypto crypto, FPE fpe, AnonymizationService anonymizationService, FilterPattern filterPattern) throws Exception {
-
-        return getStandardReplacement(contextService, label, token, crypto, fpe, anonymizationService, filterType);
-
+        return getStandardReplacement(contextService, label, token, crypto, fpe, anonymizationService, getFilterType());
     }
 
 }

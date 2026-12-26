@@ -221,6 +221,29 @@ public class FinancialAccountEndToEndTest {
 
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "token == \"884122107\"                    | true",
+            "token == \"884122108\"                    | false",
+            "token startswith \"8841\"                 | true",
+            "context == \"context\"                    | true",
+            "context != \"context\"                    | false",
+            "context == \"other\"                      | false",
+            "context != \"other\"                      | true",
+            "confidence > 0.5                         | true",
+            "confidence < 0.5                         | false",
+            "confidence >= 0.9                        | true",
+            "confidence <= 0.9                        | true",
+            "confidence == 0.9                        | true",
+            "confidence != 0.9                        | false",
+            "confidence > 0.5 and context == \"other\" | false",
+            "confidence > 0.5 and context != \"other\" | true"
+    })
+    void aStrategyAppliesWhenItsConditionIsSatisfied(final String condition, final boolean applies) throws Exception {
+        final String policy = strategy("LAST_4", ", \"condition\": \"" + condition.replace("\"", "\\\"") + "\"");
+        Assertions.assertEquals(applies ? "Account 2107" : "Account 884122107", filter(policy, "Account 884122107").getFilteredText());
+    }
+
     @Test
     void lastFourAppliesToEachNumber() throws Exception {
         Assertions.assertEquals("Account {{{REDACTED-bank-routing-number}}} 2107",
@@ -258,8 +281,10 @@ public class FinancialAccountEndToEndTest {
     void longRunsOfDigitsAreFilteredInBoundedTime() throws Exception {
         for (final String unit : new String[]{"1 ", "1-", "1234 ", "111000025 ", "884122107-", "1"}) {
             final String run = unit.repeat(20000 / unit.length());
-            filter(WITH_ROUTING + ", \"ibanCode\": {}", "Account " + run);
-            filter(WITH_ROUTING + ", \"ibanCode\": {}", run);
+            // One unbroken run of digits is too long to be an account number, and 111000025 is a routing number.
+            Assertions.assertEquals(!unit.equals("1") && !unit.equals("111000025 "),
+                    found(WITH_ROUTING + ", \"ibanCode\": {}", "Account " + run).contains("financial-account"), unit);
+            Assertions.assertFalse(found(WITH_ROUTING + ", \"ibanCode\": {}", run).contains("financial-account"), unit);
         }
     }
 
