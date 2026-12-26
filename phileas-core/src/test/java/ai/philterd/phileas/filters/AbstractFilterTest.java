@@ -41,6 +41,7 @@ import ai.philterd.phileas.policy.filters.Itin;
 import ai.philterd.phileas.policy.filters.Npi;
 import ai.philterd.phileas.policy.filters.DeaNumber;
 import ai.philterd.phileas.policy.filters.Mbi;
+import ai.philterd.phileas.policy.filters.FinancialAccount;
 import ai.philterd.phileas.policy.filters.HealthPlanMemberId;
 import ai.philterd.phileas.policy.filters.MedicalRecordNumber;
 import ai.philterd.phileas.policy.filters.DeviceIdentifier;
@@ -83,6 +84,7 @@ import ai.philterd.phileas.services.strategies.rules.ItinFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.NpiFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.DeaNumberFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.MbiFilterStrategy;
+import ai.philterd.phileas.services.strategies.rules.FinancialAccountFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.HealthPlanMemberIdFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.MedicalRecordNumberFilterStrategy;
 import ai.philterd.phileas.services.strategies.rules.DeviceIdentifierFilterStrategy;
@@ -194,6 +196,9 @@ public abstract class AbstractFilterTest {
         Mbi mbi = new Mbi();
         mbi.setMbiFilterStrategies(List.of(new MbiFilterStrategy()));
 
+        FinancialAccount financialAccount = new FinancialAccount();
+        financialAccount.setFinancialAccountFilterStrategies(List.of(new FinancialAccountFilterStrategy()));
+
         HealthPlanMemberId healthPlanMemberId = new HealthPlanMemberId();
         healthPlanMemberId.setHealthPlanMemberIdFilterStrategies(List.of(new HealthPlanMemberIdFilterStrategy()));
 
@@ -275,6 +280,7 @@ public abstract class AbstractFilterTest {
         identifiers.setNpi(npi);
         identifiers.setDeaNumber(deaNumber);
         identifiers.setMbi(mbi);
+        identifiers.setFinancialAccount(financialAccount);
         identifiers.setHealthPlanMemberId(healthPlanMemberId);
         identifiers.setMedicalRecordNumber(medicalRecordNumber);
         identifiers.setDeviceIdentifier(deviceIdentifier);

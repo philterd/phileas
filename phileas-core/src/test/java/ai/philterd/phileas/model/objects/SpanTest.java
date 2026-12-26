@@ -770,6 +770,39 @@ public class SpanTest {
     }
 
     @Test
+    public void aSpanOutranksASpanItCoversWhole() {
+
+        final Span account = Span.make(8, 17, FilterType.FINANCIAL_ACCOUNT, "context", 0.9, "884122107", "***", "salt",
+                false, true, new String[0], 0);
+        account.setOutranks(Set.of(FilterType.SSN));
+        account.setYieldsTo(Set.of(FilterType.BANK_ROUTING_NUMBER));
+
+        final Span ssn = Span.make(8, 17, FilterType.SSN, "context", 0.95, "884122107", "***", "salt",
+                false, true, new String[0], 0);
+        Assertions.assertEquals(List.of(account), Span.dropYieldingSpans(List.of(ssn, account)));
+        Assertions.assertEquals(Set.of(FilterType.SSN), account.copy().getOutranks());
+
+        // Not one that extends past it, nor one of another type.
+        final Span longer = Span.make(4, 17, FilterType.SSN, "context", 0.95, "SSN 884122107", "***", "salt",
+                false, true, new String[0], 0);
+        Assertions.assertEquals(2, Span.dropYieldingSpans(List.of(longer, account)).size());
+        final Span npi = Span.make(8, 17, FilterType.NPI, "context", 0.95, "884122107", "***", "salt",
+                false, true, new String[0], 0);
+        Assertions.assertEquals(2, Span.dropYieldingSpans(List.of(npi, account)).size());
+
+        // A span that gives way to another outranks nothing.
+        final Span routing = Span.make(8, 17, FilterType.BANK_ROUTING_NUMBER, "context", 0.95, "884122107", "***", "salt",
+                false, true, new String[0], 0);
+        Assertions.assertEquals(List.of(ssn, routing), Span.dropYieldingSpans(List.of(ssn, account, routing)));
+
+        // Nor does one that changes no text.
+        final Span ignored = account.copy();
+        ignored.setIgnored(true);
+        Assertions.assertEquals(2, Span.dropYieldingSpans(List.of(ssn, ignored)).size());
+
+    }
+
+    @Test
     public void aSpanYieldsOnlyToASpanThatCoversItWhole() {
 
         final Span memberId = Span.make(10, 19, FilterType.HEALTH_PLAN_MEMBER_ID, "context", 0.9, "XJ4417203", "***",

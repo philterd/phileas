@@ -17,6 +17,7 @@ package ai.philterd.phileas.filters;
 
 import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Filtered;
+import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.services.anonymization.ItinAnonymizationService;
 import ai.philterd.phileas.services.filters.regex.ItinFilter;
 import ai.philterd.phileas.services.filters.regex.SsnFilter;
@@ -272,6 +273,57 @@ public class ItinFilterTest extends AbstractFilterTest {
             final Filtered grouped = filter(false).filter(contextService, getPolicy(), "context", PIECE, "itin " + itin + ".");
             Assertions.assertEquals(1, grouped.getSpans().size(), itin);
             Assertions.assertEquals(itin, grouped.getSpans().get(0).getText());
+        }
+
+    }
+
+    @Test
+    public void filterItinOneDigitToABoxInGroupsWithAnEnDash() throws Exception {
+
+        // Form W-7 prints an en dash between the groups of its ITIN and IRSN boxes.
+        // https://github.com/philterd/phileas/issues/687
+        final String itin = "9 6 8 \u2013 8 7 \u2013 7 7 2 1";
+        final String input = "ITIN " + itin + " IRSN";
+
+        final Filtered filtered = filter(false).filter(contextService, getPolicy(), "context", PIECE, input);
+        Assertions.assertEquals(1, filtered.getSpans().size());
+        Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 5, 5 + itin.length(), FilterType.ITIN));
+        Assertions.assertEquals(itin, filtered.getSpans().get(0).getText());
+
+        // The SSN filter leaves it to the ITIN filter.
+        Assertions.assertEquals(0, ssnFilter().filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size());
+
+        // An IRSN that begins with 9 has the same form, but its fourth and fifth digits can be outside the ITIN ranges.
+        final String irsn = "IRSN 9 5 7 \u2013 2 2 \u2013 6 7 8 3";
+        Assertions.assertEquals(1, filter(false).filter(contextService, getPolicy(), "context", PIECE, irsn).getSpans().size());
+        Assertions.assertEquals(0, filter(true).filter(contextService, getPolicy(), "context", PIECE, irsn).getSpans().size());
+
+        // Not when the gaps differ, or as part of a longer run.
+        for (final String other : List.of("9 6 8 \u2013 8 7 - 7 7 2 1", "9 6 8 \u2013 8 7 \u2013 7 7 2 1 4", "9 6 8 \u2013 8 7 \u2013 7 7 2")) {
+            Assertions.assertEquals(0, filter(false).filter(contextService, getPolicy(), "context", PIECE, "the values are " + other + " here.").getSpans().size(), other);
+        }
+
+    }
+
+    @Test
+    public void filterItinsSideBySideOneDigitToABox() throws Exception {
+
+        // https://github.com/philterd/phileas/issues/678
+        final String mixed = "5 1 2 4 8 7 3 2 9 9 1 2 7 0 1 2 3 4 2 1 7 4 5 6 8 0 3 9 1 2 9 3 1 2 3 5";
+
+        final Filtered filtered = filter(false).filter(contextService, getPolicy(), "context", PIECE, mixed);
+        Assertions.assertEquals(List.of("9 1 2 7 0 1 2 3 4", "9 1 2 9 3 1 2 3 5"), filtered.getSpans().stream().map(Span::getText).toList());
+        Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 18, 35, FilterType.ITIN));
+        Assertions.assertTrue(checkSpan(filtered.getSpans().get(1), 54, 71, FilterType.ITIN));
+        Assertions.assertEquals(0.70, filtered.getSpans().get(0).getConfidence(), 0.0001);
+
+        // onlyValidRanges applies to each value.
+        Assertions.assertEquals(List.of("9 1 2 7 0 1 2 3 4"),
+                filter(true).filter(contextService, getPolicy(), "context", PIECE, mixed).getSpans().stream().map(Span::getText).toList());
+
+        // Only SSNs, a value that fails an SSN check, and a run that does not divide.
+        for (final String input : List.of("5 1 2 4 8 7 3 2 9 2 1 7 4 5 6 8 0 3", "9 1 2 7 0 1 2 3 4 0 0 0 4 5 6 8 0 3", "9 1 2 7 0 1 2 3 4 9 1 2 7 0 1 2 3")) {
+            Assertions.assertEquals(0, filter(false).filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size(), input);
         }
 
     }

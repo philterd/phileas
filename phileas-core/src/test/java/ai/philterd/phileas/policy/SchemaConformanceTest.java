@@ -192,7 +192,7 @@ public class SchemaConformanceTest {
         column.getAsJsonObject("properties").getAsJsonObject("filterType").getAsJsonArray("enum")
                 .forEach(key -> keys.add(key.getAsString()));
 
-        Assertions.assertEquals(36, keys.size());
+        Assertions.assertEquals(37, keys.size());
         Assertions.assertEquals(keys, Tabular.COLUMN_FILTER_TYPES.keySet());
 
     }

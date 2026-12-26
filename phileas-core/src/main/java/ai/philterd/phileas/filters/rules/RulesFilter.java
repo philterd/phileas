@@ -244,8 +244,10 @@ public abstract class RulesFilter extends Filter {
 
                             }
 
-                            initialConfidence = applyContextualTerms(analyzer.getContextualTerms(), initialConfidence,
-                                    input, characterStart, characterEnd);
+                            if (filterPattern.usesContextualTerms()) {
+                                initialConfidence = applyContextualTerms(analyzer.getContextualTerms(), initialConfidence,
+                                        input, characterStart, characterEnd);
+                            }
 
                             // Get the window of words around the token.
                             final String[] window = getWindow(input, characterStart, characterEnd);

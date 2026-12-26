@@ -70,6 +70,7 @@ public class Tabular {
             Map.entry("driversLicense", FilterType.DRIVERS_LICENSE_NUMBER),
             Map.entry("ein", FilterType.EIN),
             Map.entry("emailAddress", FilterType.EMAIL_ADDRESS),
+            Map.entry("financialAccount", FilterType.FINANCIAL_ACCOUNT),
             Map.entry("firstName", FilterType.FIRST_NAME),
             Map.entry("healthPlanMemberId", FilterType.HEALTH_PLAN_MEMBER_ID),
             Map.entry("hospital", FilterType.HOSPITAL),

@@ -27,6 +27,7 @@ public class FilterPattern {
     private final boolean alwaysValid;
     private final int groupNumber;
     private final List<ConfidenceModifier> confidenceModifiers;
+    private final boolean contextualTerms;
 
     public static class FilterPatternBuilder {
 
@@ -37,6 +38,7 @@ public class FilterPattern {
         private boolean alwaysValid = false;
         private int groupNumber = 0;
         private List<ConfidenceModifier> confidenceModifiers;
+        private boolean contextualTerms = true;
 
         public FilterPatternBuilder(final Pattern pattern, final double initialConfidence) {
             this.pattern = pattern;
@@ -74,24 +76,34 @@ public class FilterPattern {
             return this;
         }
 
+        /** @param contextualTerms Whether a contextual term near a match raises its confidence. The default is true. */
+        public FilterPatternBuilder withContextualTerms(boolean contextualTerms) {
+            this.contextualTerms = contextualTerms;
+            return this;
+        }
+
         public FilterPattern build() {
-            return new FilterPattern(pattern, initialConfidence, format, classification, alwaysValid, groupNumber, confidenceModifiers);
+            return new FilterPattern(this);
         }
 
     }
 
-    private FilterPattern(final Pattern pattern, final double initialConfidence, final String format,
-                          final String classification, final boolean alwaysValid, final int groupNumber,
-                          final List<ConfidenceModifier> confidenceModifiers) {
+    private FilterPattern(final FilterPatternBuilder builder) {
 
-        this.pattern = pattern;
-        this.initialConfidence = initialConfidence;
-        this.format = format;
-        this.classification = classification;
-        this.alwaysValid = alwaysValid;
-        this.groupNumber = groupNumber;
-        this.confidenceModifiers = confidenceModifiers;
+        this.pattern = builder.pattern;
+        this.initialConfidence = builder.initialConfidence;
+        this.format = builder.format;
+        this.classification = builder.classification;
+        this.alwaysValid = builder.alwaysValid;
+        this.groupNumber = builder.groupNumber;
+        this.confidenceModifiers = builder.confidenceModifiers;
+        this.contextualTerms = builder.contextualTerms;
 
+    }
+
+    /** Whether a contextual term near a match raises its confidence. */
+    public boolean usesContextualTerms() {
+        return contextualTerms;
     }
 
     public boolean isAlwaysValid() {
