@@ -2,7 +2,16 @@
 
 ## Filter
 
-This filter identifies phone numbers extensions such as "x100" in text.
+This filter identifies phone number extensions such as `x100` and `ext. 100` in text. The span covers the keyword and the digits.
+
+| Form | Examples |
+|------|----------|
+| `ext`, `extn`, or `extension`, in any case, then optionally a `.`, then optionally a `:` or `#`, then optional spaces, then one to six digits | `ext. 1234`, `Ext.: 1234`, `ext#1234`, `extn 1234`, `extension: 1234` |
+| A lowercase `x` joined to any number of digits | `x1234` |
+
+An uppercase `X`, or an `x` set apart from the digits as in `x 1234`, is not detected, since it is often a model number (`X100`), a dose (`2 x 500 mg`), or a size (`1920 x 1080`). A keyword and its digits on separate lines are not detected.
+
+The filter does not check that a keyword refers to a phone, so other text of the same form is detected, such as the `extension 2` of `lease extension 2`.
 
 ### Required Parameters
 

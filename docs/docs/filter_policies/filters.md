@@ -60,7 +60,7 @@ Phileas uses several methods to identify person's names.
 | [National Provider Identifiers (NPI)](filters/common_filters/npi.md)             | Identifies US National Provider Identifiers such as `1234567893`                |
 | [Passport Numbers](filters/common_filters/passport-numbers.md)                | Identifies US passport numbers                                                  |
 | [Phone Numbers](filters/common_filters/phone-numbers.md)                      | Identifies phone numbers                                                        |
-| [Phone Number Extensions](filters/common_filters/phone-number-extensions.md)  | Identifies phone numbers                                                        |
+| [Phone Number Extensions](filters/common_filters/phone-number-extensions.md)  | Identifies phone number extensions such as `x1234` and `ext. 1234`              |
 | [Sections](filters/common_filters/sections.md)                                | Identifies sections in text denoted by                                          |
 | [Social Security Numbers (SSN)](filters/common_filters/ssns-and-tins.md)      | Identifies US Social Security Numbers such as `123-45-6789`                     |
 | [States](filters/locations/states.md)                                         | Identifies US state names                                                       |
