@@ -8,20 +8,36 @@ A value in the form `NN-NNNNNNN` (two digits, a hyphen, then seven digits) is an
 
 An SSN-shaped value beginning with 9 is never reported by this filter. Those values are Individual Taxpayer Identification Numbers; use the [ITIN filter](itin.md) to detect them.
 
+The filter's contextual terms are `ssn`, `social security`, and `ssid`. A value with one of them nearby has a confidence `0.05` higher (see [Filters](../../filters.md)). For how a value that the [Canadian SIN filter](canada-sin.md) also matches is reported, see that page.
+
 ### Separators
 
-Between the digit groups of an SSN the filter accepts a hyphen, a single horizontal whitespace
-character (a space, a tab, or a non-breaking space), or nothing at all. In place of the ASCII
-hyphen it also accepts the soft hyphen (U+00AD), the dashes U+2010 through U+2015 (which include
-the non-breaking hyphen U+2011), the minus sign (U+2212), and the small and fullwidth hyphen-minus
-forms (U+FE58, U+FE63, U+FF0D).
+Between the digit groups of an SSN the filter accepts a hyphen, a dot, a single horizontal
+whitespace character (a space, a tab, or a non-breaking space), or nothing at all. In place of the
+ASCII hyphen it also accepts the soft hyphen (U+00AD), the dashes U+2010 through U+2015 (which
+include the non-breaking hyphen U+2011), the minus sign (U+2212), and the small and fullwidth
+hyphen-minus forms (U+FE58, U+FE63, U+FF0D). A hyphen may have horizontal whitespace before it, after
+it, or both, as in `123 - 45 - 6789`, which OCR output often gives.
 
-Both separators must be the same kind: both hyphens, both single whitespace characters, or both
-absent. So `123-45-6789`, `123 45 6789`, and `123456789` are detected, but `123-456789`,
-`12345-6789`, and `123 45-6789` are not. This keeps a ZIP+4 code such as `52168-1208` from being
-reported as an SSN. The two hyphens may be different hyphen characters, such as an ASCII hyphen
-and a non-breaking hyphen. The [ITIN](itin.md) and [Canadian SIN](canada-sin.md) filters follow
-the same rule.
+Both separators must be the same kind: both hyphens, both dots, both single whitespace characters,
+or both absent. So `123-45-6789`, `123 - 45 - 6789`, `123.45.6789`, `123 45 6789`, and `123456789`
+are detected, but `123-456789`, `12345-6789`, `123 45-6789`, and `123.45-6789` are not. This keeps a
+ZIP+4 code such as `52168-1208` from being reported as an SSN. The two hyphens may be different
+hyphen characters, such as an ASCII hyphen and a non-breaking hyphen. The [ITIN](itin.md) and
+[Canadian SIN](canada-sin.md) filters follow the same rule.
+
+A dotted identifier may not be part of a longer run of dotted numbers, such as an IP address or a
+version string: `123.45.6789` in `10.123.45.6789` or `123.45.6789.1` is not detected. A period that
+ends a sentence is not part of the span. Slashes are not accepted between groups, because digit
+groups joined by slashes are far more often dates, fractions, or case and reference numbers.
+
+Ordinary numbers can take a dotted identifier's shape, so a dotted value has a confidence of `0.7`
+instead of the `0.9` of the forms with hyphens, with a single space, or with nothing between the
+groups. A contextual term near it, such as an `SSN` label, raises it by `0.05` to `0.75`. The lower
+confidence does not stop a dotted value from being redacted: a strategy without a condition applies
+whatever the confidence (see [Filter Strategy Conditions](../../filter_strategies.md#filter-strategy-conditions)).
+A strategy with the condition `confidence >= 0.75` redacts a dotted value only when a term is near it,
+and still redacts the other forms.
 
 An identifier wrapped across a line break is detected when the break follows a hyphen:
 
@@ -45,6 +61,45 @@ The following are not detected:
 When `splitting` is enabled with the `newline` method, a wrapped identifier falls across two pieces
 and is not detected at the default `overlap` of `0`. Set an `overlap` at least as long as the
 identifier to keep it detectable.
+
+### SSNs written together
+
+Two or more SSNs written with nothing between them, such as `123-45-6789123-45-6789`,
+`123456789456789012`, or `123-45-6789456789012`, are each reported as their own span, so the text
+becomes `{{{REDACTED-ssn}}}{{{REDACTED-ssn}}}`. A strategy that derives the replacement from the value,
+such as `HMAC_SHA256_REPLACE`, gives each SSN its own replacement, the same one it gets when written on
+its own. Up to eight SSNs in a row are detected this way. A longer run, or one that does not divide
+into whole SSNs, such as `123-45-67891`, is not detected, so no fragment of it is reported as an SSN.
+
+### One digit to a box
+
+The SSN fields on Form 1040 are combs, one digit to a box, so the text of a filled form reads
+`5 1 2 4 8 7 3 2 9`. Nine digits with one horizontal whitespace character (a space, a tab, or a
+non-breaking space) between each are detected, with the same exclusions: an area of `0 0 0` or
+`6 6 6` or one beginning with `9`, a group of `0 0`, and a serial of `0 0 0 0`. The span covers the
+nine digits and the spaces between them. A match may not be part of a longer run of digits written
+this way, so eight or ten such digits produce no span. A form may print the boxes in groups of 3, 2,
+and 4, so the two gaps between the groups may instead be two or three spaces, or a hyphen with or
+without a space on each side, as in `5 1 2  4 8  7 3 2 9` or `5 1 2 - 4 8 - 7 3 2 9`, as long as both
+gaps are the same. Digits with a wider gap anywhere else are not joined. So an SSN whose text runs into another single
+digit, such as a box number that follows it on a Form W-2 (`5 1 2 4 8 7 3 2 9 1 Wages`) or a second
+comb field after one space, is not detected. The [ITIN filter](itin.md)
+detects nine such digits beginning with 9 the same way.
+
+In a PDF, the digits of a comb are read as one line of spaced digits when the space between each digit and the next is
+no more than 1.5 em, 1.5 times the digits' font size, so the SSN is detected and redacted across all nine boxes. Where
+the space is wider, as with small digits in wide boxes or extra space between groups of boxes, the digits are read as
+separate pieces (see [How a PDF's Text Is Read](../../pdf.md#how-a-pdfs-text-is-read)), so the SSN may not be detected.
+
+Any nine single digits written this way match, such as a row of scores in a table, so these spans
+have a confidence of `0.75` instead of the `0.9` of the forms with hyphens, with a single space, or
+with nothing between the groups. A strategy condition can tell them apart: a strategy with the
+condition `confidence >= 0.9` applies only to those forms. A contextual term near a value, such as an
+`SSN` label, raises its confidence by `0.05` (see [Filters](../../filters.md)), to `0.8` for this
+form, so such a condition still leaves an SSN written one digit to a box in a form field unredacted.
+
+`LAST_4` and `TRUNCATE` count the spaces as characters, so they leave fewer digits of a spaced value
+visible: `LAST_4` keeps only the last two digits.
 
 ### Required Parameters
 
@@ -75,6 +130,7 @@ See [Filter Strategies](#filter-strategies) for details.
 | `STATIC_REPLACE`      | Replace the sensitive text with a given value.                                                                      |
 | `CRYPTO_REPLACE`      | Replace the sensitive text with its encrypted value.                                                                |
 | `HASH_SHA256_REPLACE` | Replace the sensitive text with its SHA256 hash value.                                                              |
+| `HMAC_SHA256_REPLACE` | Replace the sensitive text with its keyed HMAC-SHA256 hash. See [HMAC_SHA256_REPLACE](../../filter_strategies.md#hmac). |
 | `FPE_ENCRYPT_REPLACE` | Replace the sensitive text with a value generated by [format-preserving encryption](../../filter_strategies.md#fpe) (FPE) |
 | `LAST_4`              | Replace the sensitive text with just the last four characters of the text.                                          |
 

@@ -4,9 +4,13 @@
 
 This filter identifies zip codes in text.
 
-Please note that the information used to map a zip code to a population is derived from publicly available USA census
-data. While population mapping to zip code may be near the actual numbers it will most likely not be exact. Please use
-the `POPULATION` conditional with this in mind.
+Five digits joined by a hyphen to a letter or digit before them, as in a case number such as `2026-00847` or a reference code such as `FR-48213`, are part of a longer identifier and are not identified as a zip 
+code. Both zip codes of a range such as `02116-02118` are still identified. Five digits right after a digit and a period, such as the `14159` of `3.14159`, are the decimal places of a number and are not identified as a zip code. A zip code after a period with no digit before it, as in `Ship to Apt. 90210`, is still identified. 
+
+The extension of a ZIP+4 code may follow the ASCII hyphen, a Unicode hyphen (U+2010, U+2011, or U+2012), the minus sign, the soft hyphen, the small or fullwidth hyphen-minus, or an en dash, as in `02116–1234`. Four digits after a space, as in `02116 1234`, are not part of the zip code, since they are more often another number, such as a year or a count.
+
+Please note that the information used to map a zip code to a population is derived from publicly available 2020 US Census data. This bundled population data is an approximation and will most likely not be exact.
+Please use the `SAFE_HARBOR` strategy and the `POPULATION` conditional with this in mind.
 
 ### Required Parameters
 
@@ -42,23 +46,41 @@ See [Filter Strategies](#filter-strategies) for details.
 | `STATIC_REPLACE`      | Replace the sensitive text with a given value.                                                                                                                                         |
 | `CRYPTO_REPLACE`      | Replace the sensitive text with its encrypted value.                                                                                                                                   |
 | `HASH_SHA256_REPLACE` | Replace the sensitive text with its SHA256 hash value.                                                                                                                                 |
+| `HMAC_SHA256_REPLACE` | Replace the sensitive text with its keyed HMAC-SHA256 hash. See [HMAC_SHA256_REPLACE](../../filter_strategies.md#hmac).                                                                |
 | `TRUNCATE`            | Replace the sensitive text by removing everything except `x` characters. (Set the number of characters to leave, from 1 to 4, using the `truncateLeaveCharacters` parameter of the filter strategy.) |
 | `ZERO_LEADING`        | Replace the sensitive text by zeroing the first 3 digits.                                                                                                                              |
+| `SAFE_HARBOR`         | Apply the HIPAA Safe Harbor zip code rule: keep the first 3 digits when the population for those 3 digits is greater than 20,000, and replace the zip code with `000` otherwise.       |
 
 ### Conditions
 
 Each filter strategy may have one condition. See [Conditions](#conditions) for details.
 
-Please note that the information used to map a zip code to a population is derived from publicly available USA census
-data. While population mapping to zip code may be near the actual numbers it will most likely not be exact. Please use
-the `POPULATION` conditional with this in mind.
+Please note that the information used to map a zip code to a population is derived from publicly available 2020 US
+Census data and is an approximation. Please use the `POPULATION` conditional with this in mind.
 
 | Conditional  | Description                                                              | Operators                          |
 |--------------|--------------------------------------------------------------------------|------------------------------------|
 | `TOKEN`      | Compares the value of the sensitive text.                                | `==`, `!=`, `startswith`           |
+| `TOKEN`      | Whether the zip code's address is residential or organizational. See below. | `is`, `is not`                  |
 | `CONTEXT`    | Compares the filtering context.                                          | `==` , `!=`                        |
 | `CONFIDENCE` | Compares the confidence in the sensitive text against a threshold value. | `<` , `<=`, `>` , `>=`, `==`, `!=` |
-| `POPULATION` | Compares the population of the zip code against the 2010 census values.  | `<` , `<=`, `>` , `>=`, `==`, `!=` |
+| `POPULATION` | Compares the population of the zip code against the 2020 US Census values, with a whole number up to 2147483647. A larger number refuses the policy when it is loaded. | `<` , `<=`, `>` , `>=`, `==`, `!=` |
+
+#### Differentiating Between Home and Business Addresses
+
+A zip code is `residential`, `organizational`, or `role-unknown`, as in `token is "organizational"`. It has the class of
+the [street address](street-address.md#differentiating-between-home-and-business-addresses) before it, when exactly one
+street address ends within the filter's `windowSize` words before the zip code. Otherwise it is `role-unknown`. Cue words
+around the zip code itself are not looked for.
+
+The street address is found whether or not the policy redacts street addresses, and its class is decided with the
+`streetAddress` filter's `classCues`, `windowSize`, and
+[`classifications`](street-address.md#asking-a-decision-model), even when that filter is disabled. A street address and
+its zip code are sent to a decision model once, and the zip code's span in the explain output has the street address's
+`classDecision`.
+
+The street address must be in the text around the zip code. In a PDF, that is the zip code's column on its page, across
+lines and paragraphs, so a zip code on the line below its street address takes the address's class.
 
 ## Example Policy
 

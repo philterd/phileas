@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "implementation": "phileas",
+  "corpus_version": "0.2.0",
+  "known_failures": []
+}

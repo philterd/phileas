@@ -8,7 +8,7 @@ A `MAP_REPLACE` strategy resolves a replacement in this order:
 2. **Generator.** If the value is not in the table and a `generator` is configured, the generator produces a replacement, which is validated before use (see [Generator output validation](#generator-output-validation)).
 3. **Fallback strategy.** If the value is not in the table and no generator produces an accepted value (none is configured, or it fails, times out, or returns invalid or rejected output), the strategy's `fallbackStrategy` is applied. A detected value is never left in the clear.
 
-Within a `CONTEXT`-scoped strategy (`replacementScope` set to `CONTEXT`), a repeated value resolves to the same replacement it received earlier in the context, and the generator is not invoked again for it.
+A repeated value resolves to the same replacement it received earlier, and the generator is not invoked again for it: within one document for the same replacement rule with the default `replacementScope` of `DOCUMENT`, and across the documents filtered in the same context with `CONTEXT`. See [replacement scope](../filter_policies/filter_strategies.md#replacement-scope).
 
 ## Lookup table
 
@@ -34,7 +34,7 @@ By default keys are matched case-insensitively. Set `caseSensitive` to `true` to
 
 ## Fallback strategy
 
-`fallbackStrategy` is a terminal strategy (`REDACT`, `RANDOM_REPLACE`, `STATIC_REPLACE`, `CRYPTO_REPLACE`, `FPE_ENCRYPT_REPLACE`, `HASH_SHA256_REPLACE`, `LAST_4`, `MASK`, `TRUNCATE`, or `ABBREVIATE`) applied to values that are absent from the lookup table. It defaults to `REDACT`. The fallback reuses the same strategy's other properties (for example `staticReplacement` for `STATIC_REPLACE`, or `maskCharacter` for `MASK`).
+`fallbackStrategy` is a terminal strategy (`REDACT`, `RANDOM_REPLACE`, `STATIC_REPLACE`, `CRYPTO_REPLACE`, `FPE_ENCRYPT_REPLACE`, `HASH_SHA256_REPLACE`, `HMAC_SHA256_REPLACE`, `LAST_4`, `MASK`, `TRUNCATE`, or `ABBREVIATE`) applied to values that are absent from the lookup table. It defaults to `REDACT`. The fallback reuses the same strategy's other properties (for example `staticReplacement` for `STATIC_REPLACE`, or `maskCharacter` for `MASK`).
 
 ## Generators
 
@@ -84,3 +84,5 @@ Because a generator's output is not fixed in advance, each generated value is va
 * is found, when re-scanned against the policy's filters, to contain detectable sensitive information.
 
 The re-scan runs the same policy's filters over the generated value, so a generator that reintroduces sensitive information (for example returning text that itself contains an email address) is rejected rather than used. This helps prevent a generator from leaving a value effectively unredacted or introducing new sensitive information into the output. Detection is probabilistic; validate output against your own data.
+
+If the re-scan itself fails, for example because one of the policy's patterns exceeds the `regex.timeout.ms` [setting](../settings.md#advanced-settings) on the generated value, the value is rejected as well, and a warning is logged with the reason. A regular expression failure is given by the filter type, or by the ignored pattern's `name` or position, and whether the pattern ran out of time or overflowed the stack; any other failure by the exception's class. The warning quotes neither the pattern, which can hold personal data such as names, nor the generated value.

@@ -1,0 +1,61 @@
+name: regression
+
+# Runs tests across the base branch and the pull request in both directions, to find changes in what Phileas detects
+# or how it redacts that the pull request's own tests would not show. Results are in each job's summary.
+# See CONTRIBUTING.md.
+#
+# Both jobs also run again when labels change, so that adding or removing behavior-change-approved updates the result.
+# They run in full rather than being skipped on other label changes: GitHub counts a skipped job as passing for a
+# required check, so a skip would let any label clear a failure.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+# A new push to the pull request cancels the run for the previous one.
+concurrency:
+  group: regression-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  base-tests-on-pr:
+    # Fails when the base version of an existing test the pull request changes fails against the pull request's code,
+    # unless a maintainer has approved the changes it lists with the behavior-change-approved label.
+    name: existing tests on PR code
+    runs-on: ubuntu-latest
+    steps:
+      # The pull request's merge commit and its two parents: HEAD^1 is the base it merges into.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: maven
+      - name: Run the base version of each changed test against the pull request
+        env:
+          APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'behavior-change-approved') }}
+        run: .github/scripts/base-tests-on-pr.sh
+
+  new-tests-on-base:
+    # Reports, without failing, the pull request's new and changed tests that fail on the base code. One that expects
+    # no span where the base code finds one is marked LESS REDACTION.
+    name: new tests on base code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: maven
+      - name: Run the pull request's new and changed tests against the base code
+        # The script checks out the base commit, which may not have the scripts, so it runs from a copy.
+        run: |
+          cp -R .github/scripts "$RUNNER_TEMP/scripts"
+          "$RUNNER_TEMP/scripts/new-tests-on-base.sh"

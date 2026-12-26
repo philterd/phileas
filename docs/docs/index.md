@@ -14,7 +14,7 @@ Phileas releases are published to [Maven Central](https://central.sonatype.com/a
 <dependency>
   <groupId>ai.philterd</groupId>
   <artifactId>phileas</artifactId>
-  <version>4.5.0</version>
+  <version>4.6.0</version>
 </dependency>
 ```
 
@@ -37,11 +37,13 @@ To track the latest development build, depend on the current `-SNAPSHOT` version
 <dependency>
   <groupId>ai.philterd</groupId>
   <artifactId>phileas</artifactId>
-  <version>4.6.0-SNAPSHOT</version>
+  <version>4.7.0-SNAPSHOT</version>
 </dependency>
 ```
 
 Snapshots are development builds: they are mutable and are periodically pruned, so pin a release version for anything you need to reproduce.
+
+`ai.philterd:phileas` includes text and PDF redaction. See [Modules](modules.md) for the other artifacts.
 
 ### Quick Start
 
@@ -68,7 +70,7 @@ A `PlainTextFilterService` is safe to call concurrently: `filter()` may be invok
 
 #### Usage Examples
 
-The [PlainTextFilterServiceTest](https://github.com/philterd/phileas/blob/main/src/test/java/ai/philterd/phileas/services/PlainTextFilterServiceTest.java) and [EndToEndTests](https://github.com/philterd/phileas/blob/main/src/test/java/ai/philterd/phileas/services/EndToEndTests.java) test classes have examples of how to configure Phileas and filter text.
+The [PlainTextFilterServiceTest](https://github.com/philterd/phileas/blob/main/phileas-core/src/test/java/ai/philterd/phileas/services/PlainTextFilterServiceTest.java) and [EndToEndTests](https://github.com/philterd/phileas/blob/main/phileas-core/src/test/java/ai/philterd/phileas/services/EndToEndTests.java) test classes have examples of how to configure Phileas and filter text.
 
 #### Redacting many texts efficiently (prepared policy)
 
@@ -123,4 +125,4 @@ BinaryDocumentFilterResult result = filterService.filter(policy, context, body, 
 
 The `policy` is a `Policy` deserialized from JSON. (See below for more about policies.) The `context` is an arbitrary value you can use to uniquely identify the document being filtered. The `body` is the PDF document bytes. The last argument is the output `MimeType`.
 
-The `result` contains the redacted document along with information about the identified sensitive information.
+The `result` contains the redacted document along with information about the identified sensitive information. To apply different policies to different pages, see [PDF Redaction](filter_policies/pdf.md#different-policies-for-different-pages).

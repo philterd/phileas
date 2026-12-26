@@ -5,6 +5,18 @@ edit_uri: '?query=docs/docs/'
 copyright: Copyright 2024 Philterd, LLC
 site_author: philterd
 site_description: User guide for Phileas, the open source PII/PHI redaction engine.
+# A warning, such as a broken link or anchor, fails the build. Run `mkdocs serve --no-strict` to keep
+# previewing while a page has one.
+strict: true
+validation:
+  # Some pages, such as each filter's, are reached from links rather than the nav.
+  omitted_files: info
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+markdown_extensions:
+  # Lets a heading set its own anchor, as in `### Heading {id="hmac"}`.
+  - attr_list
 theme:
   name: material
   locale: en
@@ -12,6 +24,7 @@ theme:
     primary: red
 nav:
   - Home: index.md
+  - Modules: modules.md
   - Deidentification:
     - 'Bucketing': 'deidentification/bucketing.md'
     - 'Date Shifting': 'deidentification/date-shifting.md'
@@ -23,9 +36,20 @@ nav:
     - 'Ignoring Sensitive Information': 'filter_policies/ignoring_sensitive_information.md'
     - 'Sample Filter Policies': 'filter_policies/sample_filter_policies.md'
     - 'Known Limitations': 'filter_policies/limitations.md'
+  - 'PDF Redaction': filter_policies/pdf.md
+  - 'Word and Excel Redaction': word_and_excel.md
+  - 'CSV Redaction': csv.md
+  - 'RTF Redaction': rtf.md
+  - 'Email Redaction': email.md
   - 'Other Features':
     - 'Anonymization': 'other_features/anonymization.md'
     - 'Span Disambiguation': 'other_features/span_disambiguation.md'
+  - 'Local PhEye Inference':
+    - 'Overview': 'local_inference/index.md'
+    - 'How It Works': 'local_inference/how-it-works.md'
+    - 'Model Directory': 'local_inference/model-directory.md'
+    - 'Configuration': 'local_inference/configuration.md'
+    - 'Limitations and Accuracy': 'local_inference/limitations.md'
   - Settings: settings.md
 extra:
   version:
