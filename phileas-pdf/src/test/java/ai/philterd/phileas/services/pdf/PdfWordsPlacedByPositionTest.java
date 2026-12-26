@@ -50,6 +50,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Properties;
 import java.util.stream.Stream;
@@ -130,6 +131,55 @@ public class PdfWordsPlacedByPositionTest {
         final BufferedImage page = render(result.getDocument(), 0);
         Assertions.assertEquals(1.0, darkFraction(page, area(glyphs.get(3), glyphs.get(11))), 0.0, "a digit is visible");
         Assertions.assertTrue(darkFraction(page, area(glyphs.get(0), glyphs.get(2))) < 0.5, "the label is covered");
+
+    }
+
+    @Test
+    public void ssnsInSideBySideCombsAreEachRedacted() throws Exception {
+
+        // Laid out as the dependents table on Form 1040: 8 pt digits, 11.85 pt apart in a field and 13.6 pt between
+        // fields, so the four fields read as one line. https://github.com/philterd/phileas/issues/678
+        final List<String> values = List.of("5 1 2 4 8 7 3 2 9", "2 1 7 4 5 6 8 0 3", "9 1 2 7 0 1 2 3 4", "4 0 3 6 1 7 7 7 2");
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (PDDocument document = new PDDocument()) {
+            final PDPage page = new PDPage();
+            document.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                float x = 100;
+                for (final String value : values) {
+                    for (final String digit : value.split(" ")) {
+                        content.beginText();
+                        content.setFont(font(), 8);
+                        content.newLineAtOffset(x, 700);
+                        content.showText(digit);
+                        content.endText();
+                        x += 11.85f;
+                    }
+                    x += 1.75f;
+                }
+            }
+            document.save(out);
+        }
+        final byte[] input = out.toByteArray();
+
+        Assertions.assertEquals(List.of(String.join(" ", values)),
+                new PdfTextExtractor().getLines(input).stream().map(PdfLine::getText).toList());
+
+        final BinaryDocumentFilterResult result = service().filter(
+                new Gson().fromJson("{\"identifiers\": {\"ssn\": {}, \"itin\": {}}}", Policy.class),
+                "context", input, MimeType.APPLICATION_PDF);
+        Assertions.assertEquals(List.of("ssn", "ssn", "itin", "ssn"), result.getExplanation().appliedSpans().stream()
+                .sorted(Comparator.comparing(Span::getCharacterStart)).map(span -> span.getFilterType().getType()).toList());
+        Assertions.assertEquals(values, result.getExplanation().appliedSpans().stream()
+                .sorted(Comparator.comparing(Span::getCharacterStart)).map(Span::getText).toList());
+
+        // Every box of each value is covered.
+        final List<TextPosition> glyphs = glyphs(input).stream().filter(g -> !g.getUnicode().isBlank()).toList();
+        Assertions.assertEquals(36, glyphs.size());
+        final BufferedImage page = render(result.getDocument(), 0);
+        for (final TextPosition glyph : glyphs) {
+            Assertions.assertEquals(1.0, darkFraction(page, area(glyph, glyph)), 0.0, "the digit at " + glyph.getX() + " is visible");
+        }
 
     }
 
