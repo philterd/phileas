@@ -4,7 +4,26 @@
 
 This filter identifies US Employer Identification Numbers (EIN), the federal tax ID, in the canonical form `NN-NNNNNNN` (two digits, a hyphen, then seven digits) such as `12-3456789`.
 
-Only the hyphenated form, and the same form with a dot in place of the hyphen (`12.3456789`), is detected. A bare nine-digit run is ambiguous with an SSN and is not claimed as an EIN; the separator after the second digit is what distinguishes an EIN from an SSN (whose canonical form hyphenates after the third and fifth digits). This is the only filter that detects the `NN-NNNNNNN` form: the [SSN filter](ssns-and-tins.md) does not, so a policy must enable `ein` to detect EINs.
+The hyphenated form, and the same form with a dot in place of the hyphen (`12.3456789`), is detected with or without a cue word. The form with a space (`12 3456789`) or no separator (`123456789`) is detected only [after a cue word](#cue-words), because nine digits on their own could be an SSN. The separator after the second digit is what distinguishes an EIN from an SSN (whose canonical form hyphenates after the third and fifth digits). This is the only filter that detects the `NN-NNNNNNN` form: the [SSN filter](ssns-and-tins.md) does not, so a policy must enable `ein` to detect EINs.
+
+### Cue Words
+
+An EIN written with one horizontal whitespace character (a space, a tab, or a no-break space) in place of the hyphen, or with no separator, is detected only when one of these cue words comes within `windowSize` words before it (by default `5`):
+
+* `EIN`, `FEIN`, `TIN`
+* `Employer Identification`, `Employer ID`
+* `Tax Identification`, `Tax ID`, `TaxID`, `Tax-ID`
+* `Taxpayer Identification`, `Taxpayer ID`
+
+Cue words match whole words without regard to case, may be followed by punctuation, and match as part of a longer label, so `Employer Identification Number: 82 1234567` and `Federal Tax ID No. 821234567` are detected. A cue word after the number does not count, and `Employer` or `Tax` alone is not a cue word.
+
+A number with no separator is not detected as an EIN when a label for another nine-digit identifier is nearer before it than the cue word: `SSN`, `Social Security`, `SSID`, `ITIN`, `SIN`, `Social Insurance`, `routing`, or `passport`. When the `ein` and `ssn` filters are both enabled, `EIN 821234567` and `SSN or EIN 821234567` are reported as `ein`, and `SSN 821234567` and `EIN or SSN 821234567` as `ssn`. With no cue word, the number is reported as `ssn`. A nearer label does not rule out the form with a space, whose grouping is an EIN's.
+
+When the `bankRoutingNumber` filter is also enabled, a number with no separator that passes the routing number checksum is reported as `bank-routing-number`, even after an EIN cue word.
+
+A number with no separator that begins with 9 has the shape of an ITIN. Its confidence as an EIN is `0.85` instead of `0.9`, so when the `itin` filter is also enabled `TIN 912701234` is reported as `itin`, and `EIN 912701234` as `ein`.
+
+A cue word can belong to a different value, so another nine-digit number within `windowSize` words after one can be reported as an EIN.
 
 ### Separators
 

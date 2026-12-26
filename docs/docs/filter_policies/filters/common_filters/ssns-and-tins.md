@@ -4,7 +4,7 @@
 
 This filter identifies US Social Security Numbers (SSN) such as `123-45-6789` and `123456789` in text.
 
-A value in the form `NN-NNNNNNN` (two digits, a hyphen, then seven digits) is an Employer Identification Number and is not reported by this filter; use the [EIN filter](ein.md) to detect it.
+A value in the form `NN-NNNNNNN` (two digits, a hyphen, then seven digits) is an Employer Identification Number and is not reported by this filter; use the [EIN filter](ein.md) to detect it. When both filters are enabled, nine digits with no separator are reported as an EIN after a cue word such as `EIN` or `Tax ID`, unless an SSN label is nearer. See [Cue Words](ein.md#cue-words).
 
 An SSN-shaped value beginning with 9 is never reported by this filter. Those values are Individual Taxpayer Identification Numbers; use the [ITIN filter](itin.md) to detect them.
 

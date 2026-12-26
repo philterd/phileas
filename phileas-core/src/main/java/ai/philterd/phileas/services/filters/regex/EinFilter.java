@@ -17,6 +17,7 @@ package ai.philterd.phileas.services.filters.regex;
 
 import ai.philterd.phileas.filters.FilterConfiguration;
 import ai.philterd.phileas.filters.rules.regex.RegexFilter;
+import ai.philterd.phileas.model.filtering.Cue;
 import ai.philterd.phileas.model.filtering.FilterPattern;
 import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.Filtered;
@@ -36,10 +37,13 @@ import java.util.regex.Pattern;
  *
  * <p>This is the only filter that detects the {@code NN-NNNNNNN} form. The hyphen may be any hyphen
  * substitute the SSN filter accepts, with whitespace around it, or a dot, and the EIN may be wrapped
- * across a line break after a hyphen (see {@link IdentifierSeparators}). A separator is required: a
- * bare nine-digit run is deliberately not claimed because it is ambiguous with SSN and other
- * identifiers, and the separator after the second digit is what distinguishes an EIN from an SSN
- * (whose canonical form hyphenates after the third and fifth digits).</p>
+ * across a line break after a hyphen (see {@link IdentifierSeparators}). The separator after the
+ * second digit is what distinguishes an EIN from an SSN (whose canonical form hyphenates after the
+ * third and fifth digits).</p>
+ *
+ * <p>A space in place of the hyphen, or no separator, is accepted only after one of {@link #CUE_WORDS},
+ * because nine digits on their own are ambiguous with SSN and other identifiers. With no separator, a
+ * nearer cue word for another nine-digit identifier, such as {@code SSN}, rules the EIN out. See issue #674.</p>
  */
 public class EinFilter extends RegexFilter {
 
@@ -58,6 +62,29 @@ public class EinFilter extends RegexFilter {
             "71", "72", "73", "74", "75", "76", "77",
             "80", "81", "82", "83", "84", "85", "86", "87", "88",
             "90", "91", "92", "93", "94", "95", "98", "99");
+
+    /**
+     * The cue words, one of which must come before an EIN written with a space or no separator. Each matches
+     * the start of a longer label too, such as {@code Employer Identification Number} or {@code Tax ID No.}
+     * Keep the list the same in phileas-python and phileas-dotnet as they add these forms.
+     */
+    private static final List<String> CUE_WORDS = List.of("ein", "fein", "tin", "employer identification",
+            "employer id", "tax identification", "tax id", "taxid", "tax-id", "taxpayer identification", "taxpayer id");
+
+    // Labels of the other nine-digit identifiers. One nearer an unseparated number than the EIN's cue word names it.
+    private static final List<String> OTHER_CUE_WORDS = List.of("ssn", "social security", "ssid", "itin", "sin",
+            "social insurance", "routing", "passport");
+
+    // Below the ITIN filter's confidence when a term such as "TIN" is near for both, so an unseparated number
+    // beginning with 9, as every ITIN does, stays an ITIN when both filters are on.
+    private static final double UNSEPARATED_NINE_CONFIDENCE = 0.85;
+
+    private final CueWords cueWords = new CueWords(CUE_WORDS, null, true);
+    private final CueWords otherCueWords = new CueWords(OTHER_CUE_WORDS, null, true);
+
+    private final FilterPattern spaced;
+    private final FilterPattern unseparated;
+    private final FilterPattern unseparatedNine;
 
     private final boolean onlyValidPrefixes;
 
@@ -86,14 +113,50 @@ public class EinFilter extends RegexFilter {
                 + "(?![\\w" + joining + "])");
         final FilterPattern ein2 = new FilterPattern.FilterPatternBuilder(dottedPattern, IdentifierSeparators.DOTTED_CONFIDENCE).build();
 
+        // A space or nothing in place of the hyphen, accepted only after a cue word. Not part of a decimal or
+        // dotted number.
+        final String before = "(?<![\\w" + joining + "])(?<!\\d\\.)";
+        final String after = "(?![\\w" + joining + "])(?!\\.\\d)";
+        this.spaced = new FilterPattern.FilterPatternBuilder(
+                Pattern.compile(before + "\\d{2}\\h\\d{7}" + after), 0.90).build();
+        this.unseparated = new FilterPattern.FilterPatternBuilder(
+                Pattern.compile(before + "[0-8]\\d{8}" + after), 0.90).build();
+        this.unseparatedNine = new FilterPattern.FilterPatternBuilder(
+                Pattern.compile(before + "9\\d{8}" + after), UNSEPARATED_NINE_CONFIDENCE).build();
+
         this.contextualTerms = new HashSet<>();
         this.contextualTerms.add("ein");
         this.contextualTerms.add("tin");
         this.contextualTerms.add("fein");
         this.contextualTerms.add("employer");
         this.contextualTerms.add("tax");
+        this.contextualTerms.add("taxpayer");
+        this.contextualTerms.add("taxid");
+        this.contextualTerms.add("tax-id");
 
-        this.analyzer = new Analyzer(contextualTerms, ein1, ein2);
+        this.analyzer = new Analyzer(contextualTerms, ein1, ein2, spaced, unseparated, unseparatedNine);
+
+    }
+
+    @Override
+    protected boolean accepts(final String input, final int characterStart, final int characterEnd,
+                              final FilterPattern filterPattern) {
+
+        final boolean noSeparator = filterPattern == unseparated || filterPattern == unseparatedNine;
+
+        if(filterPattern != spaced && !noSeparator) {
+            return true;
+        }
+
+        final Cue cue = cueWords.nearest(input, characterStart, windowSize);
+
+        if(cue == null || !noSeparator) {
+            return cue != null;
+        }
+
+        final Cue other = otherCueWords.nearest(input, characterStart, windowSize);
+
+        return other == null || cue.isNearerThan(other);
 
     }
 
@@ -104,7 +167,7 @@ public class EinFilter extends RegexFilter {
 
         if(onlyValidPrefixes) {
             // Keep only EINs whose two-digit prefix is one the IRS issues. The prefix is always the
-            // first two characters, whatever the hyphen or line break that follows it.
+            // first two characters, whatever separator, if any, follows it.
             spans.removeIf(span -> !VALID_PREFIXES.contains(span.getText().substring(0, 2)));
         }
 
