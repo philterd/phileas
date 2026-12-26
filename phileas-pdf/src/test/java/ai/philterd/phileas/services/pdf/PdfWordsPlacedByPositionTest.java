@@ -184,6 +184,53 @@ public class PdfWordsPlacedByPositionTest {
     }
 
     @Test
+    public void anItinInACombWithPrintedEnDashesIsRedacted() throws Exception {
+
+        // Laid out as line 6f of Form W-7: the form prints "ITIN" and an en dash between the groups of boxes, in 7 pt,
+        // and the digits are 8 pt, set slightly lower. https://github.com/philterd/phileas/issues/686
+        final String value = "9 1 2 \u2013 7 0 \u2013 1 2 3 4";
+        final float[] positions = {226.7f, 251.8f, 265.4f, 279.0f, 291.1f, 302.0f, 315.2f, 327.1f, 338.3f, 352.1f, 365.9f, 379.7f};
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (PDDocument document = new PDDocument()) {
+            final PDPage page = new PDPage();
+            document.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                final String[] pieces = ("ITIN " + value).split(" ");
+                for (int i = 0; i < pieces.length; i++) {
+                    final boolean digit = Character.isDigit(pieces[i].charAt(0));
+                    content.beginText();
+                    content.setFont(font(), digit ? 8 : 7);
+                    content.newLineAtOffset(positions[i], digit ? 699.2f : 700);
+                    content.showText(i == 0 ? pieces[i] + " " : pieces[i]);
+                    content.endText();
+                }
+            }
+            document.save(out);
+        }
+        final byte[] input = out.toByteArray();
+
+        Assertions.assertEquals(List.of("ITIN " + value),
+                new PdfTextExtractor().getLines(input).stream().map(PdfLine::getText).toList());
+
+        final BinaryDocumentFilterResult result = service().filter(
+                new Gson().fromJson("{\"identifiers\": {\"ssn\": {}, \"itin\": {}}}", Policy.class),
+                "context", input, MimeType.APPLICATION_PDF);
+        Assertions.assertEquals(List.of(value),
+                result.getExplanation().appliedSpans().stream().map(Span::getText).toList());
+        Assertions.assertEquals("itin", result.getExplanation().appliedSpans().get(0).getFilterType().getType());
+
+        // Every digit and dash is covered, and the label is left visible.
+        final List<TextPosition> glyphs = glyphs(input).stream().filter(g -> !g.getUnicode().isBlank()).toList();
+        Assertions.assertEquals(15, glyphs.size());
+        final BufferedImage page = render(result.getDocument(), 0);
+        for (final TextPosition glyph : glyphs.subList(4, 15)) {
+            Assertions.assertEquals(1.0, darkFraction(page, area(glyph, glyph)), 0.0, "the glyph at " + glyph.getX() + " is visible");
+        }
+        Assertions.assertTrue(darkFraction(page, area(glyphs.get(0), glyphs.get(3))) < 0.5, "the label is covered");
+
+    }
+
+    @Test
     public void anSsnPrintedInWidelySpacedGroupsIsNotDetected() throws Exception {
 
         // With 14.4 pt more between the groups of 3, 2, and 4 boxes, the gaps between groups are about 1.8 em, wider
