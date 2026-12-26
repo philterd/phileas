@@ -277,6 +277,34 @@ public class ItinFilterTest extends AbstractFilterTest {
     }
 
     @Test
+    public void filterItinOneDigitToABoxInGroupsWithAnEnDash() throws Exception {
+
+        // Form W-7 prints an en dash between the groups of its ITIN and IRSN boxes.
+        // https://github.com/philterd/phileas/issues/687
+        final String itin = "9 6 8 \u2013 8 7 \u2013 7 7 2 1";
+        final String input = "ITIN " + itin + " IRSN";
+
+        final Filtered filtered = filter(false).filter(contextService, getPolicy(), "context", PIECE, input);
+        Assertions.assertEquals(1, filtered.getSpans().size());
+        Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), 5, 5 + itin.length(), FilterType.ITIN));
+        Assertions.assertEquals(itin, filtered.getSpans().get(0).getText());
+
+        // The SSN filter leaves it to the ITIN filter.
+        Assertions.assertEquals(0, ssnFilter().filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size());
+
+        // An IRSN that begins with 9 has the same form, but its fourth and fifth digits can be outside the ITIN ranges.
+        final String irsn = "IRSN 9 5 7 \u2013 2 2 \u2013 6 7 8 3";
+        Assertions.assertEquals(1, filter(false).filter(contextService, getPolicy(), "context", PIECE, irsn).getSpans().size());
+        Assertions.assertEquals(0, filter(true).filter(contextService, getPolicy(), "context", PIECE, irsn).getSpans().size());
+
+        // Not when the gaps differ, or as part of a longer run.
+        for (final String other : List.of("9 6 8 \u2013 8 7 - 7 7 2 1", "9 6 8 \u2013 8 7 \u2013 7 7 2 1 4", "9 6 8 \u2013 8 7 \u2013 7 7 2")) {
+            Assertions.assertEquals(0, filter(false).filter(contextService, getPolicy(), "context", PIECE, "the values are " + other + " here.").getSpans().size(), other);
+        }
+
+    }
+
+    @Test
     public void filterItinOneDigitToABoxOutsideValidRanges() throws Exception {
 
         // https://github.com/philterd/phileas/issues/544

@@ -101,12 +101,14 @@ public final class IdentifierSeparators {
     }
 
     // Between two groups of boxes, such as the 3, 2, and 4 boxes of an SSN field: the one space between any two
-    // boxes, a wider gap of two or three, or a printed hyphen with or without a space on each side.
-    private static final String GROUP_GAP = "(?:\\h{1,3}|\\h?-\\h?)";
+    // boxes, a wider gap of two or three, or a printed hyphen or substitute, such as the en dash on Form W-7, with
+    // or without a space on each side.
+    private static final String GROUP_GAP = "(?:\\h{1,3}|\\h?[" + HYPHENS + "]\\h?)";
 
     /**
      * Joins groups of single-digit patterns as {@link #spacedDigits} does, allowing a wider gap or a hyphen between
      * groups, as a form prints its groups of boxes: {@code 5 1 2  4 8  7 3 2 9} or {@code 5 1 2 - 4 8 - 7 3 2 9}.
+     * Any of {@link #HYPHENS} counts as the hyphen. See issue #687.
      * Within a group the digits have one space between each, and every gap between groups is the same. See issue #544.
      */
     public static String spacedDigitGroups(final String[]... groups) {

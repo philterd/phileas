@@ -10,6 +10,8 @@ The SSN filter never reports a value beginning with 9, so when both the `itin` a
 
 Adoption Taxpayer Identification Numbers (ATIN), which have the form `9XX-93-XXXX`, are reported as `itin` unless `onlyValidRanges` is `true`.
 
+An Internal Revenue Service Number (IRSN) is a nine-digit number the IRS issues to someone who files a return or makes a payment without a taxpayer identification number. Form W-7 asks for it beside a previous ITIN. An IRSN that begins with 9 has the same form as an ITIN, so it is also reported as `itin`. With `onlyValidRanges` set to `true`, it is detected only when its fourth and fifth digits are in the ITIN ranges.
+
 ### Required Parameters
 
 This filter has no required parameters.

@@ -538,6 +538,34 @@ public class SsnFilterTest extends AbstractFilterTest {
     }
 
     @Test
+    public void filterSsnOneDigitToABoxInGroupsWithAHyphenSubstitute() throws Exception {
+
+        // A form may print another dash than the ASCII hyphen between its groups of boxes, as Form W-7 prints an
+        // en dash. https://github.com/philterd/phileas/issues/687
+        final SsnFilter filter = new SsnFilter(getSsnFilterConfiguration());
+
+        for (final String dash : List.of("\u00AD", "\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212", "\uFE58", "\uFE63", "\uFF0D")) {
+            for (final String gap : List.of(" " + dash + " ", dash)) {
+                final String ssn = "5 1 2" + gap + "4 8" + gap + "7 3 2 9";
+                final String name = String.format("U+%04X in '%s'", (int) dash.charAt(0), ssn);
+                final Filtered filtered = filter.filter(contextService, getPolicy(), "context", PIECE, "the number " + ssn + ".");
+                Assertions.assertEquals(1, filtered.getSpans().size(), name);
+                Assertions.assertEquals(ssn, filtered.getSpans().get(0).getText(), name);
+                Assertions.assertEquals(0.75, filtered.getSpans().get(0).getConfidence(), 0.0001, name);
+            }
+        }
+
+        // Both gaps must be the same, and the range checks and the limits on a longer run still apply.
+        for (final String input : List.of("5 1 2 \u2013 4 8 - 7 3 2 9", "5 1 2 \u2013 4 8 7 3 2 9", "5 1 2 \u2013 4 8\u20137 3 2 9",
+                "0 0 0 \u2013 4 8 \u2013 7 3 2 9", "6 6 6 \u2013 4 8 \u2013 7 3 2 9", "5 1 2 \u2013 0 0 \u2013 7 3 2 9",
+                "5 1 2 \u2013 4 8 \u2013 0 0 0 0", "9 6 8 \u2013 8 7 \u2013 7 7 2 1", "5 1 2 \u2013 4 8 \u2013 7 3 2 9 1",
+                "1 5 1 2 \u2013 4 8 \u2013 7 3 2 9", "5 1 2 \u2013 4 8 \u2013 7 3 2")) {
+            Assertions.assertEquals(0, filter.filter(contextService, getPolicy(), "context", PIECE, "the values are " + input + " here.").getSpans().size(), input);
+        }
+
+    }
+
+    @Test
     public void filterSsnOneDigitToABoxKeepsTheRangeChecks() throws Exception {
 
         // https://github.com/philterd/phileas/issues/544
