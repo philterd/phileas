@@ -45,6 +45,7 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
     private final boolean requireCapitalization;
     private final boolean commonWordsNeedContext;
     private final boolean commonWordsNeedNameContext;
+    private final boolean bundled;
 
     public FuzzyDictionaryFilter(final FilterType filterType, final FilterConfiguration filterConfiguration,
                                  final SensitivityLevel sensitivityLevel, final boolean requireCapitalization) throws IOException {
@@ -56,6 +57,7 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
         this.requireCapitalization = requireCapitalization;
         this.commonWordsNeedContext = filterType == FilterType.LOCATION_CITY || filterType == FilterType.LOCATION_COUNTY;
         this.commonWordsNeedNameContext = filterType == FilterType.FIRST_NAME || filterType == FilterType.SURNAME;
+        this.bundled = true;
 
     }
 
@@ -84,6 +86,7 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
         this.requireCapitalization = requireCapitalization;
         this.commonWordsNeedContext = false;
         this.commonWordsNeedNameContext = false;
+        this.bundled = false;
         this.classification = classification;
 
     }
@@ -188,13 +191,14 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
 
                                 // AUTO allows more edits for longer words, counts two swapped neighboring
                                 // letters as one edit, and requires a capital letter, so that common short
-                                // words ("and", "the") do not match names and places in a large list.
+                                // words ("and", "the") do not match names and places in a large list. It also skips
+                                // a common word that is close to a bundled name, as "Please" is to "Pease".
                                 final String word = matchKey(ngram);
                                 final int allowed = autoEditsAllowed(word.length());
 
                                 if (Character.isUpperCase(ngram.charAt(0)) && Math.abs(term.length() - word.length()) <= allowed) {
                                     final int distance = optimalStringAlignmentDistance(term, word);
-                                    if (distance <= allowed) {
+                                    if (distance <= allowed && !isOrdinaryWord(ngram, distance)) {
                                         spans.add(createSpan(contextService, input, start, end, confidenceFor(distance), context, ngram, policy));
                                     }
                                 }
@@ -235,6 +239,11 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
 
         return new Filtered(context, spans);
 
+    }
+
+    /** Whether a word that is close to a bundled name, but is not the name, is a common English word. */
+    private boolean isOrdinaryWord(final String word, final int distance) {
+        return bundled && distance > 0 && CommonWords.contains(word);
     }
 
     /**

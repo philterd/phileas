@@ -47,9 +47,10 @@ be reported where a name could be, such as `Grant` in `The Grant Program`.
 Other names in the list, such as `Robert`, `John`, and `Peter`, are reported wherever they appear, in any case. This applies to
 exact and fuzzy matches of the bundled list, not to `terms` a policy gives.
 
-With `fuzzy` on, a capitalized word that is close to a name is reported too, even when it is an ordinary word such as
-`Please`, which is one edit from the first name `Elease`
-([#699](https://github.com/philterd/phileas/issues/699)).
+With `fuzzy` on and `sensitivity` `auto`, the default, a common English word is not taken as a misspelling of a name in the
+bundled list, so `Please` is not reported, although it is one edit from the first name `Elease`. A misspelling that is itself a
+common word is therefore missed, such as `Brain` for `Brian`. With `sensitivity` `medium` or `low`, common words close to a name
+are reported.
 
 ### Filter Strategies
 

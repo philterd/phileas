@@ -38,9 +38,10 @@ without such a context, such as `Cook` in `Cook has a new courthouse.` If you ne
 Other names in the list, such as `Cochise`, are reported wherever they appear, in any case. This applies to exact and fuzzy
 matches of the bundled list.
 
-With `fuzzy` on, a capitalized word that is close to a name is reported too, even when it is an ordinary word such as
-`State`, which is one edit from the county name `Tate`
-([#699](https://github.com/philterd/phileas/issues/699)).
+With `fuzzy` on and `sensitivity` `auto`, the default, a common English word is not taken as a misspelling of a name in the
+bundled list, so `State` is not reported, although it is one edit from the county name `Tate`. A misspelling that is itself a
+common word is therefore missed, such as `Caster` for `Custer`. With `sensitivity` `medium` or `low`, common words close to a name
+are reported.
 
 Terms a policy gives in `terms` are always reported, including common words.
 

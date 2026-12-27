@@ -30,6 +30,12 @@ Some are also names of people, so `Georgia signed it.` and `Washington signed it
 The bundled list has no abbreviations, so `OR`, `IN`, `ME`, and `OK` are not reported. To report an abbreviation, give it
 in `terms` along with the state names. Terms are matched in any case, so `OK` also matches `ok`.
 
+### Common Words and Fuzzy Matching
+
+With `fuzzy` on and `sensitivity` `auto`, the default, a common English word is not taken as a misspelling of a name in the
+bundled list, so `Texts` is not reported, although it is close to the state `Texas`. A misspelling that is itself a common word is
+therefore missed. With `sensitivity` `medium` or `low`, common words close to a name are reported.
+
 ### Filter Strategies
 
 The filter may have zero or more filter strategies. When no filter strategy is given the default strategy of `REDACT` is
