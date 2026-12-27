@@ -105,6 +105,7 @@ public final class Span {
 
     // How far into the span its value starts, when it has a keyword before the value. A span of a type in yieldsTo has
     // to cover only the value for this span to give way.
+    @SuppressWarnings("java:S2065") // Gson leaves out transient fields.
     private transient int valueOffset;
 
     // Filter types that give way to this span where it covers one of theirs whole and changes the text. Used for a
@@ -674,10 +675,10 @@ public final class Span {
                             || hasNearerCue(other, span)));
     }
 
-    /** Whether a span covers another's value, which starts after any keyword in the other span. */
-    private static boolean coversValue(final Span span, final Span other) {
-        return span.getCharacterStart() <= other.getCharacterStart() + other.valueOffset
-                && span.getCharacterEnd() >= other.getCharacterEnd();
+    /** Whether a span covers the value of another, which starts after any keyword in it. */
+    private static boolean coversValue(final Span outer, final Span inner) {
+        return outer.getCharacterStart() <= inner.getCharacterStart() + inner.valueOffset
+                && outer.getCharacterEnd() >= inner.getCharacterEnd();
     }
 
     /** Finds the spans that overlap one, among spans that may overlap each other, without comparing every pair. */

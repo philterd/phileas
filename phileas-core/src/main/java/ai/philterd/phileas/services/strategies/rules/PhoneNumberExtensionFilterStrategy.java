@@ -41,7 +41,7 @@ public class PhoneNumberExtensionFilterStrategy extends StandardFilterStrategy {
     private static final Logger LOGGER = LogManager.getLogger(PhoneNumberExtensionFilterStrategy.class);
 
     // A keyword such as "ext. ", then the digits. The "x" of "x1234" is not a keyword.
-    private static final Pattern KEYWORD_AND_DIGITS = Pattern.compile("(ext[^0-9]*)([0-9]+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern KEYWORD_AND_DIGITS = Pattern.compile("(ext\\D*)(\\d+)", Pattern.CASE_INSENSITIVE);
 
     private final FilterType filterType = FilterType.PHONE_NUMBER_EXTENSION;
 

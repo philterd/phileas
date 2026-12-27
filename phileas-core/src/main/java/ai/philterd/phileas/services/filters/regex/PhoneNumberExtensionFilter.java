@@ -50,8 +50,8 @@ public class PhoneNumberExtensionFilter extends RegexFilter {
         // An "x" set apart from its digits is left out: it is often a dose ("2 x 500 mg") or a size ("1920 x 1080").
         // Also left out are the end of a longer name ("host-ext:8080"), one digit joined to the keyword ("ext4"), and
         // digits that continue after punctuation, as a date or phone number does ("extension 12/31/2026"). See issue #621.
-        final Pattern keywordPattern = Pattern.compile("(?<![A-Za-z][0-9]{0,3}[-.])\\b(?:ext|extn|extension)(?![0-9]\\b)"
-                + "\\.?[:#]?\\h*+[0-9]{1,6}\\b(?![-\\u2010-\\u2015./,:][0-9])", Pattern.CASE_INSENSITIVE);
+        final Pattern keywordPattern = Pattern.compile("(?<![a-z]\\d{0,3}[-.])\\b(?:ext|extn|extension)(?!\\d\\b)"
+                + "\\.?[:#]?\\h*+\\d{1,6}\\b(?![-\\u2010-\\u2015./,:]\\d)", Pattern.CASE_INSENSITIVE);
         final FilterPattern phoneExtension2 = new FilterPattern.FilterPatternBuilder(keywordPattern, 0.75).build();
 
         this.contextualTerms = new HashSet<>();
