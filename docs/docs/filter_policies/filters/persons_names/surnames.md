@@ -46,6 +46,12 @@ be reported where a name could be, such as `White` in `The White House`.
 Other names in the list, such as `Johnson` and `Martin`, are reported wherever they appear, in any case. This applies to exact
 and fuzzy matches of the bundled list, not to `terms` a policy gives.
 
+### Common Words and Fuzzy Matching
+
+With `fuzzy` on and `sensitivity` `auto`, the default, a common English word is not taken as a misspelling of a name in the
+bundled list, so `Banker` is not reported, although it is close to the surname `Baker`. A misspelling that is itself a common word is
+therefore missed. With `sensitivity` `medium` or `low`, common words close to a name are reported.
+
 ### Filter Strategies
 
 The filter may have zero or more filter strategies. When no filter strategy is given the default strategy of `REDACT` is

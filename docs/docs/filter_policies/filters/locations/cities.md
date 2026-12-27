@@ -29,9 +29,10 @@ About 1,300 names in the bundled list are also common English words, such as `Ca
 
 So `Call the clinic with questions.` and `She lives on Oak Street in Austin.` report only `Austin`. Other names in the list, such as `Austin`, are reported wherever they appear, in any case. This applies to exact and fuzzy matches of the bundled list, not to `terms` a policy gives.
 
-With `fuzzy` on, a capitalized word that is close to a name is reported too, even when it is an ordinary word such as
-`Please`, which is one edit from the city name `Pease`
-([#699](https://github.com/philterd/phileas/issues/699)).
+With `fuzzy` on and `sensitivity` `auto`, the default, a common English word is not taken as a misspelling of a name in the
+bundled list, so `Please` is not reported, although it is one edit from the city name `Pease`. A misspelling that is itself a
+common word is therefore missed, such as `Settle` for `Seattle`. With `sensitivity` `medium` or `low`, common words close to a name
+are reported.
 
 ### Filter Strategies
 
