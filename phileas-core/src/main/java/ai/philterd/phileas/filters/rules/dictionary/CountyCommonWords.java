@@ -30,19 +30,24 @@ final class CountyCommonWords {
     private static final int REACH = 200;
 
     private static final String NAME = "\\p{Lu}[\\p{L}.']*+(?: \\p{Lu}[\\p{L}.']*+){0,3}";
-    private static final String SEPARATOR = "(?:\\s*+,\\s*+(?:(?:and|or|&)\\s++)?|\\s++(?:and|or|&)\\s++)";
+    private static final String SEPARATOR = "\\s*+(?:,?\\s*+(?<=[\\s,])(?:and|or|&)\\s|,)\\s*+";
 
     // "Cook County", "Union Parish", and "Cook, Lake, and Will counties".
     private static final Pattern BEFORE_COUNTY = Pattern.compile(
             "(?:" + SEPARATOR + NAME + "){0,12}\\s++(?i:county|counties|parish|parishes)\\b", Pattern.UNICODE_CHARACTER_CLASS);
 
     // "Cook Co., Illinois". Without a state, "Co." is more often a company.
-    private static final Pattern BEFORE_CO = Pattern.compile("\\s++(?i:co)\\b\\.?", Pattern.UNICODE_CHARACTER_CLASS);
+    private static final Pattern BEFORE_CO = Pattern.compile("\\s++co\\b\\.?",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
-    // "County of Cook", "Counties of Cook and Lake", and "County: Cook".
-    private static final Pattern AFTER_COUNTY = Pattern.compile("\\b(?i:county|counties|parish|parishes)"
-            + "(?:\\s++(?i:of)\\s++(?:" + NAME + SEPARATOR + "){0,12}|(?:\\s++(?i:name))?\\s*+[:=]\\s*+)[(\"']?$",
-            Pattern.UNICODE_CHARACTER_CLASS);
+    // "County of Cook", and "Counties of Cook and Lake".
+    private static final Pattern AFTER_COUNTY_OF = Pattern.compile("\\b(?i:county|counties|parish|parishes)\\s++[Oo][Ff]\\s++"
+            + "(?:" + NAME + SEPARATOR + "){0,12}[(\"']?$", Pattern.UNICODE_CHARACTER_CLASS);
+
+    // "County: Cook", and "County Name: Cook".
+    private static final Pattern AFTER_LABEL = Pattern.compile(
+            "\\b(?:county|counties|parish|parishes)(?:\\s++name)?\\s*+[:=]\\s*+[(\"']?$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
 
     private CountyCommonWords() {
     }
@@ -105,7 +110,8 @@ final class CountyCommonWords {
             return true;
         }
 
-        return AFTER_COUNTY.matcher(text.substring(Math.max(0, start - REACH), start)).find();
+        final String before = text.substring(Math.max(0, start - REACH), start);
+        return AFTER_COUNTY_OF.matcher(before).find() || AFTER_LABEL.matcher(before).find();
 
     }
 
