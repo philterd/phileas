@@ -103,6 +103,10 @@ public final class Span {
     // covers it whole. Used for values found only by a cue word, which a validated filter covering them outranks.
     private transient Set<FilterType> yieldsTo = Collections.emptySet();
 
+    // How far into the span its value starts, when it has a keyword before the value. A span of a type in yieldsTo has
+    // to cover only the value for this span to give way.
+    private transient int valueOffset;
+
     // Filter types that give way to this span where it covers one of theirs whole and changes the text. Used for a
     // plain number after a cue word, which another filter could also match by its length alone.
     private transient Set<FilterType> outranks = Collections.emptySet();
@@ -223,6 +227,7 @@ public final class Span {
         copy.setClassification(classification);
         copy.setPageAssignment(pageAssignment);
         copy.setYieldsTo(yieldsTo);
+        copy.setValueOffset(valueOffset);
         copy.setOutranks(outranks);
         copy.setCue(cue);
         copy.setCueSource(cueSource);
@@ -665,8 +670,14 @@ public final class Span {
     private static boolean yields(final Span span, final OverlapIndex index) {
         return (!span.yieldsTo.isEmpty() || span.cue != null) && index.overlapping(span).stream().anyMatch(other ->
                 changesText(other)
-                        && ((span.yieldsTo.contains(other.getFilterType()) && covers(other, span))
+                        && ((span.yieldsTo.contains(other.getFilterType()) && coversValue(other, span))
                             || hasNearerCue(other, span)));
+    }
+
+    /** Whether a span covers another's value, which starts after any keyword in the other span. */
+    private static boolean coversValue(final Span span, final Span other) {
+        return span.getCharacterStart() <= other.getCharacterStart() + other.valueOffset
+                && span.getCharacterEnd() >= other.getCharacterEnd();
     }
 
     /** Finds the spans that overlap one, among spans that may overlap each other, without comparing every pair. */
@@ -1040,6 +1051,15 @@ public final class Span {
      */
     public void setYieldsTo(final Set<FilterType> yieldsTo) {
         this.yieldsTo = yieldsTo == null ? Collections.emptySet() : Set.copyOf(yieldsTo);
+    }
+
+    /**
+     * Sets how far into this span its value starts, when it has a keyword before the value, as {@code ext. 1234} does.
+     * This span then gives way to a span of a type in {@link #getYieldsTo()} that covers only the value.
+     * @param valueOffset The number of characters before the value, or 0 when the whole span is the value.
+     */
+    public void setValueOffset(final int valueOffset) {
+        this.valueOffset = valueOffset;
     }
 
     /**

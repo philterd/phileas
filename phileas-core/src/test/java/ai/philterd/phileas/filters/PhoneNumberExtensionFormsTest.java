@@ -50,6 +50,9 @@ public class PhoneNumberExtensionFormsTest extends AbstractFilterTest {
             "call 555-0100 EXT 1234 today | EXT 1234",
             "call 555-0100 ext1234 today | ext1234",
             "reach me at extension 7. | extension 7",
+            "call 555-0100, ext. 1234, today | ext. 1234",
+            "call 555-0100-ext.1234 today | ext.1234",
+            "call 555-0100 ext:7 today | ext:7",
             // More than six digits after an x, as before.
             "call 555-0100 x1234567 today | x1234567"
     })
@@ -76,7 +79,21 @@ public class PhoneNumberExtensionFormsTest extends AbstractFilterTest {
             "ext. 1234567",
             "ext.\n1234",
             "an extension of 30 days",
-            "ext. A1234"
+            "ext. A1234",
+            // Digits that go on after punctuation are another value, and are not cut in the middle.
+            "extension 555-123-4567",
+            "extension 555.123.4567",
+            "extension 12/31/2026",
+            "extension 123-45-6789",
+            "extension 2.5",
+            "extension 1,250",
+            "extension 10:30",
+            // File systems, and the end of a longer name.
+            "format it as ext4",
+            "an ext3 disk",
+            "connect to host-ext:8080",
+            "connect to host1-ext:8080",
+            "file.ext 12"
     })
     void doesNotDetect(final String input) throws Exception {
         Assertions.assertEquals(List.of(), spans(input));

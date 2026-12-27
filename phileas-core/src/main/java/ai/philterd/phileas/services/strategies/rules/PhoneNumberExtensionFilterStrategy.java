@@ -23,6 +23,8 @@ import ai.philterd.phileas.model.filtering.Replacement;
 import ai.philterd.phileas.policy.Crypto;
 import ai.philterd.phileas.policy.FPE;
 import ai.philterd.phileas.policy.Policy;
+import ai.philterd.phileas.services.anonymization.AbstractAnonymizationService;
+import ai.philterd.phileas.services.anonymization.AnonymizationMethod;
 import ai.philterd.phileas.services.anonymization.AnonymizationService;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.strategies.StandardFilterStrategy;
@@ -31,10 +33,15 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class PhoneNumberExtensionFilterStrategy extends StandardFilterStrategy {
 
     private static final Logger LOGGER = LogManager.getLogger(PhoneNumberExtensionFilterStrategy.class);
+
+    // A keyword such as "ext. ", then the digits. The "x" of "x1234" is not a keyword.
+    private static final Pattern KEYWORD_AND_DIGITS = Pattern.compile("(ext[^0-9]*)([0-9]+)", Pattern.CASE_INSENSITIVE);
 
     private final FilterType filterType = FilterType.PHONE_NUMBER_EXTENSION;
 
@@ -88,6 +95,25 @@ public class PhoneNumberExtensionFilterStrategy extends StandardFilterStrategy {
         }
 
         return conditionsSatisfied;
+
+    }
+
+    /**
+     * A realistic replacement keeps the keyword and replaces the digits, so the word stays readable and an extension
+     * gets one replacement however its keyword is written.
+     */
+    @Override
+    protected String getAnonymizedToken(final ContextService contextService, final String replacementScope, final String token, final AnonymizationService anonymizationService, final String filterType) {
+
+        final AnonymizationService service = this.anonymizationService != null ? this.anonymizationService : anonymizationService;
+        final Matcher matcher = KEYWORD_AND_DIGITS.matcher(token);
+
+        if(service instanceof AbstractAnonymizationService realistic
+                && realistic.getAnonymizationMethod() == AnonymizationMethod.REALISTIC && matcher.matches()) {
+            return matcher.group(1) + super.getAnonymizedToken(contextService, replacementScope, matcher.group(2), anonymizationService, filterType);
+        }
+
+        return super.getAnonymizedToken(contextService, replacementScope, token, anonymizationService, filterType);
 
     }
 
