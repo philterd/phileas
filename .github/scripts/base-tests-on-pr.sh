@@ -16,8 +16,6 @@ BASE="${1:-$(git rev-parse HEAD^1)}"
 SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 MVN="${MVN:-./mvnw}"
 
-. "$HERE/maven-ready.sh"
-
 FILES="$(git diff --name-only --diff-filter=MD "$BASE" HEAD -- 'src/test/java/*.java' '*/src/test/java/*.java')"
 
 if [ -z "$FILES" ]; then
@@ -41,8 +39,6 @@ TESTS="$(echo "$FILES" | xargs -n1 basename | sed 's/\.java$//' | sort -u | past
     echo "$FILES" | sed 's/^/- `/; s/$/`/'
     echo
 } >> "$SUMMARY"
-
-maven_ready
 
 find . -path '*/target/surefire-reports' -type d -prune -exec rm -rf {} +
 
