@@ -208,4 +208,20 @@ public abstract class DictionaryFilter extends RulesFilter {
 
     }
 
+    /** Whether a word is a bundled city or county name that is also a common word, such as "Call" or "Cook". */
+    protected boolean isCommonLocation(final String word) {
+        return switch (filterType) {
+            case LOCATION_CITY -> CityCommonWords.isCommonWord(word);
+            case LOCATION_COUNTY -> CountyCommonWords.isCommonWord(word);
+            default -> false;
+        };
+    }
+
+    /** Whether the text at {@code [start, end)} is in a location context for this filter's type. */
+    protected boolean inLocationContext(final String text, final int start, final int end) {
+        return filterType == FilterType.LOCATION_COUNTY
+                ? CountyCommonWords.inLocationContext(text, start, end)
+                : CityCommonWords.inLocationContext(text, start, end);
+    }
+
 }

@@ -95,46 +95,6 @@
       "id": "first-name-fuzzy/misspelled/end-period",
       "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
       "issue": 699
-    },
-    {
-      "id": "look-alike/county/chapter-and-page",
-      "reason": "The county filter reports county names that are also common words, such as page, in any case and in any sentence.",
-      "issue": 586
-    },
-    {
-      "id": "look-alike/county-fuzzy-capitalized/letters-and-year",
-      "reason": "With fuzzy on, \"Batch\" is reported because it is one edit from a name in the bundled list.",
-      "issue": 699
-    },
-    {
-      "id": "look-alike/county-fuzzy/chapter-and-page",
-      "reason": "The county filter reports county names that are also common words, such as page, in any case and in any sentence.",
-      "issue": 586
-    },
-    {
-      "id": "look-alike/county-fuzzy/letters-and-year",
-      "reason": "With fuzzy on, \"Batch\" is reported because it is one edit from a name in the bundled list.",
-      "issue": 699
-    },
-    {
-      "id": "look-alike/county-fuzzy/x-in-a-word",
-      "reason": "The county filter reports county names that are also common words, such as ray, in any case and in any sentence.",
-      "issue": 586
-    },
-    {
-      "id": "sentence/county/lowercase",
-      "reason": "The county filter reports county names that are also common words, such as heard, in any case and in any sentence.",
-      "issue": 586
-    },
-    {
-      "id": "sentence/county/lowercase-several",
-      "reason": "The county filter reports county names that are also common words, such as day, coffee, bay, cook, in any case and in any sentence.",
-      "issue": 586
-    },
-    {
-      "id": "sentence/county/start-of-sentence",
-      "reason": "The county filter reports county names that are also common words, such as Lake, in any case and in any sentence.",
-      "issue": 586
     }
   ]
 }

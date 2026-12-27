@@ -244,6 +244,21 @@ final class DictionaryCases {
             county("before-county-and-state", "Cook County, Illinois is on the form.", "Cook"),
             county("before-state", "Bay, Florida is on the form.", "Bay"),
             county("after-in", "She lives in Cook.", "Cook"),
+            county("capitalized-verb", "He was with Officer Bell on Union Street."),
+            county("heard-county", "Heard County, Georgia is on the form.", "Heard", "Georgia"),
+            county("before-parish", "The Union Parish clerk called.", "Union Parish"),
+            county("before-parish-only", "The Cook Parish clerk called.", "Cook"),
+            county("all-capitals", "COOK COUNTY JAIL", "COOK"),
+            county("list-before-counties", "Cook, Lake, and Will counties are open.", "Cook", "Lake", "Will"),
+            county("before-co-and-state", "Cook Co., Illinois is on the form.", "Cook"),
+            county("before-co", "Bell Co. sent a bill."),
+            county("county-of", "The County of Orange is on the form.", "Orange"),
+            county("counties-of", "The counties of Cook and Lake are open.", "Cook", "Lake"),
+            county("after-label", "County: Orange", "Orange"),
+            county("alone-on-line", "Counties:\nLake\nBay\n", "Lake", "Bay"),
+            county("alone-lowercase", "lake"),
+            // The cost of the rule: a county, but with nothing around it that says so.
+            county("start-of-sentence-county", "Cook has a new courthouse."),
 
             // The bundled list has no abbreviations.
             state("abbreviations", "Send it to OK or ME, or IN or OR."),

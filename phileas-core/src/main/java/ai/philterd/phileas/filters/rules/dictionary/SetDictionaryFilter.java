@@ -67,7 +67,7 @@ public class SetDictionaryFilter extends DictionaryFilter {
         final PredefinedDictionary dictionary = getPredefinedDictionary(filterType);
         this.lowerCaseTerms = dictionary.lowerCaseTerms();
         this.maxNgramSize = dictionary.maxNgramSize();
-        this.commonWordsNeedContext = filterType == FilterType.LOCATION_CITY;
+        this.commonWordsNeedContext = filterType == FilterType.LOCATION_CITY || filterType == FilterType.LOCATION_COUNTY;
         this.commonWordsNeedNameContext = filterType == FilterType.FIRST_NAME || filterType == FilterType.SURNAME;
 
     }
@@ -133,10 +133,10 @@ public class SetDictionaryFilter extends DictionaryFilter {
             final int characterStart = position.getStart() + begin;
             final int characterEnd = position.getStart() + end;
 
-            // A bundled city name that is also a common word, such as "Call", needs a location context.
+            // A bundled city or county name that is also a common word, such as "Call", needs a location context.
             if (matched && commonWordsNeedContext
-                    && CityCommonWords.isCommonWord(normalizeWhitespace(ngram.substring(begin, end)))
-                    && !CityCommonWords.inLocationContext(text, characterStart, characterEnd)) {
+                    && isCommonLocation(normalizeWhitespace(ngram.substring(begin, end)))
+                    && !inLocationContext(text, characterStart, characterEnd)) {
                 matched = false;
             }
 

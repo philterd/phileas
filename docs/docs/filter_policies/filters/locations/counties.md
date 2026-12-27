@@ -22,14 +22,24 @@ This filter has no required parameters.
 
 ### Counties That Are Common Words
 
-About 280 names in the bundled list are also common English words, such as `Bay`, `Cook`, `Day`, `Heard`, and `Lake`.
-The filter reports these wherever they appear, in any case, so `The judge heard it.` reports `heard`. This is a known
-problem ([#586](https://github.com/philterd/phileas/issues/586)). The intended behavior is to report one of these names
-only when it begins with a capital letter and is in a location context, such as `Cook County`, `in Cook`, or
-`Bay, Florida`. Until then, list the words to leave alone in `ignored`, or give the counties you need in `terms`.
+About 270 names in the bundled list are also common English words, such as `Bay`, `Cook`, `Day`, `Heard`, and `Lake`.
+One of these is reported only when it begins with a capital letter and at least one of these is true:
+
+* It comes before `County` or `Parish`, as in `Cook County`, or is in a list that does, as in `Cook, Lake, and Will counties`.
+* It follows `County of`, `Counties of`, or a label such as `County:`.
+* It follows `in`, `from`, `to`, `near`, `outside`, `toward`, `towards`, or `via`, as in `She lives in Cook.`
+* It is followed by a comma and a state name or two-letter state abbreviation, as in `Bay, Florida` or `Cook Co., IL`.
+* It is alone on its line, or between tabs or vertical bars, as in a list of counties or a table cell.
+
+So `The judge heard it.` and `Lake levels are down.` have no counties. A county that is one of these words is not reported
+without such a context, such as `Cook` in `Cook has a new courthouse.` If you need it reported, give the name in `terms` of a
+[custom dictionary](../custom_filters/dictionary.md).
+
+Other names in the list, such as `Cochise`, are reported wherever they appear, in any case. This applies to exact and fuzzy
+matches of the bundled list.
 
 With `fuzzy` on, a capitalized word that is close to a name is reported too, even when it is an ordinary word such as
-`Batch`, which is one edit from the county name `Bath`
+`State`, which is one edit from the county name `Tate`
 ([#699](https://github.com/philterd/phileas/issues/699)).
 
 Terms a policy gives in `terms` are always reported, including common words.
