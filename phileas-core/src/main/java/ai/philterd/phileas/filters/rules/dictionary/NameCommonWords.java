@@ -313,7 +313,7 @@ final class NameCommonWords {
         return Character.isWhitespace(c) || Character.isSpaceChar(c);
     }
 
-    private static boolean isLineBreak(final char c) {
+    static boolean isLineBreak(final char c) {
         return c == '\n' || c == '\r';
     }
 

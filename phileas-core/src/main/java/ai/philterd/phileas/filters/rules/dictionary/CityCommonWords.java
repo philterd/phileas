@@ -40,7 +40,7 @@ public final class CityCommonWords {
 
     private static final Set<String> STATE_ABBREVIATIONS = UsStateCodes.STATES;
 
-    private static final Set<String> WORDS = load();
+    private static final Set<String> WORDS = load("city-common-words.txt");
 
     private CityCommonWords() {
     }
@@ -85,7 +85,8 @@ public final class CityCommonWords {
 
     }
 
-    private static boolean followedByState(final String text, final int end) {
+    /** Whether a comma and a state name or abbreviation come at {@code end}. */
+    static boolean followedByState(final String text, final int end) {
 
         if (end >= text.length() || text.charAt(end) != ',') {
             return false;
@@ -119,11 +120,12 @@ public final class CityCommonWords {
 
     }
 
-    private static Set<String> load() {
+    /** The words of a resource, one on each line, as {@link DictionaryFilter#matchKey(String)} gives them. */
+    static Set<String> load(final String fileName) {
 
         final Set<String> words = new HashSet<>();
 
-        try (InputStream inputStream = CityCommonWords.class.getClassLoader().getResourceAsStream("city-common-words.txt");
+        try (InputStream inputStream = CityCommonWords.class.getClassLoader().getResourceAsStream(fileName);
              final BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
 
             String line;
