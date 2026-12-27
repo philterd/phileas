@@ -47,6 +47,7 @@ public class SetDictionaryFilter extends DictionaryFilter {
     private final Set<String> lowerCaseTerms;
     private int maxNgramSize = 0;
     private boolean commonWordsNeedContext = false;
+    private boolean commonWordsNeedNameContext = false;
 
     /**
      * Creates a new set-based dictionary filter whose terms are loaded from the dictionary file
@@ -67,6 +68,7 @@ public class SetDictionaryFilter extends DictionaryFilter {
         this.lowerCaseTerms = dictionary.lowerCaseTerms();
         this.maxNgramSize = dictionary.maxNgramSize();
         this.commonWordsNeedContext = filterType == FilterType.LOCATION_CITY;
+        this.commonWordsNeedNameContext = filterType == FilterType.FIRST_NAME;
 
     }
 
@@ -135,6 +137,11 @@ public class SetDictionaryFilter extends DictionaryFilter {
             if (matched && commonWordsNeedContext
                     && CityCommonWords.isCommonWord(normalizeWhitespace(ngram.substring(begin, end)))
                     && !CityCommonWords.inLocationContext(text, characterStart, characterEnd)) {
+                matched = false;
+            }
+
+            // A bundled first name that is also a common word, such as "Will", must be used as a name.
+            if (matched && commonWordsNeedNameContext && !NameCommonWords.isName(text, characterStart, characterEnd)) {
                 matched = false;
             }
 

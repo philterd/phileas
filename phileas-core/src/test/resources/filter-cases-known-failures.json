@@ -67,11 +67,6 @@
       "issue": 699
     },
     {
-      "id": "first-name-fuzzy-capitalized/lowercase/next-to-identifier",
-      "reason": "The first name filter reports first names that are also common words or abbreviations, such as AB, in any case and in any sentence.",
-      "issue": 587
-    },
-    {
       "id": "first-name-fuzzy-capitalized/misspelled/end",
       "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
       "issue": 699
@@ -80,11 +75,6 @@
       "id": "first-name-fuzzy-capitalized/misspelled/end-period",
       "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
       "issue": 699
-    },
-    {
-      "id": "first-name-fuzzy-capitalized/misspelled/next-to-identifier",
-      "reason": "The first name filter reports first names that are also common words or abbreviations, such as AB, in any case and in any sentence.",
-      "issue": 587
     },
     {
       "id": "first-name-fuzzy/exact/end",
@@ -97,11 +87,6 @@
       "issue": 699
     },
     {
-      "id": "first-name-fuzzy/exact/next-to-identifier",
-      "reason": "The first name filter reports first names that are also common words or abbreviations, such as AB, in any case and in any sentence.",
-      "issue": 587
-    },
-    {
       "id": "first-name-fuzzy/misspelled/end",
       "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
       "issue": 699
@@ -110,11 +95,6 @@
       "id": "first-name-fuzzy/misspelled/end-period",
       "reason": "With fuzzy on, \"Please\" is reported because it is one edit from a name in the bundled list.",
       "issue": 699
-    },
-    {
-      "id": "first-name-fuzzy/misspelled/next-to-identifier",
-      "reason": "The first name filter reports first names that are also common words or abbreviations, such as AB, in any case and in any sentence.",
-      "issue": 587
     },
     {
       "id": "look-alike/county/chapter-and-page",
@@ -142,21 +122,6 @@
       "issue": 586
     },
     {
-      "id": "look-alike/first-name/chapter-and-page",
-      "reason": "The first name filter reports first names that are also common words or abbreviations, such as page, in any case and in any sentence.",
-      "issue": 587
-    },
-    {
-      "id": "look-alike/first-name-fuzzy/chapter-and-page",
-      "reason": "The first name filter reports first names that are also common words or abbreviations, such as page, in any case and in any sentence.",
-      "issue": 587
-    },
-    {
-      "id": "look-alike/first-name-fuzzy/x-in-a-word",
-      "reason": "The first name filter reports first names that are also common words or abbreviations, such as ray, in any case and in any sentence.",
-      "issue": 587
-    },
-    {
       "id": "sentence/county/lowercase",
       "reason": "The county filter reports county names that are also common words, such as heard, in any case and in any sentence.",
       "issue": 586
@@ -170,36 +135,6 @@
       "id": "sentence/county/start-of-sentence",
       "reason": "The county filter reports county names that are also common words, such as Lake, in any case and in any sentence.",
       "issue": 586
-    },
-    {
-      "id": "sentence/firstName/abbreviations",
-      "reason": "The first name filter reports first names that are also common words or abbreviations, such as MI, in any case and in any sentence.",
-      "issue": 587
-    },
-    {
-      "id": "sentence/firstName/lowercase",
-      "reason": "The first name filter reports first names that are also common words or abbreviations, such as may, bill, in any case and in any sentence.",
-      "issue": 587
-    },
-    {
-      "id": "sentence/firstName/lowercase-several",
-      "reason": "The first name filter reports first names that are also common words or abbreviations, such as able, an, ace, any, amazing, ale, given, art, in any case and in any sentence.",
-      "issue": 587
-    },
-    {
-      "id": "sentence/firstName/start-before-abbreviation",
-      "reason": "The first name filter reports first names that are also common words or abbreviations, such as Given, ASA, in any case and in any sentence.",
-      "issue": 587
-    },
-    {
-      "id": "sentence/firstName/start-of-sentence",
-      "reason": "The first name filter reports first names that are also common words or abbreviations, such as Will, in any case and in any sentence.",
-      "issue": 587
-    },
-    {
-      "id": "sentence/firstName/start-of-sentence-verb",
-      "reason": "The first name filter reports first names that are also common words or abbreviations, such as Grant, in any case and in any sentence.",
-      "issue": 587
     },
     {
       "id": "sentence/surname/lowercase",

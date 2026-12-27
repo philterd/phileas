@@ -1,0 +1,1062 @@
+# First names in first-names.txt that are also common English words. The first name filter takes one of these as
+# a name only when it begins with a capital letter and the text around it does not say otherwise, so that
+# "She may pay the bill" and "Will you sign?" have no names. See NameCommonWords.
+#
+# Generated from first-names.txt and SCOWL 2020.12.07 (http://wordlist.aspell.net/): the entries of
+# first-names.txt that appear in lowercase in the english-words and american-words lists of size 50 or less.
+# SCOWL's copyright and permission notice is in city-common-words-SCOWL-Copyright.txt.
+#
+# Then edited by hand:
+# - Removed, because they are rarely used as anything but a name, so they are names in any case:
+#   beau, beryl, billy, bobby, bowman, brad, carol, chandler, clement, colleen, collier, curt, derrick, dirk,
+#   eddy, ester, fanny, felicity, freeman, garner, glen, griffin, hank, harry, hector, hogan, holly, jasper,
+#   jay, jimmy, john, josh, ken, lea, lee, levy, margarita, maria, martin, meg, mike, noel, patsy, patty,
+#   peter, phoebe, randy, reeves, rhea, rick, roger, rogers, sally, sanders, sawyer, sibyl, sonny, terry,
+#   tom, tony, troy, tucker, wheeler
+# - Marked "name", because with a capital letter they are usually a name, so a capital letter is enough.
+abbey
+able
+acacia
+ace
+admire
+adorable
+adore
+aerial
+aerie
+agape
+aide
+ailed
+akin
+albino
+alder
+ale
+alias
+alley
+allure
+ally
+aloe
+alpha
+alter
+amaryllis
+amazing
+amber name
+ambrosia
+amen
+amethyst
+amity
+amour
+an
+anchor
+angel name
+angelic
+anise
+anthem
+any
+apple
+aqua
+arbor
+archer
+arena
+ares
+aria name
+arias
+armor
+arrow
+arson
+art
+ash
+aspen
+aster
+atlas
+atom
+auburn
+august name
+aura
+autumn name
+avian
+aviary
+awesome
+axiom
+axle
+azalea
+azure
+baby
+baker name
+bane
+bani
+banks
+banner
+banyan
+bar
+barker
+baron
+bash
+basil name
+bastion
+bates
+bay
+bear
+beautiful
+beauty
+beck
+bell
+belladonna
+belle name
+berry
+bill
+birch
+birdie
+bishop
+blade
+blaze
+bless
+blessed
+blessing
+blessings
+bliss
+blithe
+blossom
+blue
+bob name
+bode
+bond
+boss
+bow
+boy
+brace
+bracken
+bran
+branch
+brand
+brandy name
+brasher
+brave
+bravery
+bray
+brazen
+breaker
+breeze
+breezy
+brewer
+brick
+brier
+brig
+bright
+brighten
+brightly
+brogan
+bronco
+bronze
+brook
+brooks name
+browning
+bruin
+buck
+bud name
+buddy
+buster
+cable
+cache
+cadence
+cage
+caliber
+calliope
+calypso
+calyx
+cam
+camber
+camellia
+cameo
+camp
+can
+candy
+cane
+cannon
+canon
+canton
+canyon
+caprice
+captain
+carbon
+carmine name
+cartel
+carver
+case
+cash
+cashmere
+cassia
+caster
+castle
+castor
+cayenne
+cedar
+celestial
+cerise
+chaise
+chamberlain
+chambers
+champ
+champion
+chance
+chancellor
+channel
+chaos
+chapel
+charisma
+charity name
+charm
+charming
+chase name
+chasten
+chastity
+cherish
+cherry
+chi
+chief
+china
+chino
+chip
+chipper
+choice
+chord
+chosen
+christen
+chrysanthemum
+chuck name
+cinch
+clarity
+clash
+clay name
+clever
+cliff name
+cloud
+clover
+coal
+coast
+coda
+colt
+cooper name
+cope
+copper
+coral
+cord
+cordon
+cotter
+cotton
+courage
+court
+cove
+coy
+crash
+creed
+creek
+crew
+crews
+cricket
+crimson
+cross
+cruise
+crystal name
+cub
+curry
+cutter
+cypress
+czar
+czarina
+daemon
+dahlia name
+daily
+daisy name
+dale name
+dally
+danger
+darling
+dash
+davit
+dawn name
+day
+deacon
+dean name
+deem
+deep
+delight
+dell
+delta
+denim
+derringer
+desire
+destine
+destiny name
+dharma
+diamond
+diary
+diesel
+dieter
+dim
+din
+diva
+divine
+divinity
+doc
+dodge
+dodger
+dolly name
+domino
+don name
+dotty
+dove
+dragon
+drake name
+dray
+dream
+dreamer
+drew
+duchess
+duke
+dusty
+dyer
+dynasty
+earl name
+early
+earnest
+ebony name
+echo
+edelweiss
+eh
+elder
+ember
+emerald
+emery name
+emir
+emit
+emperor
+empress
+envy
+eon
+epic
+era
+essence
+eternity
+eve
+even
+evens
+ever
+excel
+exodus
+fable
+fairy
+faith name
+faithful
+falcon
+famous
+fancy
+fares
+farina
+fate
+fauna
+favor
+fawn
+feather
+fedora
+female
+fender
+fern
+field
+fielder
+fielding
+fields
+fin
+finch
+finesse
+fisher
+flex
+flint
+flora name
+ford
+forest
+forester
+forever
+fortune
+foster name
+fox
+frank name
+free
+freedom
+frost
+fuller
+furious
+future
+gabby name
+gable
+gad
+gal
+gala
+galaxy
+gale name
+galena
+gambit
+gamble
+gardenia
+garland
+garnet
+garret
+garrison name
+gates
+gauge
+geisha
+gem
+gene name
+general
+genesis
+genie
+gentry
+gift
+ginger name
+girl
+given
+glorious
+glory
+god
+goddess
+godson
+gold
+golden
+gorgeous
+grace name
+gracious
+gram
+granite
+grant
+gray
+grayer
+gunner
+guru
+guy
+gypsy
+hale
+hallelujah
+halo
+hamlet
+happy
+harbor
+harden
+hardy name
+harlequin
+harmony name
+harsh
+hart
+harvest
+haven
+havoc
+hawk
+hays
+haze
+hazel name
+heath name
+heather name
+heaven
+heavenly
+heiress
+helix
+henna
+hero
+heron
+hind
+holiday
+holy
+homer
+honest
+honesty
+honey
+honor
+hope
+hopper
+horizon
+hosanna
+huckleberry
+hung
+hunt
+hunter name
+hutch
+hyacinth
+independence
+indigo
+infinity
+ion
+iris name
+island
+ivory
+ivy name
+jack name
+jacks
+jade name
+jag
+jarred name
+jasmine name
+javelin
+jazz
+jazzy
+jersey
+jet
+jewel name
+jewels
+jihad
+job
+joule
+joules
+journey
+joy name
+joyous
+jubilee
+judge
+julienne
+junior
+juniper
+justice
+kale
+karma
+keen
+kestrel
+ketch
+khan
+kinda
+kindle
+kindred
+king
+kingdom
+kit name
+kitty name
+knight
+knightly
+knoll
+knowledge
+lacy
+laden
+lady
+lain
+lake
+lam
+lama
+lance name
+lander
+lane name
+lark
+laurel name
+lavender
+law
+leaf
+lean
+ledger
+legacy
+legend
+legion
+lei
+lemon
+leviathan
+liberty
+light
+lilac
+lily name
+linden
+link
+lion
+lira
+little
+lively
+logic
+long
+lord
+lot
+lotus
+love
+lovely
+loyal
+loyalty
+lucky
+lynx
+lyric
+lyrical
+lyrics
+mace
+madden
+mads
+magenta
+magic
+magnolia
+magnum
+mahogany
+maiden
+maize
+majestic
+majesty
+major
+male
+mama
+man
+mandolin
+mane
+manna
+manning
+mantra
+maple
+mar
+marigold
+marina name
+marine
+mark name
+marlin
+marquee
+marquis
+marquise
+marry
+mars
+marshal
+marten
+martial
+marvel
+marvelous
+mason name
+master
+mats
+maven
+maverick name
+maxim
+maxima
+may
+maze
+meadow
+mecca
+meet
+melody name
+memory
+mercury
+mercy
+meridian
+merit
+merry
+mesa
+messiah
+mete
+mi
+mica
+miking
+miles name
+miller name
+million
+mills
+minor
+miracle
+mister
+misty name
+modesty
+moo
+moon
+moss
+muse
+my
+myna
+mystic
+mystique
+nadir
+nation
+nature
+navy
+nay
+nemesis
+neon
+newt
+newton
+nick name
+nil
+nirvana
+nix
+noble
+north
+nova
+novella
+oak
+oaken
+oaks
+oasis
+ocean
+odyssey
+olive name
+omega
+onyx
+opal
+oracle
+orchid
+oxford
+pace
+packer
+paddy
+pagan
+page
+paisley name
+papa
+paradise
+parish
+park
+parks
+parley
+parson
+pasha
+passion
+pate
+patience
+paw
+peace
+pearl name
+penny name
+peony
+pepper
+petal
+pharaoh
+phoenix
+pier
+pierce name
+piers
+pike
+pilot
+pinches
+pink
+piper name
+pippin
+pistol
+pixie
+poet
+poetry
+pol
+polo
+poppy name
+porter
+posy
+power
+prairie
+praise
+precious
+price
+prim
+primrose
+prince
+princess
+pristine
+prodigy
+promise
+prophet
+prosper
+prosperity
+providence
+prudence name
+psalm
+purity
+purpose
+queen
+quest
+quill
+quince
+race
+racer
+radiance
+rage
+raider
+rain
+rainbow
+rainier
+rainy
+rajah
+rally
+ram
+ranger
+ransom
+rarity
+raven
+ray name
+rayon
+real
+reality
+reason
+rebel
+red
+reed name
+reef
+reeve
+rehab
+reign
+rein
+rejoice
+relic
+remedy
+reminisce
+renegade
+rev
+reveille
+revel
+revere
+reverie
+rhythm
+rich
+rider
+ridge
+righteous
+rim
+riot
+riven
+river
+rivers
+roam
+roan
+robin name
+rock
+rocket
+rocky
+rod name
+rogue
+romaine
+roman
+romance
+rook
+rosary
+rose name
+rosemary name
+rosette
+rosy
+rowdy
+royal
+royalty
+ruby name
+rue
+rumor
+rune
+rush
+rusty name
+rut
+rye
+saber
+sable
+safari
+saffron
+saga
+sage
+sahib
+said
+sailor
+saint
+samba
+sander
+sandy name
+sang
+sapphire
+sari
+savage
+savanna name
+savant
+savior
+savvy
+saw
+say
+scarlet
+scout
+season
+secret
+sender
+senna
+sequoia
+serendipity
+serene
+serenity name
+serge
+seven
+shad
+shade
+shadow
+shah
+sham
+shams
+shanty
+shariah
+sheikh
+shepherd
+sherry name
+shine
+shooter
+shun
+shy
+sierra name
+silver
+sincere
+sincerity
+sir
+sire
+ski
+sky
+slate
+smith name
+snow
+sol
+solace
+sole
+solo
+son
+sonnet
+sorrel
+soul
+southern
+sovereign
+sparkle
+sparrow
+spirit
+spring
+star
+stark
+starlet
+starlight
+starling
+steel
+stellar
+sterling name
+stiles
+stoic
+stone
+storm
+stormy
+story
+striker
+styles
+success
+sue name
+suede
+sully
+sultan
+sultana
+summer
+summit
+sun
+sunny
+sunshine
+supreme
+sway
+sylvan
+symphony
+tab
+tad
+tag
+tailor
+talon
+tam
+tamer
+tank
+tanner name
+tansy
+taro
+tea
+teal
+tell
+teller
+temperance name
+tempest
+temple
+tenor
+thatcher name
+theory
+thorn
+thunder
+thy
+thyme
+tiara
+tiger
+timber
+titan
+tone
+tor
+trace
+tracer
+tracker
+trapper
+tray
+treasure
+trek
+trice
+trig
+trigger
+trinity name
+trip
+triumph
+trooper
+truly
+trust
+truth
+tuba
+tuck
+tulip
+turner name
+tyke
+unique
+unity
+unknown
+urban
+usher
+vale
+valentine
+valley
+valor
+van
+vanity
+veer
+velvet
+verbena
+verity
+vesper
+via
+victor name
+victorious
+victory
+viola name
+violet name
+virtue
+viva
+wade name
+wake
+wale
+walker name
+ward name
+warren name
+warrior
+watts name
+wellington
+wells
+west
+whisper
+whit
+wilder
+will
+willow name
+wills
+win
+windy
+winner
+winter
+wisdom
+wise
+wolf
+wolfram
+wonder
+woods
+woody
+worth
+worthy
+wrangler
+wren
+wright name
+yaw
+ye
+yen
+yogi
+young
+zeal
+zed
+zenith
+zephyr
+zeppelin
+zeta
+zinnia
