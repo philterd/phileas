@@ -1,0 +1,35 @@
+# Surnames in surnames.txt that are also common English words. The surname filter takes one of these as a name
+# only when it begins with a capital letter and the text around it does not say otherwise, so that "The price is
+# long" has no names. See NameCommonWords.
+#
+# Generated from surnames.txt and SCOWL 2020.12.07 (http://wordlist.aspell.net/): the entries of surnames.txt
+# that appear in lowercase in the english-words and american-words lists of size 50 or less. SCOWL's copyright
+# and permission notice is in city-common-words-SCOWL-Copyright.txt.
+#
+# Then edited by hand, as first-name-common-words.txt is:
+# - Removed, because they are rarely used as anything but a name, so they are names in any case:
+#   cox, lee, martin, rogers, sanders
+# - Marked "name", because with a capital letter they are usually a name, so a capital letter is enough.
+baker name
+brooks name
+brown
+cook
+cooper name
+foster name
+gray
+green
+hall
+hill
+king
+long
+miller name
+price
+reed name
+smith name
+turner name
+walker name
+ward name
+white
+wood
+wright name
+young

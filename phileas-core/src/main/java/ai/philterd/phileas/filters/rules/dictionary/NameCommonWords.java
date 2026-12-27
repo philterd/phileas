@@ -29,8 +29,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * First names in the bundled list that are also common English words, such as {@code Will}, {@code May}, and
- * {@code Grant}, and the check for whether one is used as a name. See issue #587.
+ * First names and surnames in the bundled lists that are also common English words, such as {@code Will},
+ * {@code Grant}, and {@code Brown}, and the check for whether one is used as a name. See issues #587 and #698.
  */
 final class NameCommonWords {
 
@@ -44,9 +44,26 @@ final class NameCommonWords {
     private static final int MIN_NAME_BEFORE_COMMA = 4;
 
     /** Each common word, and whether a capital letter is enough to take it as a name. */
-    private static final Map<String, Boolean> WORDS = load();
+    private static final Map<String, Boolean> FIRST_NAMES = load("first-name-common-words.txt");
+    private static final Map<String, Boolean> SURNAMES = load("surname-common-words.txt");
 
     private NameCommonWords() {
+    }
+
+    /**
+     * Whether the bundled first name or surname at {@code [start, end)} is used as a name.
+     * @param filterType {@link FilterType#FIRST_NAME} or {@link FilterType#SURNAME}.
+     * @param text The text.
+     * @param start The match's start.
+     * @param end The match's end.
+     */
+    static boolean isName(final FilterType filterType, final String text, final int start, final int end) {
+        return filterType == FilterType.SURNAME ? isSurname(text, start, end) : isName(text, start, end);
+    }
+
+    /** Whether the bundled surname at {@code [start, end)} is used as a name, by the rules for a first name. */
+    static boolean isSurname(final String text, final int start, final int end) {
+        return isName(SURNAMES, text, start, end);
     }
 
     /**
@@ -63,12 +80,16 @@ final class NameCommonWords {
      * @param end The match's end.
      */
     static boolean isName(final String text, final int start, final int end) {
+        return isName(FIRST_NAMES, text, start, end);
+    }
+
+    private static boolean isName(final Map<String, Boolean> words, final String text, final int start, final int end) {
 
         final String word = text.substring(start, end);
         final String key = DictionaryFilter.matchKey(word);
         final boolean capitals = isCapitals(word);
-        final boolean abbreviation = capitals && ABBREVIATIONS.contains(key);
-        final Boolean capitalIsEnough = WORDS.get(key);
+        final boolean abbreviation = capitals && words == FIRST_NAMES && ABBREVIATIONS.contains(key);
+        final Boolean capitalIsEnough = words.get(key);
 
         if (capitalIsEnough == null && !abbreviation) {
             return true;
@@ -108,7 +129,7 @@ final class NameCommonWords {
         }
         try {
             return DictionaryFilter.getPredefinedDictionary(FilterType.SURNAME).lowerCaseTerms().contains(key)
-                    || (!WORDS.containsKey(key)
+                    || (!FIRST_NAMES.containsKey(key)
                     && DictionaryFilter.getPredefinedDictionary(FilterType.FIRST_NAME).lowerCaseTerms().contains(key));
         } catch (final IOException e) {
             throw new UncheckedIOException(e);
@@ -296,11 +317,11 @@ final class NameCommonWords {
         return c == '\n' || c == '\r';
     }
 
-    private static Map<String, Boolean> load() {
+    private static Map<String, Boolean> load(final String fileName) {
 
         final Map<String, Boolean> words = new HashMap<>();
 
-        try (InputStream inputStream = NameCommonWords.class.getClassLoader().getResourceAsStream("first-name-common-words.txt");
+        try (InputStream inputStream = NameCommonWords.class.getClassLoader().getResourceAsStream(fileName);
              final BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
 
             String line;

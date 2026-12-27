@@ -300,7 +300,20 @@ final class DictionaryCases {
             surname("after-title", "Mr. Brown is here.", "Brown"),
             surname("after-first-name", "We met Robert Brown.", "Brown"),
             surname("before-first-name", "Brown, Robert is on the form.", "Brown"),
-            surname("all-capitals-after-name", "ROBERT BROWN signed the form.", "BROWN")
+            surname("all-capitals-after-name", "ROBERT BROWN signed the form.", "BROWN"),
+            surname("all-capitals-verb", "The benefits are LONG."),
+            surname("all-capitals-before-comma-and-name", "BROWN, ROBERT", "BROWN"),
+            surname("all-capitals-after-label", "SURNAME: BROWN", "BROWN"),
+            surname("start-before-first-name", "Brown Robert is on the form.", "Brown"),
+            surname("start-before-colon", "Price: to be decided."),
+            surname("start-of-second-sentence", "She left. Long lines formed."),
+            surname("alone", "Brown", "Brown"),
+            surname("alone-on-line", "Present:\nBrown\nYoung\n", "Brown", "Young"),
+            // Words that are usually names when they are capitalized, and that are always names.
+            surname("usually-a-name", "Smith called. The smith and the miller left.", "Smith"),
+            surname("always-a-name", "Rogers called. He met martin.", "Rogers", "martin"),
+            // The cost of the rule: a name, but with nothing around it that says so.
+            surname("start-of-sentence-name", "Brown called.")
 
     );
 
