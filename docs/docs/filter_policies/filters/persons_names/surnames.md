@@ -24,17 +24,27 @@ This filter has no required parameters.
 
 ### Surnames That Are Common Words
 
-The bundled list has 100 surnames, and 28 of them are also common English words, such as `Brown`, `Long`,
-`Price`, `White`, and `Young`. The filter reports these wherever they appear, in any case, so `The price is long.` reports
-`price` and `long`. This is a known problem ([#698](https://github.com/philterd/phileas/issues/698)). The intended behavior is
-to report one of these names only when it begins with a capital letter, and to leave it alone when it is:
+The bundled list has 100 surnames, and 23 of them are common English words too, such as `Brown`, `Long`, `Price`, `White`, and
+`Young`. One of these is reported only when it begins with a capital letter and at least one of these is true:
 
-* the first word of a sentence, as in `Price is not a factor.`, unless it is next to another name or a title, or
-* in all capitals, unless it is next to another name, as in `ROBERT BROWN`.
+* It is not the first word of a sentence, as in `We met Robert Brown.`
+* It comes before another capitalized word, an initial, or a number, as in `Brown Robert signed.`
+* It comes before a comma and a name in the bundled lists, as in `Brown, Robert`.
+* It follows a title or an initial, as in `Mr. Brown called.` or `J. Brown called.`
+* It is alone on its line, as in a list of names or a spreadsheet cell.
+* It is usually a name when it is capitalized, such as `Smith`, `Miller`, `Walker`, or `Wright`.
 
-Until then, list the words to leave alone in `ignored`, or give the names you need in `terms`.
+In all capitals, it is reported when it is next to another word in all capitals, as in `ROBERT BROWN`, follows a title or a
+colon, is alone on its line, or is usually a name.
 
-Terms a policy gives in `terms` are always reported, including common words.
+So `The price is long.` and `Price is not a factor.` have no surnames.
+
+A name that is one of these words and begins a sentence on its own is not reported, such as `Brown` in `Brown called.` If you
+need it reported, give the name in `terms` of a [custom dictionary](../custom_filters/dictionary.md). An ordinary word can still
+be reported where a name could be, such as `White` in `The White House`.
+
+Other names in the list, such as `Johnson` and `Martin`, are reported wherever they appear, in any case. This applies to exact
+and fuzzy matches of the bundled list, not to `terms` a policy gives.
 
 ### Filter Strategies
 

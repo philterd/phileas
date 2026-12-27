@@ -55,7 +55,7 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
         this.maxNgrams = getMaxNgrams();
         this.requireCapitalization = requireCapitalization;
         this.commonWordsNeedContext = filterType == FilterType.LOCATION_CITY;
-        this.commonWordsNeedNameContext = filterType == FilterType.FIRST_NAME;
+        this.commonWordsNeedNameContext = filterType == FilterType.FIRST_NAME || filterType == FilterType.SURNAME;
 
     }
 
@@ -129,7 +129,7 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
 
                     if ((!requireCapitalization || Character.isUpperCase(input.charAt(startPosition)))
                             && (!needsContext || CityCommonWords.inLocationContext(input, startPosition, endPosition))
-                            && (!commonWordsNeedNameContext || NameCommonWords.isName(input, startPosition, endPosition))) {
+                            && (!commonWordsNeedNameContext || NameCommonWords.isName(filterType, input, startPosition, endPosition))) {
                         spans.add(createSpan(contextService, input, startPosition, endPosition, 1.0, context, matched, policy));
                     }
 
@@ -176,8 +176,8 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
                                 continue;
                             }
 
-                            // A first name that is a common word is not reported as a misspelling of another, as "Will" is of "Wills".
-                            if (commonWordsNeedNameContext && !NameCommonWords.isName(input, start, end)) {
+                            // A name that is a common word is not reported as a misspelling of another, as "Will" is of "Wills".
+                            if (commonWordsNeedNameContext && !NameCommonWords.isName(filterType, input, start, end)) {
                                 continue;
                             }
 

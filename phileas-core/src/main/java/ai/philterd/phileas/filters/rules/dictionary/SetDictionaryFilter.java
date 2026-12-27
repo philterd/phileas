@@ -68,7 +68,7 @@ public class SetDictionaryFilter extends DictionaryFilter {
         this.lowerCaseTerms = dictionary.lowerCaseTerms();
         this.maxNgramSize = dictionary.maxNgramSize();
         this.commonWordsNeedContext = filterType == FilterType.LOCATION_CITY;
-        this.commonWordsNeedNameContext = filterType == FilterType.FIRST_NAME;
+        this.commonWordsNeedNameContext = filterType == FilterType.FIRST_NAME || filterType == FilterType.SURNAME;
 
     }
 
@@ -140,8 +140,8 @@ public class SetDictionaryFilter extends DictionaryFilter {
                 matched = false;
             }
 
-            // A bundled first name that is also a common word, such as "Will", must be used as a name.
-            if (matched && commonWordsNeedNameContext && !NameCommonWords.isName(text, characterStart, characterEnd)) {
+            // A bundled first name or surname that is also a common word, such as "Will", must be used as a name.
+            if (matched && commonWordsNeedNameContext && !NameCommonWords.isName(filterType, text, characterStart, characterEnd)) {
                 matched = false;
             }
 

@@ -135,21 +135,6 @@
       "id": "sentence/county/start-of-sentence",
       "reason": "The county filter reports county names that are also common words, such as Lake, in any case and in any sentence.",
       "issue": 586
-    },
-    {
-      "id": "sentence/surname/lowercase",
-      "reason": "The surname filter reports surnames that are also common words, such as brown, young, in any case and in any sentence.",
-      "issue": 698
-    },
-    {
-      "id": "sentence/surname/lowercase-several",
-      "reason": "The surname filter reports surnames that are also common words, such as price, long, in any case and in any sentence.",
-      "issue": 698
-    },
-    {
-      "id": "sentence/surname/start-of-sentence",
-      "reason": "The surname filter reports surnames that are also common words, such as Price, in any case and in any sentence.",
-      "issue": 698
     }
   ]
 }
