@@ -22,6 +22,20 @@ This filter has no required parameters.
 | `windowSize`              | Sets the size of the window (in terms) surrounding a span to look for contextual terms. If set, this value overrides the value of `span.window.size` in the configuration.                                   | The value of `span.window.size` which is by default `5`. |
 | `priority`                | The priority (integer) of this filter. Valid values are any positive integer, where a higher value indicates a higher priority. Priority is used for tie-breaking when two spans may be otherwise identical. | `0`                                                      |
 
+### Surnames That Are Common Words
+
+The bundled list has 100 surnames, and 28 of them are also common English words, such as `Brown`, `Long`,
+`Price`, `White`, and `Young`. The filter reports these wherever they appear, in any case, so `The price is long.` reports
+`price` and `long`. This is a known problem ([#698](https://github.com/philterd/phileas/issues/698)). The intended behavior is
+to report one of these names only when it begins with a capital letter, and to leave it alone when it is:
+
+* the first word of a sentence, as in `Price is not a factor.`, unless it is next to another name or a title, or
+* in all capitals, unless it is next to another name, as in `ROBERT BROWN`.
+
+Until then, list the words to leave alone in `ignored`, or give the names you need in `terms`.
+
+Terms a policy gives in `terms` are always reported, including common words.
+
 ### Filter Strategies
 
 The filter may have zero or more filter strategies. When no filter strategy is given the default strategy of `REDACT` is

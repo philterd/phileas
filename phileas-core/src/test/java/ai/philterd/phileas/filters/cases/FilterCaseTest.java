@@ -250,7 +250,7 @@ class FilterCaseTest {
     @Test
     void everyKnownFailureIsACase() throws Exception {
 
-        final Set<String> ids = new HashSet<>();
+        final Set<String> ids = new HashSet<>(DictionaryCaseTest.caseIds());
         for (final FilterCases.FilterSpec spec : FilterCases.SPECS) {
             for (final FilterCases.LookAlike lookAlike : FilterCases.LOOK_ALIKES) {
                 ids.add(lookAlikeId(spec, lookAlike));
