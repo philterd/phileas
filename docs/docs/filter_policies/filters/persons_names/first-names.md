@@ -24,21 +24,32 @@ This filter has no required parameters.
 
 ### First Names That Are Common Words
 
-About 1,150 names in the bundled list are also common English words, such as `Will`, `May`, `Bill`, `Grant`, and `Any`. The
-filter reports these wherever they appear, in any case, so `She may pay the bill.` reports `may` and `bill`. This is a known
-problem ([#587](https://github.com/philterd/phileas/issues/587)). The intended behavior is to report one of these names only
-when it begins with a capital letter, and to leave it alone when it is:
+About 1,000 names in the bundled list are also common English words, such as `Will`, `May`, `Bill`, `Grant`, and `Any`. One of
+these is reported only when it begins with a capital letter and at least one of these is true:
 
-* the first word of a sentence, as in `Will you sign the form?`, unless it is next to another name or a title, or
-* in all capitals, as in `MI`, unless it is next to another name, as in `WILL SMITH`.
+* It is not the first word of a sentence, as in `We met Grant yesterday.`
+* It comes before another capitalized word, an initial, or a number, as in `Will Quill signed.` or `Will T. Quill signed.`
+* It comes before a comma and a name in the bundled lists, as in `Grant, Robert`.
+* It follows a title or an initial, as in `Dr. Given called.` or `J. Grant called.`
+* It is alone on its line, as in a list of names or a spreadsheet cell.
+* It is usually a name when it is capitalized, such as `Rose`, `Mark`, `Frank`, or `Smith`.
 
-Until then, list the words to leave alone in `ignored`, or give the names you need in `terms`.
+In all capitals, it is reported when it is next to another word in all capitals, as in `WILL QUILL`, follows a title or a
+colon, is alone on its line, or is usually a name. `AB`, `ACE`, `ASA`, and `MI` are common abbreviations, so in all capitals they are reported
+only after a title or next to a name in the bundled lists.
+
+So `She may pay the bill.`, `Will you sign the form?`, and `Hx of CA, MI, PE and DVT.` have no first names.
+
+A name that is one of these words and begins a sentence on its own is not reported, such as `Grant` in `Grant called.` If you
+need it reported, give the name in `terms` of a [custom dictionary](../custom_filters/dictionary.md). An ordinary word can still
+be reported where a name could be, such as `Grant` in `The Grant Program`.
+
+Other names in the list, such as `Robert`, `John`, and `Peter`, are reported wherever they appear, in any case. This applies to
+exact and fuzzy matches of the bundled list, not to `terms` a policy gives.
 
 With `fuzzy` on, a capitalized word that is close to a name is reported too, even when it is an ordinary word such as
 `Please`, which is one edit from the first name `Elease`
 ([#699](https://github.com/philterd/phileas/issues/699)).
-
-Terms a policy gives in `terms` are always reported, including common words.
 
 ### Filter Strategies
 

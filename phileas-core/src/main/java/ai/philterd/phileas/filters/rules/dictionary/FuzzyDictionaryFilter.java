@@ -44,6 +44,7 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
     private final int maxNgrams;
     private final boolean requireCapitalization;
     private final boolean commonWordsNeedContext;
+    private final boolean commonWordsNeedNameContext;
 
     public FuzzyDictionaryFilter(final FilterType filterType, final FilterConfiguration filterConfiguration,
                                  final SensitivityLevel sensitivityLevel, final boolean requireCapitalization) throws IOException {
@@ -54,6 +55,7 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
         this.maxNgrams = getMaxNgrams();
         this.requireCapitalization = requireCapitalization;
         this.commonWordsNeedContext = filterType == FilterType.LOCATION_CITY;
+        this.commonWordsNeedNameContext = filterType == FilterType.FIRST_NAME;
 
     }
 
@@ -81,6 +83,7 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
         this.maxNgrams = getMaxNgrams();
         this.requireCapitalization = requireCapitalization;
         this.commonWordsNeedContext = false;
+        this.commonWordsNeedNameContext = false;
         this.classification = classification;
 
     }
@@ -125,7 +128,8 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
                     exactMatches.add(new Position(startPosition, endPosition));
 
                     if ((!requireCapitalization || Character.isUpperCase(input.charAt(startPosition)))
-                            && (!needsContext || CityCommonWords.inLocationContext(input, startPosition, endPosition))) {
+                            && (!needsContext || CityCommonWords.inLocationContext(input, startPosition, endPosition))
+                            && (!commonWordsNeedNameContext || NameCommonWords.isName(input, startPosition, endPosition))) {
                         spans.add(createSpan(contextService, input, startPosition, endPosition, 1.0, context, matched, policy));
                     }
 
@@ -169,6 +173,11 @@ public class FuzzyDictionaryFilter extends DictionaryFilter {
                             // The word itself may be a common-word city close to another, as "Phoenix" is to "Phenix".
                             if ((needsContext || (commonWordsNeedContext && CityCommonWords.isCommonWord(token.substring(begin, finish))))
                                     && !CityCommonWords.inLocationContext(input, start, end)) {
+                                continue;
+                            }
+
+                            // A first name that is a common word is not reported as a misspelling of another, as "Will" is of "Wills".
+                            if (commonWordsNeedNameContext && !NameCommonWords.isName(input, start, end)) {
                                 continue;
                             }
 
