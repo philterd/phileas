@@ -17,6 +17,8 @@ BASE="${1:-$(git rev-parse HEAD^1)}"
 SUMMARY="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 MVN="${MVN:-./mvnw}"
 
+. "$HERE/maven-ready.sh"
+
 FILES="$(git diff --name-only --diff-filter=AM "$BASE" "$PR" -- 'src/test/*' '*/src/test/*')"
 JAVA="$(echo "$FILES" | grep '/src/test/java/.*\.java$' || true)"
 
@@ -36,6 +38,8 @@ TESTS="$(echo "$JAVA" | xargs -n1 basename | sed 's/\.java$//' | sort -u | paste
     echo "Base \`$(git rev-parse --short "$BASE")\`, tests from \`$(git rev-parse --short "$PR")\`."
     echo
 } >> "$SUMMARY"
+
+maven_ready
 
 find . -path '*/target/surefire-reports' -type d -prune -exec rm -rf {} +
 
