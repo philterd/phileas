@@ -361,7 +361,7 @@ public class HmacSha256ReplaceTest {
         strategy.setHmacFormat("[%t|%l-%h]");
         final String replacement = strategy.getReplacement(new DefaultContextService(), "PERSON", "context", "Jo Doe",
                 new String[0], null, null, null, null).getReplacement();
-        Assertions.assertEquals("[person|person-" + hmacHex("test-key", "Jo Doe").substring(0, 16) + "]", replacement);
+        Assertions.assertEquals("[person|person-" + hmacHex("test-key", "jo doe").substring(0, 16) + "]", replacement);
     }
 
     // Every filter checks its format when it is built, so a filter added later without the check fails here.

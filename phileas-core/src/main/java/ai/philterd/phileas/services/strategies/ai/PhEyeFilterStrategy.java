@@ -57,6 +57,14 @@ public class PhEyeFilterStrategy extends AbstractFilterStrategy {
         return filterType;
     }
 
+    /**
+     * The filter type of a value the model gave a label. The {@code ph-eye-pii-en-*} models label person names
+     * {@code name}, and older models (and explicit policies) use {@code Person}; both are {@link FilterType#PERSON}.
+     */
+    public static FilterType filterTypeOf(final String label) {
+        return "person".equalsIgnoreCase(label) || "name".equalsIgnoreCase(label) ? FilterType.PERSON : FilterType.OTHER;
+    }
+
     @Override
     public boolean evaluateCondition(Policy policy, String context, String token, String[] window, String condition, double confidence) {
 
@@ -184,7 +192,7 @@ public class PhEyeFilterStrategy extends AbstractFilterStrategy {
 
             // As in REDACT, the label is the type, since a PhEye filter can have any filter type.
             final String type = StringUtils.lowerCase(label, Locale.ROOT);
-            replacement = getHmacReplacement(token, filterType, type, type);
+            replacement = getHmacReplacement(token, filterTypeOf(label), type, type);
 
         } else if(Strings.CI.equals(strategy, ABBREVIATE)) {
 

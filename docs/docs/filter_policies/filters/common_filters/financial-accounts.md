@@ -108,4 +108,4 @@ This policy keeps the last four digits of account numbers, after the default cue
 }
 ```
 
-The `financialAccount` filter requires redaction policy schema 1.4.0 as bundled with PhiSQL 1.9.0 or later.
+The `financialAccount` filter requires redaction policy schema 1.5.0, which PhiSQL 1.9.0 bundles.

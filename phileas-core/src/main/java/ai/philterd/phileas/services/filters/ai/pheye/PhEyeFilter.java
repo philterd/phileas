@@ -25,6 +25,7 @@ import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.policy.Policy;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DetectionContextService;
+import ai.philterd.phileas.services.strategies.ai.PhEyeFilterStrategy;
 import ai.philterd.phileas.utils.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
@@ -157,15 +158,7 @@ public class PhEyeFilter extends NerFilter {
                         final String[] window = getWindow(formattedInput, phEyeSpan.getStart(), phEyeSpan.getEnd());
 
                         // Set the filter type based on the entity's type that's returned from pheye.
-                        // The ph-eye-pii-en-* models label person names "name"; older models (and
-                        // explicit policies) use "Person". Map both to FilterType.PERSON.
-                        final FilterType filterType;
-                        final String phEyeLabel = phEyeSpan.getLabel();
-                        if (phEyeLabel.equalsIgnoreCase("PERSON") || phEyeLabel.equalsIgnoreCase("name")) {
-                            filterType = FilterType.PERSON;
-                        } else {
-                            filterType = FilterType.OTHER;
-                        }
+                        final FilterType filterType = PhEyeFilterStrategy.filterTypeOf(phEyeSpan.getLabel());
 
                         // The span offsets line up with the original input because any removed
                         // punctuation was replaced with a same-length space, so use the original

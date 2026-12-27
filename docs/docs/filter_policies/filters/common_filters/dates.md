@@ -117,7 +117,7 @@ When the subject is known outside the document, as when a document comes from a 
 
 The offset can be computed outside Phileas, for example in an ETL job that shifts dates in structured data to match:
 
-1. Normalize the identifier. Every value is first converted with Unicode NFKC. An SSN, ITIN, or Canadian SIN then keeps only its digits `0` to `9`. A medical record number, health plan member ID, MBI, driver's license number, or passport number is upper-cased, with spaces and hyphens removed. A custom identifier's value has surrounding whitespace removed, and is lowercased when every custom identifier with the `classification` has `caseSensitive` set to `false`.
+1. Normalize the identifier. Every value is first converted with Unicode NFKC. An SSN, ITIN, or Canadian SIN then keeps only its digits `0` to `9`. A medical record number, health plan member ID, MBI, driver's license number, or passport number is upper-cased, with spaces and hyphens removed. A custom identifier's value has surrounding whitespace removed, and is lowercased, with a final sigma (`ς`) written as `σ`, when every custom identifier with the `classification` has `caseSensitive` set to `false`. These are the rules of [keyed hashing](../../filter_strategies.md#normalized-values) for the same filters.
 2. Compute HMAC-SHA256 of the normalized value's UTF-8 bytes, with the key's UTF-8 bytes as the HMAC key.
 3. Read the first 8 bytes of the result as a big-endian unsigned integer `n`, and let `w = maxDays - minDays + 1`.
 4. The offset is `minDays + (n mod w)` days, negated when `n div w` (integer division) is odd.
