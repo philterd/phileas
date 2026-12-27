@@ -129,8 +129,8 @@ public class ColumnFilterTypeTest {
     }
 
     @Test
-    void anotherKeyIsOnlyTrimmed() throws Exception {
-        Assertions.assertEquals("[email-address-" + hmac16("Jo@Example.com") + "]",
+    void anEmailAddressIsTrimmedAndLowercased() throws Exception {
+        Assertions.assertEquals("[email-address-" + hmac16("jo@example.com") + "]",
                 cell(columnPolicy("{}", "emailAddress", HMAC_16), " Jo@Example.com "));
     }
 

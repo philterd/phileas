@@ -220,8 +220,8 @@ as the text layer of a searchable scan.
 With `ocr`, the `ssn` and `itin` filters also detect a labeled number whose digits OCR spaced unevenly, such as
 `51248732 9`. See [Unevenly spaced digits from OCR](filters/common_filters/ssns-and-tins.md#unevenly-spaced-digits-from-ocr).
 No other filter changes. The setting applies to every document the policy filters, and it does not turn OCR on: Phileas
-does not perform OCR. Any other value is refused when the policy is loaded. It requires redaction policy schema 1.4.0 as
-bundled with PhiSQL 1.9.0 or later.
+does not perform OCR. Any other value is refused when the policy is loaded. It requires redaction policy schema 1.5.0,
+which PhiSQL 1.9.0 bundles.
 
 ### Review Sampling
 

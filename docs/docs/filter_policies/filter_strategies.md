@@ -217,7 +217,7 @@ The key is used as the UTF-8 bytes of its text, and can name an environment vari
 
 The replacement is computed in four steps, so it can be reproduced outside Phileas:
 
-1. The value is normalized as the date filter's [`shiftKey`](filters/common_filters/dates.md#shifting-dates-by-an-identifier) normalizes an identifier. It is converted with Unicode NFKC. Then a value found by `ssn`, `itin`, or `canadaSin` keeps only its ASCII digits; a value found by `medicalRecordNumber`, `healthPlanMemberId`, `mbi`, `driversLicense`, `passportNumber`, or `financialAccount` is upper-cased, with spaces and hyphens removed; and any other value has surrounding whitespace removed, and a custom identifier's value is then lowercased when every custom identifier with its classification has `caseSensitive` set to `false`. So `123-45-6789` and `123456789`, found by the SSN filter, get the same token. A cell replaced by a `tabular` column rule is normalized as a value found by the filter its [`filterType`](../word_and_excel.md#column-filter-type) names, or, without one, has surrounding whitespace removed.
+1. The value is normalized, so the common ways of writing it get the same token. See [Normalized values](#normalized-values). A cell replaced by a `tabular` column rule is normalized as a value found by the filter its [`filterType`](../word_and_excel.md#column-filter-type) names, or, without one, has surrounding whitespace removed.
 2. HMAC-SHA256 is computed over the normalized value's UTF-8 bytes, with the key's UTF-8 bytes as the HMAC key.
 3. The result is written as lowercase hex, and its first `hmacLength` characters are the token.
 4. `hmacFormat` is written with its placeholders replaced, as described in [Typed tokens](#typed-tokens).
@@ -230,6 +230,27 @@ hmac.new(b"test-key", b"123456789", hashlib.sha256).hexdigest()
 ```
 
 Use a long random key and keep it secret: anyone with it can compute the token of a value they know. Do not use the key of a date filter's `shiftKey`: that offset is computed from the first 8 bytes of the same HMAC, so a token made under the same key reveals the identifier's date offset.
+
+#### Normalized values {id="normalized-values"}
+
+A value is converted with Unicode NFKC, and then changed by the rule for the filter that found it:
+
+| Filters | Rule | One token for |
+|---|---|---|
+| `ssn`, `itin`, `canadaSin`, `creditCard`, `ein`, `zipCode`, `bankRoutingNumber`, `npi` | Only the digits `0` to `9` are kept. | `4111 1111 1111 1111`, `4111-1111-1111-1111` |
+| `ibanCode`, `vin`, `trackingNumber`, `deaNumber` | Only the letters `A` to `Z` and digits are kept, upper-cased. | `GB82 WEST 1234 5698 7654 32`, `gb82west12345698765432` |
+| `macAddress` | Only the hexadecimal digits are kept, lowercased. | `00:1A:2B:3C:4D:5E`, `001a.2b3c.4d5e` |
+| `medicalRecordNumber`, `healthPlanMemberId`, `mbi`, `driversLicense`, `passportNumber`, `financialAccount` | Upper-cased, with spaces and hyphens removed. | `ab-12345`, `AB 12345` |
+| `emailAddress` | Surrounding whitespace is removed, and the rest lowercased. | `Jane.Doe@example.com`, `jane.doe@example.com` |
+| `firstName`, `surname`, `city`, `county`, `state`, `hospital`, `dictionaries`, and `pheyes` and `person` values the model labels `name` or `Person` | Lowercased, with each run of whitespace as one space and surrounding whitespace removed. | `John Smith`, `JOHN  SMITH` |
+| Every other filter | Surrounding whitespace is removed. A custom identifier's value is then lowercased when every custom identifier with its classification has `caseSensitive` set to `false`. | |
+
+* The first three rules apply only to a value that has at least one of the characters they keep, and nothing else but separators: whitespace, hyphens and dashes, periods, and colons. Any other value only has surrounding whitespace removed. So in a table column, `N/A`, `unknown`, and the masked card `XXXX-XXXX-XXXX-1111` each keep a token of their own, and `card 4111 1111 1111 1111` does not get the token of that card.
+* Names are not matched in any other way. `Smith, John` and `John Smith` get different tokens, as do initials, nicknames, and a state and its abbreviation. A fuzzy dictionary match is hashed as the text found, not as the term it is close to.
+* Two ways of writing one phone number, IP address, or street address get different tokens.
+* Lowercasing writes a final sigma, `ς`, as `σ`.
+
+These are the rules of redaction policy schema 1.5.0, whose `hmac` description defines them exactly and gives example tokens. There is no option to turn them off, since two pipelines with different settings would make tokens that do not join. **Phileas 4.6.0 has different rules**: it keeps only the digits of `ssn`, `itin`, and `canadaSin` values, whatever else they contain, upper-cases the values in the fourth row and removes their spaces and hyphens (`financialAccount` is new in 4.7.0), and only removes surrounding whitespace from the rest, lowercasing case-insensitive custom identifiers. Regenerate stored tokens made with it.
 
 Which strategy to use:
 

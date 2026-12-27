@@ -116,6 +116,10 @@ Each Phileas release supports exactly one schema version:
 | 4.1.0           | 1.1.0                 |
 | 4.2.0           | 1.1.0                 |
 | 4.3.0           | 1.3.0                 |
+| 4.4.0           | 1.3.0                 |
+| 4.5.0           | 1.3.0                 |
+| 4.6.0           | 1.4.0                 |
+| 4.7.0           | 1.5.0                 |
 
 ## Names and Free-Text Entities with Ph-Eye
 

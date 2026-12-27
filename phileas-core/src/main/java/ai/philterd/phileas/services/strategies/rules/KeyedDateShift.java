@@ -40,6 +40,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 
@@ -81,12 +82,25 @@ public final class KeyedDateShift {
     }
 
     /**
-     * Normalizes an identifier's value before it is hashed and before values are compared. Every value is first
-     * converted with Unicode NFKC. Then an SSN, ITIN, or Canadian SIN keeps only its ASCII digits; a medical record
-     * number, health plan member ID, MBI, driver's license number, passport number, or financial account number is upper-cased, with spaces
-     * (U+0020) and hyphens (U+002D) removed; and a custom identifier's value has surrounding whitespace removed, and is
-     * lowercased when every custom identifier with its classification is case-insensitive. Changing this changes every
-     * offset.
+     * Normalizes a value before it is hashed and before values are compared, by the rules of the policy schema's
+     * {@code hmac} definition, so the common ways of writing one value give one result. Every value is first converted
+     * with Unicode NFKC. Then:
+     * <ul>
+     *     <li>An SSN, ITIN, Canadian SIN, credit card, EIN, ZIP code, bank routing number, or NPI keeps only its ASCII
+     *         digits; an IBAN, VIN, tracking number, or DEA number keeps only its ASCII letters and digits, upper-cased;
+     *         and a MAC address keeps only its hexadecimal digits, lowercased. A value with any character other than
+     *         those and {@linkplain #isSeparator(char) separators}, or with none of those, only has surrounding
+     *         whitespace removed: it can be a table cell such as {@code N/A} or a masked number, and removing
+     *         characters from it would give different values one token.</li>
+     *     <li>A medical record number, health plan member ID, MBI, driver's license number, passport number, or
+     *         financial account number is upper-cased, with spaces (U+0020) and hyphens (U+002D) removed.</li>
+     *     <li>An email address has surrounding whitespace removed and is lowercased.</li>
+     *     <li>A person's name, first name, surname, city, county, state, hospital, or custom dictionary term is
+     *         lowercased, with each run of whitespace as one space and none around it.</li>
+     *     <li>Any other value has surrounding whitespace removed, and is lowercased when {@code caseInsensitive}.</li>
+     * </ul>
+     * Lowercasing also replaces a final sigma with a sigma, since other runtimes do not write final sigmas. Changing
+     * this changes tokens and date offsets.
      * @param value The value as found in the text.
      * @param filterType The type of the filter that found it.
      * @param caseInsensitive For a custom identifier, whether every custom identifier with its classification is
@@ -98,22 +112,84 @@ public final class KeyedDateShift {
         final String nfkc = Normalizer.normalize(value, Normalizer.Form.NFKC);
 
         return switch (filterType) {
-            case SSN, ITIN, CANADA_SIN -> {
-                final StringBuilder digits = new StringBuilder();
-                for (int i = 0; i < nfkc.length(); i++) {
-                    final char c = nfkc.charAt(i);
-                    if (c >= '0' && c <= '9') {
-                        digits.append(c);
-                    }
-                }
-                yield digits.toString();
-            }
+            case SSN, ITIN, CANADA_SIN, CREDIT_CARD, EIN, ZIP_CODE, BANK_ROUTING_NUMBER, NPI ->
+                    keepOnly(nfkc, "0123456789").orElseGet(() -> trim(nfkc));
+            case IBAN_CODE, VIN, TRACKING_NUMBER, DEA_NUMBER ->
+                    keepOnly(nfkc, "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
+                            .map(kept -> kept.toUpperCase(Locale.ROOT)).orElseGet(() -> trim(nfkc));
+            case MAC_ADDRESS ->
+                    keepOnly(nfkc, "0123456789ABCDEFabcdef")
+                            .map(kept -> kept.toLowerCase(Locale.ROOT)).orElseGet(() -> trim(nfkc));
             case MEDICAL_RECORD_NUMBER, HEALTH_PLAN_MEMBER_ID, MBI, DRIVERS_LICENSE_NUMBER, PASSPORT_NUMBER,
                     FINANCIAL_ACCOUNT ->
                     nfkc.toUpperCase(Locale.ROOT).replace(" ", "").replace("-", "");
-            default -> caseInsensitive ? nfkc.strip().toLowerCase(Locale.ROOT) : nfkc.strip();
+            case EMAIL_ADDRESS -> lowercase(trim(nfkc));
+            case PERSON, FIRST_NAME, SURNAME, LOCATION_CITY, LOCATION_COUNTY, LOCATION_STATE, HOSPITAL,
+                    CUSTOM_DICTIONARY -> trim(collapseWhitespace(lowercase(nfkc)));
+            default -> caseInsensitive ? lowercase(trim(nfkc)) : trim(nfkc);
         };
 
+    }
+
+    /**
+     * The characters of a value that are in {@code kept}, or empty when it has none of them or has a character that
+     * is neither one of them nor a separator.
+     */
+    private static Optional<String> keepOnly(final String value, final String kept) {
+        final StringBuilder characters = new StringBuilder();
+        for (int i = 0; i < value.length(); i++) {
+            final char c = value.charAt(i);
+            if (kept.indexOf(c) >= 0) {
+                characters.append(c);
+            } else if (!isSeparator(c)) {
+                return Optional.empty();
+            }
+        }
+        return characters.isEmpty() ? Optional.empty() : Optional.of(characters.toString());
+    }
+
+    /**
+     * Whether a character, after NFKC, may be between the characters of an identifier: whitespace, a hyphen or dash, a
+     * period, or a colon. These are the policy schema's separators, and include every one the filters match.
+     */
+    private static boolean isSeparator(final char c) {
+        return isWhitespace(c) || c == 0x0085 || c == 0x180E || c == '-' || c == 0x00AD || (c >= 0x2010 && c <= 0x2015)
+                || c == 0x2212 || c == '.' || c == ':';
+    }
+
+    // The policy schema's whitespace. NFKC has already turned the other Unicode spaces into U+0020.
+    private static boolean isWhitespace(final char c) {
+        return (c >= 0x0009 && c <= 0x000D) || (c >= 0x001C && c <= 0x0020) || c == 0x1680 || c == 0x2028 || c == 0x2029;
+    }
+
+    private static String trim(final String value) {
+        int start = 0;
+        int end = value.length();
+        while (start < end && isWhitespace(value.charAt(start))) {
+            start++;
+        }
+        while (end > start && isWhitespace(value.charAt(end - 1))) {
+            end--;
+        }
+        return value.substring(start, end);
+    }
+
+    private static String collapseWhitespace(final String value) {
+        final StringBuilder collapsed = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            final char c = value.charAt(i);
+            if (!isWhitespace(c)) {
+                collapsed.append(c);
+            } else if (i == 0 || !isWhitespace(value.charAt(i - 1))) {
+                collapsed.append(' ');
+            }
+        }
+        return collapsed.toString();
+    }
+
+    // Locale.ROOT, then a final sigma (U+03C2) as a sigma (U+03C3).
+    private static String lowercase(final String value) {
+        return value.toLowerCase(Locale.ROOT).replace('\u03C2', '\u03C3');
     }
 
     /**

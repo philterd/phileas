@@ -214,7 +214,7 @@ A policy that is not what the schema allows, such as an unknown key or action, a
 
 A `redact` rule can set `filterType` to the filter whose type of value the column holds, by its key in `identifiers`, such as `ssn` or `driversLicense`. Each cell is then replaced as that filter's matches are, so a value gets the same `HMAC_SHA256_REPLACE` token in the column as in text:
 
-* `HMAC_SHA256_REPLACE` [normalizes](filter_policies/filter_strategies.md#hmac) the cell as a value found by that filter: `ssn`, `itin`, and `canadaSin` to their digits; `medicalRecordNumber`, `healthPlanMemberId`, `mbi`, `driversLicense`, `passportNumber`, and `financialAccount` upper-cased, with spaces and hyphens removed; any other key trimmed.
+* `HMAC_SHA256_REPLACE` [normalizes](filter_policies/filter_strategies.md#hmac) the cell as a value found by that filter, so `4111 1111 1111 1111` and `4111-1111-1111-1111` in a `creditCard` column get one token. See [Normalized values](filter_policies/filter_strategies.md#normalized-values). A cell that does not fit the filter's rule, such as `N/A` or a masked number in an `ssn` column, is only trimmed, so different cells keep different tokens.
 * `%t` in `redactionFormat` and `hmacFormat` is that filter's type, such as `ssn`, `drivers-license-number`, or `medical-record-number`, instead of `full-column`. For `person` it is `person`, while the `person` filter writes its PhEye label in text, `name` by default, so the text matches the column only when the filter's label is `Person`.
 
 ```json
