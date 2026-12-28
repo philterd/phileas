@@ -147,6 +147,26 @@ public class PolicyTest {
     }
 
     @Test
+    public void removedIdentificationIsIgnoredWhenReadAndRefusedByTheSchema() {
+
+        final String json = """
+                {
+                  "config": { "analysis": { "identification": false, "spanDisambiguation": false } },
+                  "identifiers": { "ssn": {} }
+                }""";
+
+        final Gson gson = new Gson();
+        final Policy policy = gson.fromJson(json, Policy.class);
+
+        Assertions.assertFalse(policy.getConfig().getAnalysis().isSpanDisambiguation());
+        Assertions.assertFalse(gson.toJson(policy).contains("identification"));
+
+        Assertions.assertFalse(PolicySchema.validate(json));
+        Assertions.assertTrue(PolicySchema.validate(json.replace("\"identification\": false, ", "")));
+
+    }
+
+    @Test
     public void metadataRoundTrips() {
 
         // Keys beyond description are allowed by the schema, so they have to survive too.

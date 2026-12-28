@@ -200,8 +200,6 @@ Disambiguation runs only when the deployment has it enabled and the policy has n
 so a policy that omits the property behaves as before. Turning it off lowers the per-document cost for policies whose
 filters are not ambiguous.
 
-`config.analysis` also accepts `identification`, which is deprecated and has no effect.
-
 ### Text From OCR
 
 `config.ocr.textSource` says where the text came from: `digital`, the default, or `ocr` for text that OCR produced, such

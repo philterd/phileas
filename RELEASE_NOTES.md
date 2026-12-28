@@ -9,6 +9,7 @@ Full changelogs for each release are available in the [GitHub releases](https://
 ### Breaking changes
 
 * `token is "birthdate"`, `"deathdate"`, and `"birthdate or deathdate"`, and the same with `is not`, are refused when the policy is loaded on any filter other than `date`. Before, other filters accepted them. (issue #395)
+* `config.analysis.identification` is removed, along with `Analysis.isIdentification()` and `Analysis.setIdentification()`. It never had an effect, so no output changes. Redaction policy schema `1.5.0` no longer has it, so `PolicySchema.validate` returns `false` for a policy that still sets it. Phileas itself ignores the key, so such a policy still loads. Earlier versions write `"identification": true` when a `Policy` object is converted to JSON, so a policy saved that way has the key even if you did not set it. Remove it from your policies. (issue #377)
 
 ### Changes to detection and output
 

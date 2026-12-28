@@ -20,12 +20,6 @@ import com.google.gson.annotations.SerializedName;
 
 public class Analysis {
 
-    // Read so existing policies still load, but it has no effect.
-    @Deprecated
-    @SerializedName("identification")
-    @Expose
-    private boolean identification = true;
-
     // Can only turn disambiguation off; the global setting decides if it runs at all.
     @SerializedName("spanDisambiguation")
     @Expose
@@ -37,18 +31,6 @@ public class Analysis {
 
     public void setSpanDisambiguation(boolean spanDisambiguation) {
         this.spanDisambiguation = spanDisambiguation;
-    }
-
-    /** @deprecated Has no effect. */
-    @Deprecated
-    public boolean isIdentification() {
-        return identification;
-    }
-
-    /** @deprecated Has no effect. */
-    @Deprecated
-    public void setIdentification(boolean identification) {
-        this.identification = identification;
     }
 
 }
