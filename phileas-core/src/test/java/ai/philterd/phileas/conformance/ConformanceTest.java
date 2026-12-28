@@ -69,15 +69,18 @@ import java.util.zip.ZipInputStream;
  * <p>With neither set, as in the normal build, the test is skipped.</p>
  *
  * <p>Each case's applied spans are sorted by start and compared with the expected spans, exhaustively and in
- * order, on start, end, type, and text. The filtered text is compared when the case declares it, and the
- * replacement properties when it declares them. The baseline, {@code conformance-baseline.json}, lists the cases
- * Phileas does not pass yet. A case that fails and is not listed fails the build; a listed case that passes
- * also fails the build, so the baseline cannot go stale.</p>
+ * order, on start, end, type, and text, and on confidence when the case states it. The filtered text is compared
+ * when the case declares it, and the replacement properties when it declares them. A case with {@code refused}
+ * passes when loading the policy or filtering the text throws. Cases with a {@code document} need the PDF filter
+ * service, which is not in this module, so they are counted and skipped. The baseline,
+ * {@code conformance-baseline.json}, lists the cases Phileas does not pass yet. A case that fails and is not
+ * listed fails the build; a listed case that passes also fails the build, so the baseline cannot go stale.</p>
  */
 class ConformanceTest {
 
     private static final String BASELINE = "/conformance-baseline.json";
     private static final String DOWNLOAD = "https://codeload.github.com/philterd/phileas-conformance/zip/";
+    private static final double CONFIDENCE_TOLERANCE = 0.005;
     private static final Set<String> REASONS = Set.of("not-implemented", "divergent-behavior", "wontfix");
 
     @Test
@@ -107,6 +110,7 @@ class ConformanceTest {
         final Map<String, List<String>> failures = new TreeMap<>();
         final Set<String> seen = new HashSet<>();
         int cases = 0;
+        int skipped = 0;
 
         for (final Path file : caseFiles(root)) {
 
@@ -117,6 +121,11 @@ class ConformanceTest {
                 final JsonObject testCase = element.getAsJsonObject();
                 final String id = testCase.get("id").getAsString();
                 Assertions.assertTrue(seen.add(id), id + " appears twice in the corpus");
+
+                if (testCase.has("document")) {
+                    skipped++;
+                    continue;
+                }
                 cases++;
 
                 final String policyPath = (testCase.has("policy") ? testCase : document).get("policy").getAsString();
@@ -159,7 +168,8 @@ class ConformanceTest {
         }
 
         System.out.println("Conformance: corpus " + corpusVersion + " at " + root + ", " + cases + " cases, "
-                + (cases - failures.size()) + " pass, " + known.size() + " known failures in the baseline.");
+                + (cases - failures.size()) + " pass, " + known.size() + " known failures in the baseline, "
+                + skipped + " PDF cases skipped.");
         known.forEach(k -> System.out.println("  known failure: " + k));
 
         if (!errors.isEmpty()) {
@@ -173,19 +183,22 @@ class ConformanceTest {
      */
     private List<String> run(final Path policyFile, final JsonObject testCase) throws Exception {
 
-        final Policy policy = new Gson().fromJson(Files.readString(policyFile, StandardCharsets.UTF_8), Policy.class);
-        final String text = testCase.get("text").getAsString();
+        final JsonObject expect = testCase.getAsJsonObject("expect");
 
-        // A new service per case, so that nothing a case stores, such as consistent replacements, reaches another.
-        final PlainTextFilterService service = new PlainTextFilterService(new PhileasConfiguration(new Properties()),
-                new DefaultContextService(), new InMemoryVectorService(), null);
-        final TextFilterResult result = service.filter(policy, "context", text);
+        if (expect.has("refused")) {
+            try {
+                return List.of("refused: expected an error, got \"" + filter(policyFile, testCase).getFilteredText() + "\"");
+            } catch (final Exception ex) {
+                return List.of();
+            }
+        }
+
+        final TextFilterResult result = filter(policyFile, testCase);
 
         // Implementations need not return spans in document order; the corpus lists them by start.
         final List<Span> spans = new ArrayList<>(result.getExplanation().appliedSpans());
         spans.sort(Comparator.comparingInt(Span::getCharacterStart).thenComparingInt(Span::getCharacterEnd));
 
-        final JsonObject expect = testCase.getAsJsonObject("expect");
         final List<String> problems = new ArrayList<>();
 
         final List<String> expected = new ArrayList<>();
@@ -199,6 +212,16 @@ class ConformanceTest {
                 .collect(Collectors.toList());
         if (!expected.equals(actual)) {
             problems.add("spans: expected " + expected + ", got " + actual);
+        } else {
+            for (int i = 0; i < spans.size(); i++) {
+                final JsonObject span = expect.getAsJsonArray("spans").get(i).getAsJsonObject();
+                final double confidence = spans.get(i).getConfidence();
+                if (span.has("confidence")
+                        && Math.abs(span.get("confidence").getAsDouble() - confidence) >= CONFIDENCE_TOLERANCE) {
+                    problems.add("confidence of " + actual.get(i) + ": expected " + span.get("confidence")
+                            + ", got " + confidence);
+                }
+            }
         }
 
         if (expect.has("filtered_text")) {
@@ -215,6 +238,18 @@ class ConformanceTest {
         }
 
         return problems;
+
+    }
+
+    private static TextFilterResult filter(final Path policyFile, final JsonObject testCase) throws Exception {
+
+        final Policy policy = new Gson().fromJson(Files.readString(policyFile, StandardCharsets.UTF_8), Policy.class);
+        final String text = testCase.get("text").getAsString();
+
+        // A new service per case, so that nothing a case stores, such as consistent replacements, reaches another.
+        final PlainTextFilterService service = new PlainTextFilterService(new PhileasConfiguration(new Properties()),
+                new DefaultContextService(), new InMemoryVectorService(), null);
+        return service.filter(policy, "context", text);
 
     }
 

@@ -2,5 +2,581 @@
   "schema": 1,
   "implementation": "phileas",
   "corpus_version": "0.2.0",
-  "known_failures": []
+  "known_failures": [
+    {
+      "id": "bank-routing-number/negative-all-zeros",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#615"
+    },
+    {
+      "id": "bank-routing-number/negative-prefix-13",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#615"
+    },
+    {
+      "id": "bank-routing-number/negative-prefix-20",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#615"
+    },
+    {
+      "id": "bank-routing-number/negative-prefix-33",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#615"
+    },
+    {
+      "id": "bank-routing-number/negative-prefix-60",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#615"
+    },
+    {
+      "id": "bank-routing-number/negative-prefix-73",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#615"
+    },
+    {
+      "id": "bank-routing-number/negative-prefix-79",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#615"
+    },
+    {
+      "id": "bank-routing-number/negative-prefix-81",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#615"
+    },
+    {
+      "id": "bank-routing-number/negative-prefix-99",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#615"
+    },
+    {
+      "id": "credit-card/separator-dot",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#599"
+    },
+    {
+      "id": "credit-card/separator-en-dash",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#599"
+    },
+    {
+      "id": "credit-card/separator-non-breaking-space",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#599"
+    },
+    {
+      "id": "credit-card/separator-slash",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#599"
+    },
+    {
+      "id": "credit-card/separator-tab",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#599"
+    },
+    {
+      "id": "date/day-of-month",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#605"
+    },
+    {
+      "id": "date/figure-dash",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#606"
+    },
+    {
+      "id": "date/fullwidth-hyphen-minus",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#606"
+    },
+    {
+      "id": "date/hyphen-u2010",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#606"
+    },
+    {
+      "id": "date/minus-sign",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#606"
+    },
+    {
+      "id": "date/negative-mixed-delimiters",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#606"
+    },
+    {
+      "id": "date/negative-score-seven-of-ten",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#588"
+    },
+    {
+      "id": "date/negative-score-three-of-ten",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#588"
+    },
+    {
+      "id": "date/non-breaking-hyphen",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#606"
+    },
+    {
+      "id": "date/ordinal-day-of-abbreviated-month",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#605"
+    },
+    {
+      "id": "date/ordinal-day-of-abbreviated-month-comma",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#605"
+    },
+    {
+      "id": "date/ordinal-day-of-month",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#605"
+    },
+    {
+      "id": "date/ordinal-day-of-month-comma",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#605"
+    },
+    {
+      "id": "date/small-hyphen-minus",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#606"
+    },
+    {
+      "id": "date/soft-hyphen",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#606"
+    },
+    {
+      "id": "date/spaced-hyphens",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#606"
+    },
+    {
+      "id": "date/spaced-slashes",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#606"
+    },
+    {
+      "id": "drivers-license-number/new-jersey-compact",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#616"
+    },
+    {
+      "id": "drivers-license-number/printed-illinois",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#616"
+    },
+    {
+      "id": "drivers-license-number/printed-michigan",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#616"
+    },
+    {
+      "id": "drivers-license-number/printed-new-jersey-spaces",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#616"
+    },
+    {
+      "id": "drivers-license-number/printed-new-york",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#616"
+    },
+    {
+      "id": "drivers-license-number/printed-wisconsin",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#616"
+    },
+    {
+      "id": "drivers-license-number/term-cdl",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#617"
+    },
+    {
+      "id": "drivers-license-number/term-cdl-no",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#617"
+    },
+    {
+      "id": "drivers-license-number/term-learners-permit",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#617"
+    },
+    {
+      "id": "drivers-license-number/term-oln",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#617"
+    },
+    {
+      "id": "drivers-license-number/washington-before-2018",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#616"
+    },
+    {
+      "id": "email-address/non-ascii-domain-cyrillic",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#603"
+    },
+    {
+      "id": "email-address/non-ascii-domain-latin",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#603"
+    },
+    {
+      "id": "email-address/non-ascii-local-part-accented-dotted",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#602"
+    },
+    {
+      "id": "email-address/non-ascii-local-part-cjk",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#602"
+    },
+    {
+      "id": "email-address/non-ascii-local-part-cyrillic",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#602"
+    },
+    {
+      "id": "email-address/non-ascii-local-part-kana",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#602"
+    },
+    {
+      "id": "email-address/non-ascii-local-part-latin",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#602"
+    },
+    {
+      "id": "email-address/percent-encoded",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#604"
+    },
+    {
+      "id": "email-address/percent-encoded-in-url",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#604"
+    },
+    {
+      "id": "email-address/percent-encoded-plus",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#604"
+    },
+    {
+      "id": "email-address/percent-encoded-plus-in-url",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#604"
+    },
+    {
+      "id": "email-address/relaxed-non-ascii-domain-cyrillic",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#603"
+    },
+    {
+      "id": "email-address/relaxed-non-ascii-domain-latin",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#603"
+    },
+    {
+      "id": "email-address/relaxed-non-ascii-domain-punycode-tld",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#603"
+    },
+    {
+      "id": "email-address/relaxed-non-ascii-local-part-accented-dotted",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#602"
+    },
+    {
+      "id": "email-address/relaxed-non-ascii-local-part-cjk",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#602"
+    },
+    {
+      "id": "email-address/relaxed-non-ascii-local-part-cyrillic",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#602"
+    },
+    {
+      "id": "email-address/relaxed-non-ascii-local-part-latin",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#602"
+    },
+    {
+      "id": "ip-address/ipv6-embedded-ipv4-compressed-middle",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#601"
+    },
+    {
+      "id": "ip-address/ipv6-embedded-ipv4-five-groups",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#601"
+    },
+    {
+      "id": "ip-address/ipv6-embedded-ipv4-leading-compression",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#601"
+    },
+    {
+      "id": "ip-address/negative-scope-operator",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#601"
+    },
+    {
+      "id": "passport-number/canada",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#618"
+    },
+    {
+      "id": "passport-number/france",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#618"
+    },
+    {
+      "id": "passport-number/germany",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#618"
+    },
+    {
+      "id": "passport-number/india",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#618"
+    },
+    {
+      "id": "passport-number/netherlands",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#618"
+    },
+    {
+      "id": "passport-number/other-country-camel-case-key",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#618"
+    },
+    {
+      "id": "passport-number/other-country-json-key",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#618"
+    },
+    {
+      "id": "passport-number/philippines",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#618"
+    },
+    {
+      "id": "passport-number/spain",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#618"
+    },
+    {
+      "id": "passport-number/sweden",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#618"
+    },
+    {
+      "id": "street-address/accented-hyphenated-name",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#608"
+    },
+    {
+      "id": "street-address/accented-letter",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#608"
+    },
+    {
+      "id": "street-address/accented-letter-and-curly-apostrophe",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#608"
+    },
+    {
+      "id": "street-address/combining-accent",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#608"
+    },
+    {
+      "id": "street-address/county-road",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/county-road-abbreviated",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/curly-apostrophe",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#608"
+    },
+    {
+      "id": "street-address/fractional-house-number",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#611"
+    },
+    {
+      "id": "street-address/grid-house-number",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#612"
+    },
+    {
+      "id": "street-address/grid-house-number-short",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#612"
+    },
+    {
+      "id": "street-address/highway",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/highway-abbreviated-with-letter",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/highway-contract",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/highway-contract-abbreviated",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/interstate",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/military-cmr",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/military-psc",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/military-unit",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/modifier-apostrophe",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#608"
+    },
+    {
+      "id": "street-address/po-box-number-sign",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/pob",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/private-mailbox",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/route",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/route-abbreviated",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/rural-route",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/rural-route-abbreviated",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/state-route",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    },
+    {
+      "id": "street-address/type-center",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#609"
+    },
+    {
+      "id": "street-address/type-heights",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#609"
+    },
+    {
+      "id": "street-address/type-hills",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#609"
+    },
+    {
+      "id": "street-address/type-park",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#609"
+    },
+    {
+      "id": "street-address/type-view",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#609"
+    },
+    {
+      "id": "street-address/unit-lot",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#611"
+    },
+    {
+      "id": "street-address/unit-ordinal-floor",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#611"
+    },
+    {
+      "id": "street-address/unit-penthouse",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#611"
+    },
+    {
+      "id": "street-address/unit-penthouse-abbreviated",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#611"
+    },
+    {
+      "id": "street-address/unit-space",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#611"
+    },
+    {
+      "id": "street-address/unit-space-abbreviated",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#611"
+    },
+    {
+      "id": "street-address/unit-trailer",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#611"
+    },
+    {
+      "id": "street-address/unit-trailer-abbreviated",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#611"
+    },
+    {
+      "id": "street-address/us-highway",
+      "reason": "not-implemented",
+      "issue": "philterd/phileas#610"
+    }
+  ]
 }
