@@ -193,11 +193,12 @@ class TrimmedSpanReplacementTest {
     }
 
     @Test
-    void last4TakesItsCharactersFromTheTrimmedText() throws Exception {
+    void last4RedactsATrimmedTextOfFourOrFewerCharacters() throws Exception {
 
         final TextFilterResult result = filter(policy("LAST_4", ""), INPUT);
 
-        Assertions.assertEquals("CAD", appliedSpan(result, FilterType.CURRENCY).getReplacement());
+        // The whole match, "20 CAD", has five letters or digits and would give "0CAD"; the trimmed text has three.
+        Assertions.assertEquals("{{{REDACTED-currency}}}", appliedSpan(result, FilterType.CURRENCY).getReplacement());
 
     }
 

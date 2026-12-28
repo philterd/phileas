@@ -159,7 +159,7 @@ public class CanadaSinFilterTest extends AbstractFilterTest {
 
         final Filtered filtered = filter(false, strategy).filter(contextService, getPolicy(), "context", PIECE, "the sin is 046-454-286.");
         Assertions.assertEquals(1, filtered.getSpans().size());
-        Assertions.assertEquals("-286", filtered.getSpans().get(0).getReplacement());
+        Assertions.assertEquals("4286", filtered.getSpans().get(0).getReplacement());
 
     }
 

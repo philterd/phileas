@@ -47,6 +47,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.regex.MatchResult;
 
 /** Base for filter strategies: produces the replacement for a detected token. */
 public abstract class AbstractFilterStrategy {
@@ -65,6 +66,10 @@ public abstract class AbstractFilterStrategy {
     public static final String HASH_SHA256_REPLACE = "HASH_SHA256_REPLACE";
     public static final String HMAC_SHA256_REPLACE = "HMAC_SHA256_REPLACE";
     public static final String LAST_4 = "LAST_4";
+
+    // One letter or digit, with any combining marks that follow it.
+    private static final Pattern LETTER_OR_DIGIT = Pattern.compile("[\\p{L}\\p{Nd}]\\p{M}*+");
+    private static final Pattern DIGIT = Pattern.compile("\\p{Nd}");
     public static final String MASK = "MASK";
     public static final String SAME = "SAME";
     public static final String TRUNCATE = "TRUNCATE";
@@ -462,6 +467,22 @@ public abstract class AbstractFilterStrategy {
             return token.substring(0, leaveCharacters) + removed;
         }
         return removed + token.substring(token.length() - leaveCharacters);
+    }
+
+    /**
+     * Gets the last four letters or digits of a token, leaving out any other characters, such as the spaces and
+     * hyphens between groups, so a value gives the same result however it is grouped. A combining mark, such as an
+     * accent, stays with its letter and is not counted.
+     * @param token The token.
+     * @return The last four letters or digits, or <code>null</code> if they could be all of the token's value: it has
+     *         four or fewer digits, or, with no digits, four or fewer letters. Letters are not counted with digits
+     *         because they can be a word matched with the value, as in <code>age 39</code> or <code>USD 12.50</code>.
+     */
+    protected static String lastFour(final String token) {
+        final List<String> kept = LETTER_OR_DIGIT.matcher(token).results().map(MatchResult::group).toList();
+        final long digits = DIGIT.matcher(token).results().count();
+        final long counted = digits > 0 ? digits : kept.size();
+        return counted <= 4 ? null : String.join("", kept.subList(kept.size() - 4, kept.size()));
     }
 
     /**

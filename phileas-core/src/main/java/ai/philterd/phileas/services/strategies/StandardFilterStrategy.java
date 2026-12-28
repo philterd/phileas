@@ -137,7 +137,13 @@ public abstract class StandardFilterStrategy extends AbstractFilterStrategy {
 
         } else if(Strings.CI.equals(effectiveStrategy, LAST_4)) {
 
-            replacement = token.substring(Math.max(0, token.length() - 4));
+            replacement = lastFour(token);
+
+            if(replacement == null) {
+                // Its last four would be the whole value, so redact it instead.
+                replacement = getRedactedToken(token, label, filterType);
+                effectiveStrategy = REDACT;
+            }
 
         } else if(Strings.CI.equals(effectiveStrategy, HASH_SHA256_REPLACE)) {
 
