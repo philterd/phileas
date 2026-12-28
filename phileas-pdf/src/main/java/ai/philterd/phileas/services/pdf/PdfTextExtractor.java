@@ -154,7 +154,14 @@ public class PdfTextExtractor extends PDFTextStripper implements TextExtractor {
     @Override
     protected void writePage() throws IOException {
         PdfAnnotations.show(this, document, getCurrentPage());
+        PdfBlankLines.remove(charactersByArticle);
         super.writePage();
+    }
+
+    @Override
+    protected void processTextPosition(final TextPosition text) {
+        setSuppressDuplicateOverlappingText(!PdfBlankLines.isBlank(text));
+        super.processTextPosition(text);
     }
 
     @Override

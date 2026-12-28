@@ -87,6 +87,11 @@ separately on one line, as many PDF writers do instead of writing space characte
 that contains spaces, such as `123 45 6789` or `March 15, 2026`, is detected and redacted across all of its words.
 Text more than 1.5 em apart on one line, as in separate columns or table cells, is read as separate lines.
 
+A value printed over a blank line of underscores, or over space characters, as on a filled-in form that has been printed
+or flattened, is read without them. The underscores on either side of the value are read as spaces. Underscores and
+spaces that are part of the value, as in `jane_roe@example.com`, are kept. Blank lines made of other characters, such as
+periods, are not taken out, and a value printed over one may not be detected.
+
 Each line is also filtered together with the line below it in the same column, so a value that wraps onto the next
 line, such as a date, a name, or an SSN broken after a hyphen, is detected and redacted on both lines. A line is not
 joined to a line beside it in another column, to a blank line, or to a line more than two ems below it, as across a
