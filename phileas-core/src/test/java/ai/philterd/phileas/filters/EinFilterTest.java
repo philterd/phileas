@@ -24,6 +24,7 @@ import ai.philterd.phileas.services.strategies.rules.EinFilterStrategy;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.List;
 
 import static ai.philterd.phileas.services.strategies.AbstractFilterStrategy.RANDOM_REPLACE;
@@ -325,4 +326,112 @@ public class EinFilterTest extends AbstractFilterTest {
         Assertions.assertEquals(0.75, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The ein is 12.3456789 today.").getSpans().get(0).getConfidence(), 0.0001);
         Assertions.assertEquals(0.90, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The number is 12 - 3456789 today.").getSpans().get(0).getConfidence(), 0.0001);
     }
+
+    // https://github.com/philterd/phileas/issues/674
+    @Test
+    public void filterEinSpacedOrUnseparatedAfterACueWord() throws Exception {
+
+        for (final String cue : List.of("EIN", "ein:", "FEIN", "TIN", "(EIN)", "EIN #", "Tax ID", "TaxID:", "Tax-ID", "Federal Tax ID No.",
+                "Tax Identification Number:", "Employer ID", "Employer Identification Number", "Taxpayer ID",
+                "Taxpayer Identification Number", "The EIN is")) {
+            for (final String ein : List.of("82 1234567", "82\u00A01234567", "821234567", "981234567")) {
+                final String input = cue + " " + ein + ".";
+                final Filtered filtered = filter(false).filter(contextService, getPolicy(), "context", PIECE, input);
+                Assertions.assertEquals(1, filtered.getSpans().size(), input);
+                Assertions.assertTrue(checkSpan(filtered.getSpans().get(0), cue.length() + 1, cue.length() + 1 + ein.length(), FilterType.EIN), input);
+            }
+        }
+
+    }
+
+    @Test
+    public void filterEinSpacedOrUnseparatedWithoutACueWord() throws Exception {
+
+        for (final String ein : List.of("82 1234567", "821234567", "981234567")) {
+            // No cue word, one outside the window, one inside a longer word, and words that are only
+            // contextual terms.
+            for (final String before : List.of("", "The number is ", "EIN a b c d e ", "protein ", "Employer ", "Tax ")) {
+                final String input = before + ein;
+                Assertions.assertEquals(0, filter(false).filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size(), input);
+            }
+        }
+
+        // A cue word after the number does not count.
+        Assertions.assertEquals(0, filter(false).filter(contextService, getPolicy(), "context", PIECE, "821234567 EIN").getSpans().size());
+
+    }
+
+    @Test
+    public void filterEinSpacedOrUnseparatedInsideALongerNumber() throws Exception {
+
+        for (final String input : List.of("EIN 8212345678", "EIN 82 12345678", "EIN 182 1234567", "EIN 82  1234567",
+                "EIN 82\n1234567", "EIN 821234567-8", "EIN 821234567.50", "EIN 1.821234567", "EIN A821234567")) {
+            Assertions.assertEquals(0, filter(false).filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size(), input);
+        }
+
+    }
+
+    @Test
+    public void filterEinUnseparatedAfterANearerCueWordForAnotherIdentifier() throws Exception {
+
+        for (final String input : List.of("EIN or SSN 821234567", "Tax ID (Social Security): 821234567",
+                "EIN on file, routing 821234567", "EIN, ITIN 981234567")) {
+            Assertions.assertEquals(0, filter(false).filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size(), input);
+        }
+
+        Assertions.assertEquals(1, filter(false).filter(contextService, getPolicy(), "context", PIECE, "SSN or EIN 821234567").getSpans().size());
+
+        // A space after the second digit is an EIN's grouping, so a nearer label does not rule it out.
+        Assertions.assertEquals(1, filter(false).filter(contextService, getPolicy(), "context", PIECE, "EIN or SSN 82 1234567").getSpans().size());
+
+    }
+
+    @Test
+    public void filterEinUnseparatedOnlyWhenTheCueWordLabelsIt() throws Exception {
+
+        // Each cue word is within the window of 3.
+        for (final String input : List.of("EIN, employee 512345678", "EIN for Widgets 821234567", "EIN, Member ID 821234567",
+                "EIN, SSN/TIN: 512345678", "EIN, SS# 512345678",
+                "Individual Taxpayer Identification Number 912701234", "Individual Taxpayer ID No. is: 912701234")) {
+            Assertions.assertEquals(0, filter(false).filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size(), input);
+        }
+
+        // Another number between is the one the cue word labels.
+        for (final String input : List.of("EIN 82-1234567, MRN 512345678", "EIN 82-1234567, employee 512345678 (SSN)",
+                "EIN 82-1234567; 512345678 is her SSN", "EIN: 821234567, 831234568")) {
+            final List<Span> spans = filter(false).filter(contextService, getPolicy(), "context", PIECE, input).getSpans();
+            Assertions.assertEquals(1, spans.size(), input);
+            Assertions.assertTrue(spans.get(0).getText().startsWith("82"), input);
+        }
+
+        for (final String input : List.of("D Employer ID number (EIN) (see instr.) 821234567", "EIN:821234567", "EIN .... 821234567")) {
+            Assertions.assertEquals(1, filter(false).filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size(), input);
+        }
+
+        // The form with a space needs a cue word only within the window.
+        Assertions.assertEquals(1, filter(false).filter(contextService, getPolicy(), "context", PIECE, "EIN for Widgets 82 1234567").getSpans().size());
+
+    }
+
+    // The time grew with the square of the length: 20 seconds for this input.
+    @Test
+    public void filterEinInALongRunOfJoinedNumbers() {
+        // A no-break space joins too.
+        for (final String joined : List.of("821234567,", "82\u00A01234567,")) {
+            final String input = joined.repeat(32000);
+            Assertions.assertTimeoutPreemptively(Duration.ofSeconds(10), () ->
+                    Assertions.assertEquals(0, filter(false).filter(contextService, getPolicy(), "context", PIECE, input).getSpans().size()));
+        }
+    }
+
+    @Test
+    public void filterEinOnlyValidPrefixesOnASpacedOrUnseparatedEin() throws Exception {
+
+        Assertions.assertEquals(1, filter(true).filter(contextService, getPolicy(), "context", PIECE, "EIN 82 1234567").getSpans().size());
+        Assertions.assertEquals(1, filter(true).filter(contextService, getPolicy(), "context", PIECE, "EIN 821234567").getSpans().size());
+        Assertions.assertEquals(0, filter(true).filter(contextService, getPolicy(), "context", PIECE, "EIN 07 1234567").getSpans().size());
+        Assertions.assertEquals(0, filter(true).filter(contextService, getPolicy(), "context", PIECE, "EIN 071234567").getSpans().size());
+
+    }
+
 }

@@ -40,6 +40,9 @@ public final class CueWords {
     // "#:", which matches the cue word "member #".
     private static final Pattern TOKEN = Pattern.compile("[^\\s#]+|#\\S*");
 
+    // A run of text joined to a value that is longer than this is not a label.
+    private static final int MAX_LABEL_LENGTH = 1000;
+
     private final List<String[]> cueWords;
 
     /**
@@ -106,13 +109,74 @@ public final class CueWords {
      * @return The nearest cue word, or null if none is there. One on a line before the text has negative offsets.
      */
     public Cue nearestInPage(final String input, final int position, final int windowSize) {
+        return nearest(lastTokensInPage(input, position, windowSize));
+    }
+
+    /**
+     * The cue word that labels a value: the nearest one, as {@link #nearestInPage(String, int, int)} finds it, with only
+     * punctuation and the given words between it and the value.
+     * @param input The text a filter was given.
+     * @param position The start of the value.
+     * @param windowSize The number of tokens before the value to look in.
+     * @param allowedBetween The words that may come between, in lowercase, such as {@code number}.
+     * @return The cue word, or null if none labels the value.
+     */
+    public Cue labeling(final String input, final int position, final int windowSize, final Set<String> allowedBetween) {
+
+        if(followsLongRun(input, position)) {
+            return null;
+        }
+
+        final List<Token> before = lastTokensInPage(input, position, windowSize);
+        final Cue cue = nearest(before);
+
+        if(cue == null) {
+            return null;
+        }
+
+        for(final Token token : before) {
+            if(token.start() >= cue.end() && !isPunctuation(token.text())
+                    && !allowedBetween.contains(stripTrailingPunctuation(stripLeadingPunctuation(token.text())))) {
+                return null;
+            }
+        }
+
+        return cue;
+
+    }
+
+    /**
+     * Whether the text joined to a value, with no whitespace between, is too long to be a label. Checked before looking
+     * for a cue word, so that a long run of joined values, such as a comma-separated list, is not read again for each of
+     * them. As in {@link #TOKEN}, a no-break space joins.
+     * @param input The text a filter was given.
+     * @param position The start of the value.
+     * @return {@code true} if the text before the value is such a run.
+     */
+    static boolean followsLongRun(final String input, final int position) {
+
+        int joined = position;
+
+        while(joined > 0 && !Character.isWhitespace(input.charAt(joined - 1))) {
+            joined--;
+            if(position - joined > MAX_LABEL_LENGTH) {
+                return true;
+            }
+        }
+
+        return false;
+
+    }
+
+    /** The last tokens before the position, continued into the lines before the text when it is a PDF's line. */
+    private static List<Token> lastTokensInPage(final String input, final int position, final int windowSize) {
 
         final List<Token> before = lastTokens(input, position, windowSize);
         final SurroundingText around = SurroundingText.of(input);
         final int lineStart = around.pageOffset();
 
         if(lineStart == 0 || before.size() >= windowSize) {
-            return nearest(before);
+            return before;
         }
 
         final List<Token> all = new ArrayList<>(windowSize);
@@ -121,7 +185,7 @@ public final class CueWords {
         }
         all.addAll(before);
 
-        return nearest(all);
+        return all;
 
     }
 
