@@ -23,6 +23,39 @@ A policy:
 * Can give each filter an optional [`id`](#filter-identifiers) naming it in logs.
 * Can have [column rules](#column-rules) (`tabular`) for spreadsheets.
 
+### Reading a Policy
+
+Read a JSON policy with `Policy.fromJson`:
+
+```java
+final Policy policy = Policy.fromJson(policyJson);
+```
+
+It checks the policy against the redaction policy schema and throws an `InvalidPolicySchemaException` when the policy
+does not match, such as when a key is misspelled:
+
+```
+The policy is not valid (redaction policy schema 1.5.0):
+  identifiers.ssnn is not a setting the schema defines.
+```
+
+The message lists up to 10 errors, and `getErrors()` returns all of them. An error gives a setting's location and the
+rule it breaks, never the value found there. A key that you choose, such as a term in `mappings`, is given by its
+position, as in `mappings.(entry 2)`. The name of an unknown key is given. A top-level `name` is allowed and ignored.
+
+To check a policy without reading it, call `PolicySchema.check(policyJson)`, which returns the same errors, or
+`PolicySchema.validate(policyJson)`, which returns `true` or `false`. Both report a top-level `name` as an error.
+
+A policy parsed directly with Gson, as in `new Gson().fromJson(policyJson, Policy.class)`, is not checked. A misspelled
+or unknown key is ignored, so a typo in a filter's name turns that filter off and its values stay in the output.
+
+Keep the JSON a policy was read from rather than writing a `Policy` object back to JSON with Gson. The JSON Gson writes
+has internal fields, such as a strategy's `filterType`, that the schema does not define, so `Policy.fromJson` refuses
+it.
+
+These checks do not cover everything a policy needs. An invalid regular expression, for example, is reported when a
+filter service first uses the policy.
+
 ### An Example Policy
 
 The following is an example policy. In the example below you can see

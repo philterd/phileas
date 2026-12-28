@@ -13,7 +13,7 @@ final PhileasConfiguration configuration = new PhileasConfiguration(new Properti
 final CsvFilterService service = new CsvFilterService(configuration,
         new DefaultContextService(), new InMemoryVectorService(), null);
 
-final Policy policy = new Gson().fromJson("{\"identifiers\":{\"emailAddress\":{}}}", Policy.class);
+final Policy policy = Policy.fromJson("{\"identifiers\":{\"emailAddress\":{}}}");
 
 final byte[] input = Files.readAllBytes(Path.of("input.csv"));
 final BinaryDocumentFilterResult result = service.filter(policy, "my-context", input, MimeType.TEXT_CSV);

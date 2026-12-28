@@ -85,7 +85,7 @@ If the document cannot be parsed or compiled, `fromPhiSQL` throws a `PolicyCompi
 
 ### Authoring with JSON
 
-Policies can also be written as JSON and deserialized into a `Policy`. Here is a small but valid policy that redacts ages:
+Policies can also be written as JSON and read with `Policy.fromJson(...)`, which throws an `InvalidPolicySchemaException` for a policy that does not match the schema, such as one with a misspelled key. Here is a small but valid policy that redacts ages:
 
 ```json
 {

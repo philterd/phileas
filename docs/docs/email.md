@@ -27,7 +27,7 @@ final PhileasConfiguration configuration = new PhileasConfiguration(new Properti
 final EmailFilterService service = new EmailFilterService(configuration,
         new DefaultContextService(), new InMemoryVectorService(), null);
 
-final Policy policy = new Gson().fromJson("{\"identifiers\":{\"emailAddress\":{},\"ssn\":{}}}", Policy.class);
+final Policy policy = Policy.fromJson("{\"identifiers\":{\"emailAddress\":{},\"ssn\":{}}}");
 
 final byte[] input = Files.readAllBytes(Path.of("message.msg"));
 final BinaryDocumentFilterResult result = service.filter(policy, "my-context", input, MimeType.MESSAGE_RFC822);

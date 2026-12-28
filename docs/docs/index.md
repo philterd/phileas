@@ -53,8 +53,8 @@ Create a `PlainTextFilterService`, using a `PhileasConfiguration`, and call `fil
 Properties properties = new Properties();
 PhileasConfiguration phileasConfiguration = new PhileasConfiguration(properties);
 
-// A policy is deserialized from its JSON definition.
-Policy policy = new Gson().fromJson(policyJson, Policy.class);
+// Reads the policy and checks it against the redaction policy schema.
+Policy policy = Policy.fromJson(policyJson);
 
 PlainTextFilterService filterService = new PlainTextFilterService(
         phileasConfiguration, new DefaultContextService(), new InMemoryVectorService(), null);
@@ -114,8 +114,8 @@ Create a `PdfFilterService`, using a `PhileasConfiguration`, and call `filter()`
 ```
 PhileasConfiguration phileasConfiguration = new PhileasConfiguration(new Properties());
 
-// A policy is deserialized from its JSON definition.
-Policy policy = new Gson().fromJson(policyJson, Policy.class);
+// Reads the policy and checks it against the redaction policy schema.
+Policy policy = Policy.fromJson(policyJson);
 
 PdfFilterService filterService = new PdfFilterService(
         phileasConfiguration, new DefaultContextService(), new InMemoryVectorService(), null);

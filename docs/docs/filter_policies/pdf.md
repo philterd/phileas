@@ -110,9 +110,9 @@ policy per page set in one call. Pass a `PdfPagePolicies` to `PdfFilterService.f
 the default: it applies to every page not assigned a policy, so every page is redacted under some policy.
 
 ```java
-final Policy defaultPolicy = new Gson().fromJson(defaultPolicyJson, Policy.class);
-final Policy recordsPolicy = new Gson().fromJson(recordsPolicyJson, Policy.class);
-final Policy exhibitsPolicy = new Gson().fromJson(exhibitsPolicyJson, Policy.class);
+final Policy defaultPolicy = Policy.fromJson(defaultPolicyJson);
+final Policy recordsPolicy = Policy.fromJson(recordsPolicyJson);
+final Policy exhibitsPolicy = Policy.fromJson(exhibitsPolicyJson);
 
 final PdfPagePolicies pagePolicies = new PdfPagePolicies()
         .assign("2-5,8", recordsPolicy, "records")

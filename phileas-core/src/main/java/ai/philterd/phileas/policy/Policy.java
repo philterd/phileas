@@ -21,11 +21,14 @@ import ai.philterd.phisql.PhiSQL;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.annotations.Expose;
 import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.annotations.SerializedName;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -61,6 +64,50 @@ public class Policy {
 
         return new Gson().fromJson(result.toJsonString(), Policy.class);
 
+    }
+
+    /**
+     * Reads a {@link Policy} from JSON, refusing one that does not match the redaction policy schema. A misspelled or
+     * unknown key is an error here. Reading a policy with Gson directly ignores the key, so the setting it meant to
+     * make is lost. A top-level <code>name</code>, which policies from Philter have, is allowed and ignored.
+     * @param json The JSON policy.
+     * @return The {@link Policy}.
+     * @throws InvalidPolicySchemaException if the policy is not valid. Its message lists what is wrong without quoting
+     * a value from the policy.
+     */
+    public static Policy fromJson(final String json) {
+
+        final JsonNode policy = PolicySchema.parse(json);
+        if (policy == null) {
+            throw new InvalidPolicySchemaException(List.of(PolicySchemaError.notJson()));
+        }
+
+        if (policy instanceof ObjectNode object) {
+            object.remove("name");
+        }
+
+        final List<PolicySchemaError> errors = PolicySchema.check(policy);
+        if (!errors.isEmpty()) {
+            throw new InvalidPolicySchemaException(errors);
+        }
+
+        try {
+            return new Gson().fromJson(json, Policy.class);
+        } catch (final IllegalArgumentException | JsonParseException ex) {
+            // The schema cannot express every rule, such as that a csv encoding exists. The cause is left out because
+            // its message can quote the value.
+            throw new InvalidPolicySchemaException(List.of(PolicySchemaError.unreadable(policy, Policy::isReadable)));
+        }
+
+    }
+
+    private static boolean isReadable(final JsonNode policy) {
+        try {
+            new Gson().fromJson(policy.toString(), Policy.class);
+            return true;
+        } catch (final IllegalArgumentException | JsonParseException ex) {
+            return false;
+        }
     }
 
     /** The key of the policy description within the metadata. */

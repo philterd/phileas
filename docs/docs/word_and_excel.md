@@ -27,7 +27,7 @@ final PhileasConfiguration configuration = new PhileasConfiguration(new Properti
 final OoxmlFilterService service = new OoxmlFilterService(configuration,
         new DefaultContextService(), new InMemoryVectorService(), null);
 
-final Policy policy = new Gson().fromJson("{\"identifiers\":{\"emailAddress\":{}}}", Policy.class);
+final Policy policy = Policy.fromJson("{\"identifiers\":{\"emailAddress\":{}}}");
 
 final byte[] input = Files.readAllBytes(Path.of("input.docx"));
 final BinaryDocumentFilterResult result = service.filter(policy, "my-context", input, MimeType.APPLICATION_DOCX);

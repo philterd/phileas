@@ -17,12 +17,12 @@ package ai.philterd.phileas.policy;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import com.networknt.schema.Error;
 import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -33,6 +33,11 @@ import java.util.List;
 public final class PolicySchema {
 
     private static final Logger LOGGER = LogManager.getLogger(PolicySchema.class);
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    // Built on first use and kept, since building it parses the whole schema.
+    private static Schema schema;
 
     private PolicySchema() {
         // Access the members of this class through its static methods.
@@ -60,41 +65,59 @@ public final class PolicySchema {
      * @return <code>true</code> if the policy is valid; otherwise <code>false</code>.
      */
     public static boolean validate(final String jsonPolicy) {
+        return check(jsonPolicy).isEmpty();
+    }
 
-        final ObjectMapper mapper = new ObjectMapper();
+    /**
+     * Checks a JSON policy against the schema and returns what is wrong with it. No error quotes a value from the
+     * policy. The schema does not define a top-level <code>name</code>, so one is an error here, although
+     * {@link Policy#fromJson(String)} allows it.
+     * @param jsonPolicy The JSON policy to check.
+     * @return The errors, or an empty list if the policy is valid. A policy that is not valid JSON has one error.
+     */
+    public static List<PolicySchemaError> check(final String jsonPolicy) {
+        final JsonNode policy = parse(jsonPolicy);
+        return policy == null ? List.of(PolicySchemaError.notJson()) : check(policy);
+    }
 
-        final JsonNode node;
+    /** Parses a policy, or returns <code>null</code> when it is not well-formed JSON. */
+    static JsonNode parse(final String jsonPolicy) {
         try {
-            node = mapper.readTree(jsonPolicy);
+            final JsonNode policy = MAPPER.readTree(jsonPolicy);
+            return policy == null || policy.isMissingNode() ? null : policy;
         } catch (final Exception ex) {
             // The policy is not well-formed JSON. That is an invalid policy, not a validator failure. The
             // exception is not logged: its message can quote a token of the policy, such as part of a pattern.
             LOGGER.debug("Policy is not well-formed JSON: {}.", ex.getClass().getName());
-            return false;
+            return null;
         }
+    }
 
+    static List<PolicySchemaError> check(final JsonNode policy) {
         try {
-
-            final JsonNode schemaNode = mapper.readTree(getSchema());
-
-            // Build the validator for the draft the schema actually declares (its $schema) rather than
-            // assuming one. The redaction policy schema is Draft 2020-12; hardcoding an older draft would
-            // silently ignore newer keywords and under-enforce the contract.
-            final SpecificationVersion version = SpecificationVersion.fromSchemaNode(schemaNode)
-                    .orElseThrow(() -> new IllegalStateException("The policy schema does not declare a known $schema."));
-            final Schema schema = SchemaRegistry.withDefaultDialect(version).getSchema(schemaNode);
-
-            final List<Error> errors = schema.validate(node);
-
-            return errors.isEmpty();
-
+            // One setting can break a rule in several ways, such as each branch of a dependent schema: list it once.
+            // Sorted, because the validator's order varies.
+            return schema().validate(policy).stream().map(error -> PolicySchemaError.of(error, policy)).distinct()
+                    .sorted(Comparator.comparing(PolicySchemaError::message)).toList();
         } catch (final Exception ex) {
             // A failure here means validation itself could not run (an unreadable schema, an unsupported
             // draft, and so on) - not that the policy is invalid. Surface it rather than silently reporting
             // the policy as invalid, which would mask a real defect in the schema or its wiring.
             throw new IllegalStateException("Could not validate the policy against the redaction policy schema.", ex);
         }
+    }
 
+    private static synchronized Schema schema() {
+        if (schema == null) {
+            final JsonNode schemaNode = MAPPER.readTree(getSchema());
+            // Build the validator for the draft the schema actually declares (its $schema) rather than
+            // assuming one. The redaction policy schema is Draft 2020-12; hardcoding an older draft would
+            // silently ignore newer keywords and under-enforce the contract.
+            final SpecificationVersion version = SpecificationVersion.fromSchemaNode(schemaNode)
+                    .orElseThrow(() -> new IllegalStateException("The policy schema does not declare a known $schema."));
+            schema = SchemaRegistry.withDefaultDialect(version).getSchema(schemaNode);
+        }
+        return schema;
     }
 
 }
