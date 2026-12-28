@@ -24,9 +24,11 @@ import org.apache.commons.lang3.Strings;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
@@ -36,6 +38,10 @@ import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
 import org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.pdmodel.graphics.state.RenderingMode;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationSquare;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -55,7 +61,9 @@ import java.io.InputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.HashSet;
@@ -76,6 +84,10 @@ public class PdfRedactor extends PDFTextStripper {
 
     private final Map<Integer, List<RedactedRectangle>> rectangles = new HashMap<>();
     private final PdfLineJoiner joiner = new PdfLineJoiner();
+    // Boxes over a whole annotation, which are drawn as they are, not grown to fit a line of text.
+    private final Set<RedactedRectangle> wholeAnnotations = Collections.newSetFromMap(new IdentityHashMap<>());
+    // Pages with a span in an annotation that is not drawn, so there is nothing to draw a box over.
+    private final Set<Integer> undrawnPages = new HashSet<>();
 
     private final Policy policy;
     private final List<BoundingBox> boundingBoxes;
@@ -142,6 +154,9 @@ public class PdfRedactor extends PDFTextStripper {
             throw e;
         }
 
+        final boolean fieldOnNoPage = findAnnotations(pdDocument);
+        PdfAnnotations.prepare(pdDocument);
+
         setSortByPosition(true);
         setStartPage(0);
         setEndPage(pdDocument.getNumberOfPages());
@@ -156,13 +171,13 @@ public class PdfRedactor extends PDFTextStripper {
 
             boundingBoxPages.add(boundingBox.getPage() - 1);
             final PDPage page = pdDocument.getPage(boundingBox.getPage() - 1);
-            final PDPageContentStream contentStream = new PDPageContentStream(pdDocument, page, PDPageContentStream.AppendMode.APPEND, true);
 
             // TODO: Should there be a default redaction color defined as a constant?
-            contentStream.setNonStrokingColor(colorOrBlack(boundingBox.getColor()));
-            contentStream.addRect(boundingBox.getX(), boundingBox.getY(), boundingBox.getW(), boundingBox.getH());
-            contentStream.fill();
-            contentStream.close();
+            drawOver(pdDocument, page, contentStream -> {
+                contentStream.setNonStrokingColor(colorOrBlack(boundingBox.getColor()));
+                contentStream.addRect(boundingBox.getX(), boundingBox.getY(), boundingBox.getW(), boundingBox.getH());
+                contentStream.fill();
+            });
 
         }
 
@@ -219,13 +234,16 @@ public class PdfRedactor extends PDFTextStripper {
             // Loop over input pdf pages, rendering an image of each that requires redaction.
             // If there are no hits for redaction on the page, then the input PDPage is copied directly to the output pdf.
             // DPI and compression can be tuned to control output quality and size of the resulting pdf.
-            boolean preserveUnredactedPages = pdfRedactionOptions.getPreserveUnredactedPages();
+            final boolean preserveUnredactedPages = pdfRedactionOptions.getPreserveUnredactedPages() && !fieldOnNoPage;
+            final Set<Integer> copiedPages = new HashSet<>();
             for (int x = 0; x < pdDocument.getNumberOfPages(); x++) {
                 // A bounding box is only drawn over the text, so its page must be rasterized too.
-                if (preserveUnredactedPages && !rectangles.containsKey(x) && !boundingBoxPages.contains(x)) {
+                if (preserveUnredactedPages && !rectangles.containsKey(x) && !boundingBoxPages.contains(x)
+                        && !undrawnPages.contains(x)) {
                     LOGGER.debug("Copying page {} from input to output document as no redaction needed on page", x);
                     PDPage inputPage = pdDocument.getPage(x);
                     outputPdfDocument.importPage(inputPage);
+                    copiedPages.add(x);
                 } else {
                     LOGGER.debug("Creating image from redacted PDF page {}", x);
 
@@ -267,6 +285,8 @@ public class PdfRedactor extends PDFTextStripper {
 
             }
 
+            PdfCopiedPages.detach(pdDocument, outputPdfDocument, copiedPages);
+
             outputPdfDocument.save(outputStream);
             outputPdfDocument.close();
 
@@ -277,6 +297,86 @@ public class PdfRedactor extends PDFTextStripper {
         }
 
         return outputStream.toByteArray();
+
+    }
+
+    /**
+     * Finds the annotations the spans are in, and keeps a box over the whole of each that is drawn, since where a stored
+     * value is drawn, or whether it is, is not known.
+     * @return Whether a span is in a form field on no page, so that no page can be taken to be without it.
+     */
+    private boolean findAnnotations(final PDDocument pdDocument) throws IOException {
+
+        boolean fieldOnNoPage = false;
+
+        final Map<String, List<Span>> spansByHash = new HashMap<>();
+        for (final Span span : spans) {
+            spansByHash.computeIfAbsent(span.getLineHash(), k -> new ArrayList<>()).add(span);
+        }
+
+        for (final PdfAnnotations.StoredText stored : PdfAnnotations.read(pdDocument)) {
+
+            boolean covered = false;
+
+            for (final Span span : spansByHash.getOrDefault(stored.getLineHash(), List.of())) {
+
+                final PDRectangle rectangle = stored.rectangle();
+
+                if (stored.pageNumber() < 0) {
+                    fieldOnNoPage = true;
+                } else if (rectangle == null) {
+                    undrawnPages.add(stored.pageNumber());
+                } else {
+                    span.setLowerLeftX(rectangle.getLowerLeftX());
+                    span.setLowerLeftY(rectangle.getLowerLeftY());
+                    span.setUpperRightX(rectangle.getUpperRightX());
+                    span.setUpperRightY(rectangle.getUpperRightY());
+                    // One box for the annotation, however many values it stores.
+                    if (!covered) {
+                        final RedactedRectangle box = new RedactedRectangle(rectangle, span, 0);
+                        wholeAnnotations.add(box);
+                        rectangles.computeIfAbsent(stored.pageNumber(), k -> new LinkedList<>()).add(box);
+                        covered = true;
+                    }
+                }
+
+            }
+        }
+
+        return fieldOnNoPage;
+
+    }
+
+    @FunctionalInterface
+    private interface Drawing {
+        void draw(PDPageContentStream contentStream) throws IOException;
+    }
+
+    /**
+     * Draws over a page and its annotations. An annotation is drawn over the page's content, so what covers one has to
+     * be an annotation too, after it. The page is then rendered to an image, so the output has no such annotation.
+     */
+    private static void drawOver(final PDDocument pdDocument, final PDPage page, final Drawing drawing) throws IOException {
+
+        final PDRectangle area = page.getMediaBox();
+        final PDAppearanceStream appearance = new PDAppearanceStream(pdDocument);
+        appearance.setBBox(area);
+        appearance.setResources(new PDResources());
+
+        try (PDPageContentStream contentStream = new PDPageContentStream(pdDocument, appearance,
+                appearance.getStream().createOutputStream(COSName.FLATE_DECODE))) {
+            drawing.draw(contentStream);
+        }
+
+        final PDAppearanceDictionary appearances = new PDAppearanceDictionary();
+        appearances.setNormalAppearance(appearance);
+        final PDAnnotationSquare cover = new PDAnnotationSquare();
+        cover.setRectangle(area);
+        cover.setAppearance(appearances);
+
+        final List<PDAnnotation> annotations = page.getAnnotations();
+        annotations.add(cover);
+        page.setAnnotations(annotations);
 
     }
 
@@ -331,40 +431,43 @@ public class PdfRedactor extends PDFTextStripper {
         final int below = 3;
         final int above = buffer - below;
 
-        for (int pageNumber : rectangles.keySet()) {
+        for (final int pageNumber : rectangles.keySet()) {
 
             final PDPage page = document.getPage(pageNumber);
-            final PDPageContentStream rectContentStream = new PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true);
-            final PDPageContentStream textContentStream = new PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true);
+            // The boxes, then the text, so a box does not cover another's replacement.
+            drawOver(doc, page, contentStream -> {
+                for (final RedactedRectangle rectangle : rectangles.get(pageNumber)) {
 
-            for (final RedactedRectangle rectangle : rectangles.get(pageNumber)) {
+                    final PDRectangle box = rectangle.getPdRectangle();
 
-                final PDRectangle box = rectangle.getPdRectangle();
+                    if (wholeAnnotations.contains(rectangle)) {
+                        contentStream.addRect(box.getLowerLeftX(), box.getLowerLeftY(), box.getWidth(), box.getHeight());
+                    } else {
+                        switch (rectangle.getDirection()) {
+                            case 90 -> contentStream.addRect(box.getLowerLeftX() - above, box.getLowerLeftY(),
+                                    box.getWidth() + buffer, box.getHeight());
+                            case 180 -> contentStream.addRect(box.getLowerLeftX(), box.getLowerLeftY() - above,
+                                    box.getWidth(), box.getHeight() + buffer);
+                            case 270 -> contentStream.addRect(box.getLowerLeftX() - below, box.getLowerLeftY(),
+                                    box.getWidth() + buffer, box.getHeight());
+                            default -> contentStream.addRect(box.getLowerLeftX(), box.getLowerLeftY() - below,
+                                    box.getWidth(), box.getHeight() + buffer);
+                        }
+                    }
 
-                switch (rectangle.getDirection()) {
-                    case 90 -> rectContentStream.addRect(box.getLowerLeftX() - above, box.getLowerLeftY(),
-                            box.getWidth() + buffer, box.getHeight());
-                    case 180 -> rectContentStream.addRect(box.getLowerLeftX(), box.getLowerLeftY() - above,
-                            box.getWidth(), box.getHeight() + buffer);
-                    case 270 -> rectContentStream.addRect(box.getLowerLeftX() - below, box.getLowerLeftY(),
-                            box.getWidth() + buffer, box.getHeight());
-                    default -> rectContentStream.addRect(box.getLowerLeftX(), box.getLowerLeftY() - below,
-                            box.getWidth(), box.getHeight() + buffer);
+                    // Filled one at a time so each span can use its own strategy's color.
+                    contentStream.setNonStrokingColor(redactionColorFor(rectangle.getSpan()));
+                    contentStream.setRenderingMode(RenderingMode.FILL);
+                    contentStream.fill();
+
                 }
-
-                // Filled one at a time so each span can use its own strategy's color.
-                rectContentStream.setNonStrokingColor(redactionColorFor(rectangle.getSpan()));
-                rectContentStream.setRenderingMode(RenderingMode.FILL);
-                rectContentStream.fill();
 
                 if (showReplacement) {
-                    addReplacementTextToRect(rectangle, textContentStream);
+                    for (final RedactedRectangle rectangle : rectangles.get(pageNumber)) {
+                        addReplacementTextToRect(rectangle, contentStream);
+                    }
                 }
-            }
-
-            rectContentStream.close();
-
-            textContentStream.close();
+            });
 
         }
 
@@ -405,6 +508,13 @@ public class PdfRedactor extends PDFTextStripper {
         textContentStream.setTextMatrix(Matrix.getRotateInstance(theta, textXLocation, textYLocation));
         textContentStream.showText(replacementText);
         textContentStream.endText();
+    }
+
+    // As the text extractor reads the page, so the lines are the same.
+    @Override
+    protected void writePage() throws IOException {
+        PdfAnnotations.show(this, document, getCurrentPage());
+        super.writePage();
     }
 
     @Override

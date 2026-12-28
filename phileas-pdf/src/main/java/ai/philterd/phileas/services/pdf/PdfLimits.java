@@ -56,8 +56,8 @@ public final class PdfLimits {
      * height it declares, or a Flate-compressed stream that decompresses to more than {@code maxStreamBytes}. Both are
      * checked without decoding into memory, before the document is read or rendered, so a small file cannot make
      * PDFBox allocate far more than its size. Zero or less sets no limit. Covers every object each page reaches,
-     * including content streams, images and forms nested in forms, fonts, and annotation appearances. Only streams
-     * compressed with Flate alone are inflated. Not covered: streams compressed with LZW or RunLength, or with more
+     * including content streams, images and forms nested in forms, fonts, and annotation appearances, and every
+     * object the document's form fields reach. Only streams compressed with Flate alone are inflated. Not covered: streams compressed with LZW or RunLength, or with more
      * than one filter; images inline in a content stream; a JPEG whose image data is larger than the size its
      * dictionary declares; and compressed object streams, which PDFBox decodes while parsing, before this runs.
      */
@@ -77,26 +77,47 @@ public final class PdfLimits {
             if (page.getResources() != null) {
                 pending.push(page.getResources().getCOSObject());
             }
-            while (!pending.isEmpty()) {
-                COSBase base = pending.pop();
-                if (base instanceof COSObject object) {
-                    base = object.getObject();
-                }
-                if (base == null || !visited.add(base)) {
-                    continue;
-                }
-                if (base instanceof COSStream stream) {
-                    checkStream(stream, pageNumber, maxPixelsPerPage, maxStreamBytes);
-                }
-                if (base instanceof COSDictionary dictionary) {
-                    for (final COSName key : dictionary.keySet()) {
-                        // Back to the page tree, or from an annotation to its page: already covered page by page.
-                        if (!COSName.PARENT.equals(key) && !COSName.P.equals(key)) {
-                            pending.push(dictionary.getItem(key));
-                        }
+            checkReached(pending, visited, "Page " + pageNumber + " of the PDF", maxPixelsPerPage, maxStreamBytes);
+        }
+
+        // A form field's value can be a stream, and a page does not lead to it.
+        final COSBase form = document.getDocumentCatalog().getCOSObject().getDictionaryObject(COSName.ACRO_FORM);
+        if (form != null) {
+            final Deque<COSBase> pending = new ArrayDeque<>();
+            pending.push(form);
+            checkReached(pending, visited, "The form of the PDF", maxPixelsPerPage, maxStreamBytes);
+        }
+
+    }
+
+    private static void checkReached(final Deque<COSBase> pending, final Set<COSBase> visited, final String user,
+                                     final long maxPixelsPerPage, final long maxStreamBytes) {
+
+        while (!pending.isEmpty()) {
+            COSBase base = pending.pop();
+            if (base instanceof COSObject object) {
+                base = object.getObject();
+            }
+            if (base == null || !visited.add(base)) {
+                continue;
+            }
+            if (base instanceof COSStream stream) {
+                checkStream(stream, user, maxPixelsPerPage, maxStreamBytes);
+            }
+            if (base instanceof COSDictionary dictionary) {
+                for (final COSName key : dictionary.keySet()) {
+                    // Back to the page tree, or from an annotation to its page: already covered page by page. The
+                    // parent of a widget or a form field is a field, whose value it inherits.
+                    final boolean toPages = COSName.P.equals(key) || COSName.PARENT.equals(key)
+                            && !COSName.WIDGET.equals(dictionary.getCOSName(COSName.SUBTYPE))
+                            && !dictionary.containsKey(COSName.T) && !dictionary.containsKey(COSName.FT);
+                    if (!toPages && dictionary.getItem(key) != null) {
+                        pending.push(dictionary.getItem(key));
                     }
-                } else if (base instanceof COSArray array) {
-                    for (int i = 0; i < array.size(); i++) {
+                }
+            } else if (base instanceof COSArray array) {
+                for (int i = 0; i < array.size(); i++) {
+                    if (array.get(i) != null) {
                         pending.push(array.get(i));
                     }
                 }
@@ -105,14 +126,14 @@ public final class PdfLimits {
 
     }
 
-    private static void checkStream(final COSStream stream, final int pageNumber, final long maxPixelsPerPage,
+    private static void checkStream(final COSStream stream, final String user, final long maxPixelsPerPage,
                                     final long maxStreamBytes) {
 
         if (maxPixelsPerPage > 0 && COSName.IMAGE.equals(stream.getCOSName(COSName.SUBTYPE))) {
             final long pixels = (long) Math.max(0, stream.getInt(COSName.WIDTH, COSName.W, 0))
                     * Math.max(0, stream.getInt(COSName.HEIGHT, COSName.H, 0));
             if (pixels > maxPixelsPerPage) {
-                throw new PdfLimitExceededException("Page " + pageNumber + " of the PDF uses an image of " + pixels
+                throw new PdfLimitExceededException(user + " uses an image of " + pixels
                         + " pixels, more than the limit of " + maxPixelsPerPage + ".");
             }
         }
@@ -120,7 +141,7 @@ public final class PdfLimits {
         if (maxStreamBytes > 0 && onlyFlate(stream.getFilters())) {
             final long decoded = inflatedLength(stream, maxStreamBytes);
             if (decoded > maxStreamBytes) {
-                throw new PdfLimitExceededException("Page " + pageNumber + " of the PDF uses a compressed stream that "
+                throw new PdfLimitExceededException(user + " uses a compressed stream that "
                         + "decompresses to more than the limit of " + maxStreamBytes + " bytes.");
             }
         }

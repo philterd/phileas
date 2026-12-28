@@ -52,6 +52,7 @@ public class PdfTextExtractor extends PDFTextStripper implements TextExtractor {
     private int pageNumber;
     private int pageCount;
     private final Map<String, String> documentInformation = new LinkedHashMap<>();
+    private List<PdfAnnotations.StoredText> annotationTexts = List.of();
 
     public PdfTextExtractor() {
         this(0);
@@ -89,6 +90,8 @@ public class PdfTextExtractor extends PDFTextStripper implements TextExtractor {
 
         pageCount = pdDocument.getNumberOfPages();
         readDocumentInformation(pdDocument);
+        annotationTexts = PdfAnnotations.read(pdDocument);
+        PdfAnnotations.prepare(pdDocument);
 
         this.setSortByPosition(true);
         this.setStartPage(0);
@@ -134,9 +137,24 @@ public class PdfTextExtractor extends PDFTextStripper implements TextExtractor {
         }
     }
 
+    /**
+     * The text stored in the annotations and form fields of the document last read by {@link #getLines(byte[])}. What
+     * they draw on a page is in that page's lines.
+     */
+    public List<PdfAnnotations.StoredText> getAnnotationTexts() {
+        return annotationTexts;
+    }
+
     /** The number of pages in the document last read by {@link #getLines(byte[])}. */
     public int getPageCount() {
         return pageCount;
+    }
+
+    // The page's content has been read by now, so its annotations' text is sorted into the same lines.
+    @Override
+    protected void writePage() throws IOException {
+        PdfAnnotations.show(this, document, getCurrentPage());
+        super.writePage();
     }
 
     @Override

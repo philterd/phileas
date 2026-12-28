@@ -42,6 +42,7 @@ import ai.philterd.phileas.services.disambiguation.vector.VectorService;
 import ai.philterd.phileas.services.documentprocessors.DocumentProcessor;
 import ai.philterd.phileas.services.documentprocessors.UnstructuredDocumentProcessor;
 import ai.philterd.phileas.services.filters.postfilters.PostFilter;
+import ai.philterd.phileas.services.pdf.PdfAnnotations;
 import ai.philterd.phileas.services.pdf.PdfLine;
 import ai.philterd.phileas.services.pdf.PdfPagePolicies;
 import ai.philterd.phileas.services.pdf.PdfRedactedText;
@@ -408,6 +409,31 @@ public class PdfFilterService extends BinaryFilterService {
             DocumentContextService.endCutParts(contextService);
         }
 
+        // What annotations and form fields store is filtered whole, after the lines, which hold what they draw.
+        final List<PdfAnnotations.StoredText> storedTexts = pdfTextExtractor.getAnnotationTexts();
+        final List<List<Span>> storedSpans = new ArrayList<>(storedTexts.size());
+        for (final PdfAnnotations.StoredText stored : storedTexts) {
+
+            final PdfPagePolicies.Assignment assignment = assignmentFor(pagePolicies, stored);
+            final List<Filter> filters = filtersByAssignment.get(assignment);
+
+            if (filters.isEmpty()) {
+                storedSpans.add(List.of());
+                continue;
+            }
+
+            tokens += tokenCounter.countTokens(stored.text());
+
+            final TextFilterResult result = unstructuredDocumentProcessor.process(contextService, vectorService,
+                    assignment == null ? policy : assignment.policy(), filters, postFiltersByAssignment.get(assignment),
+                    context, 0, stored.text());
+
+            incrementalRedactions.addAll(result.getIncrementalRedactions());
+            storedSpans.add(result.getExplanation().appliedSpans().stream()
+                    .filter(span -> !isFoundWhereDrawn(span, stored, pdfLines, lineSpans)).toList());
+
+        }
+
         if (recording) {
             // The metadata is filtered as text output does, so its parts are detected too.
             if (textOutput && options.isTextMetadata()) {
@@ -461,6 +487,33 @@ public class PdfFilterService extends BinaryFilterService {
 
             lineNumber++;
             offset += pdfLine.getText().length();
+
+        }
+
+        for (int index = 0; index < storedTexts.size(); index++) {
+
+            final PdfAnnotations.StoredText stored = storedTexts.get(index);
+            final PdfPagePolicies.Assignment assignment = assignmentFor(pagePolicies, stored);
+
+            for (final Span span : storedSpans.get(index)) {
+
+                span.setCharacterStart(span.getCharacterStart() + offset);
+                span.setCharacterEnd(span.getCharacterEnd() + offset);
+                span.setLineNumber(lineNumber);
+                // A field on no page is reported on the first.
+                span.setPageNumber(Math.max(stored.pageNumber(), 0));
+                span.setLineHash(stored.getLineHash());
+
+                if (pagePolicies != null) {
+                    span.setPageAssignment(assignment == null ? PdfPagePolicies.DEFAULT_ASSIGNMENT : assignment.label());
+                }
+
+                nonRelativeSpans.add(span);
+
+            }
+
+            lineNumber++;
+            offset += stored.text().length();
 
         }
 
@@ -773,6 +826,49 @@ public class PdfFilterService extends BinaryFilterService {
     // The page policy assigned to a line's page, or null for the default. Line pages count from 0; page sets from 1.
     private static PdfPagePolicies.Assignment assignmentFor(final PdfPagePolicies pagePolicies, final PdfLine line) {
         return pagePolicies == null ? null : pagePolicies.assignmentFor(line.getPageNumber() + 1);
+    }
+
+    // The policy for a form field on no page is the default.
+    private static PdfPagePolicies.Assignment assignmentFor(final PdfPagePolicies pagePolicies,
+                                                            final PdfAnnotations.StoredText stored) {
+        return pagePolicies == null || stored.pageNumber() < 0 ? null : pagePolicies.assignmentFor(stored.pageNumber() + 1);
+    }
+
+    /*
+     * Whether a value found in what an annotation stores was also found in what it draws. It then has a box of its own,
+     * and is not reported twice.
+     */
+    private static boolean isFoundWhereDrawn(final Span span, final PdfAnnotations.StoredText stored,
+                                             final List<PdfLine> lines, final List<List<Span>> lineSpans) {
+
+        if (stored.rectangle() == null) {
+            return false;
+        }
+
+        final BoundingBox area = new BoundingBox();
+        area.setX(stored.rectangle().getLowerLeftX());
+        area.setY(stored.rectangle().getLowerLeftY());
+        area.setW(stored.rectangle().getWidth());
+        area.setH(stored.rectangle().getHeight());
+
+        final String value = span.getText().replaceAll("\\s", "");
+
+        for (int index = 0; index < lines.size(); index++) {
+            final PdfLine line = lines.get(index);
+            if (line.getPageNumber() != stored.pageNumber() || lineSpans.get(index) == null || lineSpans.get(index).isEmpty()) {
+                continue;
+            }
+            final boolean[] covered = line.coveredBy(List.of(area));
+            for (final Span found : lineSpans.get(index)) {
+                if (covered != null && covered[found.getCharacterStart()] && found.getFilterType() == span.getFilterType()
+                        && found.getText().replaceAll("\\s", "").equals(value)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+
     }
 
     /*

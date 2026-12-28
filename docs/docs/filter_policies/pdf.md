@@ -13,7 +13,7 @@ The available options are:
 | `replacementFontColor`     | `string`  | `white`     | The font color for the replacement. Takes the same values as `redactionColor`                                                     |
 | `dpi`                      | `int`     | `150`       | The resolution, in dots per inch, of the image a redacted page is rendered to. It sets the image's detail and the output's file size, not the page size: a redacted page has the same size as the input page (its CropBox, turned by any page rotation). Must be greater than zero. A page that would render to more pixels than the `pdf.max.pixels.per.page` [setting](../settings.md#advanced-settings) allows is refused |
 | `compressionQuality`       | `float`   | `1`         | Sets the compression quality to a value between 0 and 1. See javax.imageio.ImageWriteParam for more details                       |
-| `preserveUnredactedPages`  | `boolean` | `false`     | If `true`, a page with nothing redacted on it (no redacted value and no bounding box) is copied to the output unchanged, with its text. Every other page is rasterized. |
+| `preserveUnredactedPages`  | `boolean` | `false`     | If `true`, a page with nothing redacted on it (no redacted value and no bounding box) is copied to the output with its text and annotations. Every other page is rasterized. See [annotations and form fields](#annotations-and-form-fields) for what a copied page keeps |
 | `scale`                    | `float`   | `0.25`      | Deprecated and ignored. A policy that sets it still loads. Before version 4.5.0 it multiplied a redacted page's size, so the default of `0.25` produced pages a quarter of the input's width and height |
 
 ### An Example PDF Configuration Policy
@@ -103,6 +103,29 @@ class of a street address on the line above it, and a
 across those lines and paragraphs and asked about it once. Values are still found line by line, so this changes neither
 the values found nor the requests a `pheyes` filter makes.
 
+## Annotations and Form Fields
+
+What a page's annotations and form fields draw, such as the value in a filled-in field or a text box added to the page,
+is read as part of the page's text and redacted like the rest of it. A value split over several fields on one line, such
+as an SSN with a field for each group of digits, is detected when the fields are close enough to be read as one line.
+
+What they store is also filtered, whether or not it is drawn:
+
+* A form field's value, including a value a field hides or has not drawn yet.
+* An annotation's contents, rich text, subject, and author, such as a sticky note's text.
+
+When a value is found only in what an annotation or a field stores, the redaction box covers all of it, since where the
+value is drawn is not known. The span has the page's number, and is reported once when the value is found both where it is
+drawn and where it is stored. A value in a form field that is on no page is reported on the first page, and no page is
+then copied by `preserveUnredactedPages`.
+
+These are not filtered: the address a link goes to, a field's name, tooltip, and default value, and attached files. A
+rasterized page has none of them. A page copied by `preserveUnredactedPages` keeps those its annotations have, so leave
+that option off for documents where they can hold sensitive information.
+
+Links from a copied page to another page of the document go to the same page of the output. A copied page's form fields
+keep their appearance and can no longer be filled in.
+
 ## Different Policies for Different Pages
 
 A PDF that bundles different documents, such as a cover letter followed by medical records, can be redacted with a
@@ -165,7 +188,8 @@ output `MimeType` is ignored, and no page is rendered, so the call skips the cos
 redacted document stays the default. Like the document, the text is not included when the result is serialized to
 JSON.
 
-The text comes from the same lines and the same detection the document redaction uses, so it is the text Phileas
+The text includes what annotations and form fields draw on the page, but not text they only store, such as a sticky
+note's. It comes from the same lines and the same detection the document redaction uses, so it is the text Phileas
 checked. A redacted page's text cannot be read back from a redacted PDF, since the page is rendered to an image.
 
 `getText()` returns a `RedactedText` holding one `TextSegment` per page, in page order, labeled `page 1`, `page 2`, and
