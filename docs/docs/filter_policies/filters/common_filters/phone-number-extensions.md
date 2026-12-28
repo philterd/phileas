@@ -2,7 +2,12 @@
 
 ## Filter
 
-This filter identifies phone numbers extensions such as "x100" in text.
+This filter identifies phone number extensions written as a lowercase `x` joined to the digits, such as `x100`. It does
+not identify other forms, such as `ext. 100` or `extension 100`.
+
+The [phone number filter](phone-numbers.md) identifies an extension written after a phone number, in forms such as
+`304-555-0142 ext. 1234` and `304-555-0142 extension 1234`, as part of the number. Enable it to redact those. An
+extension written on its own, such as `Reach me at ext. 1234`, is not identified by either filter.
 
 ### Required Parameters
 
