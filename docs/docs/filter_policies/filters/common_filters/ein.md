@@ -15,15 +15,17 @@ An EIN written with one horizontal whitespace character (a space, a tab, or a no
 * `Tax Identification`, `Tax ID`, `TaxID`, `Tax-ID`
 * `Taxpayer Identification`, `Taxpayer ID`
 
-Cue words match whole words without regard to case, may be followed by punctuation, and match as part of a longer label, so `Employer Identification Number: 82 1234567` and `Federal Tax ID No. 821234567` are detected. A cue word after the number does not count, and `Employer` or `Tax` alone is not a cue word.
+Cue words match whole words without regard to case, may be followed by punctuation, and match as part of a longer label, so `Employer Identification Number: 82 1234567` and `Federal Tax ID No. 821234567` are detected. A cue word after the number does not count, and `Employer` or `Tax` alone is not a cue word. In a PDF, the cue word can be on a line before the number on the same page, in the order the page is read.
 
-A number with no separator is not detected as an EIN when a label for another nine-digit identifier is nearer before it than the cue word: `SSN`, `Social Security`, `SSID`, `ITIN`, `SIN`, `Social Insurance`, `routing`, or `passport`. When the `ein` and `ssn` filters are both enabled, `EIN 821234567` and `SSN or EIN 821234567` are reported as `ein`, and `SSN 821234567` and `EIN or SSN 821234567` as `ssn`. With no cue word, the number is reported as `ssn`. A nearer label does not rule out the form with a space, whose grouping is an EIN's.
+For a number with no separator, the cue word must also be its label: only punctuation and the words `number`, `num`, `no`, `nbr`, `is`, `was`, `we`, `have`, `see`, `instr`, and `instructions` may come between them. `EIN is 821234567` is detected, and `EIN on file, employee 821234567` is not. In a list after one cue word, only the first number is detected. On a form, text from another column can come between a label and its number, and the number is then not detected as an EIN. When the `ein` and `ssn` filters are both enabled, `EIN 821234567` and `SSN or EIN 821234567` are reported as `ein`, and `SSN 821234567` and `EIN or SSN 821234567` as `ssn`. With no cue word, the number is reported as `ssn`. The form with a space, whose grouping is an EIN's, needs a cue word only within the window.
 
 When the `bankRoutingNumber` filter is also enabled, a number with no separator that passes the routing number checksum is reported as `bank-routing-number`, even after an EIN cue word.
 
 A number with no separator that begins with 9 has the shape of an ITIN. Its confidence as an EIN is `0.85` instead of `0.9`, so when the `itin` filter is also enabled `TIN 912701234` is reported as `itin`, and `EIN 912701234` as `ein`.
 
-A cue word can belong to a different value, so another nine-digit number within `windowSize` words after one can be reported as an EIN.
+`Individual Taxpayer Identification Number` and `Individual Taxpayer ID` label an ITIN, so they are not cue words for a number with no separator.
+
+`TIN`, `Tax ID`, and `Taxpayer ID` can also label a person's SSN. With no separator, that number is reported as `ein`, and the EIN filter's strategy is applied to it.
 
 ### Separators
 

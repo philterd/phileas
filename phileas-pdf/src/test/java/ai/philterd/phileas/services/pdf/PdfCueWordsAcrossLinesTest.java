@@ -16,6 +16,7 @@
 package ai.philterd.phileas.services.pdf;
 
 import ai.philterd.phileas.PhileasConfiguration;
+import ai.philterd.phileas.model.filtering.FilterType;
 import ai.philterd.phileas.model.filtering.MimeType;
 import ai.philterd.phileas.model.filtering.Span;
 import ai.philterd.phileas.policy.Policy;
@@ -127,6 +128,27 @@ class PdfCueWordsAcrossLinesTest {
 
         Assertions.assertEquals(List.of(value), found(policy, page(label, value)));
         Assertions.assertEquals(List.of(), found(policy, page("Reference", value)));
+
+    }
+
+    @ParameterizedTest
+    @CsvSource({"82 1234567", "821234567"})
+    void anEinIsFoundWithItsLabelAboveOrBeside(final String ein) throws Exception {
+
+        final String policy = "{\"identifiers\": {\"ein\": {}, \"ssn\": {}}}";
+        final String label = "Employer identification number (EIN)";
+
+        for (final byte[] input : List.of(page(label, ein),
+                document(new Object[][]{{0, 72f, 700f, label}, {0, 320f, 700f, ein}}))) {
+            final List<Span> spans = filter(policy, input);
+            Assertions.assertEquals(List.of(ein), spans.stream().map(Span::getText).toList());
+            Assertions.assertEquals(FilterType.EIN, spans.get(0).getFilterType());
+        }
+
+        // As on Form 1099: the recipient's number is not the one the payer's label is for.
+        final List<Span> row = filter(policy, document(new Object[][]{{0, 40f, 700f, "PAYER'S TIN"}, {0, 200f, 700f, "RECIPIENT'S TIN"},
+                {0, 40f, 700 - LEADING, ein}, {0, 200f, 700 - LEADING, "512487329"}}));
+        Assertions.assertEquals(List.of(FilterType.EIN, FilterType.SSN), row.stream().map(Span::getFilterType).toList());
 
     }
 

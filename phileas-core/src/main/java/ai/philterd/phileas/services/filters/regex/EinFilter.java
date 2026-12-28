@@ -42,8 +42,8 @@ import java.util.regex.Pattern;
  * third and fifth digits).</p>
  *
  * <p>A space in place of the hyphen, or no separator, is accepted only after one of {@link #CUE_WORDS},
- * because nine digits on their own are ambiguous with SSN and other identifiers. With no separator, a
- * nearer cue word for another nine-digit identifier, such as {@code SSN}, rules the EIN out. See issue #674.</p>
+ * because nine digits on their own are ambiguous with SSN and other identifiers. With no separator, the cue
+ * word must label the number: only punctuation and {@link #ALLOWED_BETWEEN} may come between them. See issue #674.</p>
  */
 public class EinFilter extends RegexFilter {
 
@@ -71,16 +71,22 @@ public class EinFilter extends RegexFilter {
     private static final List<String> CUE_WORDS = List.of("ein", "fein", "tin", "employer identification",
             "employer id", "tax identification", "tax id", "taxid", "tax-id", "taxpayer identification", "taxpayer id");
 
-    // Labels of the other nine-digit identifiers. One nearer an unseparated number than the EIN's cue word names it.
-    private static final List<String> OTHER_CUE_WORDS = List.of("ssn", "social security", "ssid", "itin", "sin",
-            "social insurance", "routing", "passport");
+    // The words that may come between a cue word and the unseparated number it labels, as in "Employer ID number (EIN)
+    // (see instructions)". Any other word may be another number's label, such as "SSN" or "MRN".
+    private static final Set<String> ALLOWED_BETWEEN = Set.of("number", "num", "no", "nbr", "is", "was", "we",
+            "have", "see", "instr", "instructions");
+
+    // An ITIN's label, which holds the EIN cue word "taxpayer identification".
+    private static final List<String> ITIN_CUE_WORDS = List.of("individual taxpayer identification", "individual taxpayer id");
 
     // Below the ITIN filter's confidence when a term such as "TIN" is near for both, so an unseparated number
     // beginning with 9, as every ITIN does, stays an ITIN when both filters are on.
     private static final double UNSEPARATED_NINE_CONFIDENCE = 0.85;
 
+    private static final Pattern SPACED = Pattern.compile("\\d{2}\\h\\d{7}");
+
     private final CueWords cueWords = new CueWords(CUE_WORDS, null, true);
-    private final CueWords otherCueWords = new CueWords(OTHER_CUE_WORDS, null, true);
+    private final CueWords itinCueWords = new CueWords(ITIN_CUE_WORDS, null, true);
 
     private final FilterPattern spaced;
     private final FilterPattern unseparated;
@@ -118,7 +124,7 @@ public class EinFilter extends RegexFilter {
         final String before = "(?<![\\w" + joining + "])(?<!\\d\\.)";
         final String after = "(?![\\w" + joining + "])(?!\\.\\d)";
         this.spaced = new FilterPattern.FilterPatternBuilder(
-                Pattern.compile(before + "\\d{2}\\h\\d{7}" + after), 0.90).build();
+                Pattern.compile(before + SPACED.pattern() + after), 0.90).build();
         this.unseparated = new FilterPattern.FilterPatternBuilder(
                 Pattern.compile(before + "[0-8]\\d{8}" + after), 0.90).build();
         this.unseparatedNine = new FilterPattern.FilterPatternBuilder(
@@ -142,21 +148,32 @@ public class EinFilter extends RegexFilter {
     protected boolean accepts(final String input, final int characterStart, final int characterEnd,
                               final FilterPattern filterPattern) {
 
-        final boolean noSeparator = filterPattern == unseparated || filterPattern == unseparatedNine;
-
-        if(filterPattern != spaced && !noSeparator) {
-            return true;
+        if(filterPattern == spaced) {
+            return !CueWords.followsLongRun(input, characterStart)
+                    && cueWords.nearestInPage(input, characterStart, windowSize) != null;
         }
 
-        final Cue cue = cueWords.nearest(input, characterStart, windowSize);
-
-        if(cue == null || !noSeparator) {
-            return cue != null;
+        if(filterPattern == unseparated || filterPattern == unseparatedNine) {
+            return label(input, characterStart) != null;
         }
 
-        final Cue other = otherCueWords.nearest(input, characterStart, windowSize);
+        return true;
 
-        return other == null || cue.isNearerThan(other);
+    }
+
+    /** The cue word that labels an unseparated number, or null if none does. */
+    private Cue label(final String input, final int characterStart) {
+
+        final Cue cue = cueWords.labeling(input, characterStart, windowSize, ALLOWED_BETWEEN);
+
+        if(cue == null) {
+            return null;
+        }
+
+        // One word further back, since "Individual" may be just outside the window.
+        final Cue itin = itinCueWords.nearestInPage(input, characterStart, windowSize + 1);
+
+        return itin == null || cue.isNearerThan(itin) ? cue : null;
 
     }
 
@@ -164,6 +181,15 @@ public class EinFilter extends RegexFilter {
     public Filtered filter(ContextService contextService, Policy policy, String context, int piece, String input) throws Exception {
 
         final List<Span> spans = findSpans(contextService, policy, analyzer, input, context);
+
+        // Of two filters that find a number by a cue word, the one with the nearer cue word reports it.
+        for(final Span span : spans) {
+            if(Character.isDigit(span.getText().charAt(2))) {
+                span.setCue(label(input, span.getCharacterStart()));
+            } else if(SPACED.matcher(span.getText()).matches()) {
+                span.setCue(cueWords.nearestInPage(input, span.getCharacterStart(), windowSize));
+            }
+        }
 
         if(onlyValidPrefixes) {
             // Keep only EINs whose two-digit prefix is one the IRS issues. The prefix is always the

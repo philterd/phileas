@@ -195,14 +195,32 @@ public class ContextualTermTest {
             "SSN 821234567 for tax use | SSN",
             "Employer record, SSN 821234567 | SSN",
             "Ref 821234567 | SSN",                      // no term for either
+            "EIN on file, SS# 512345678 | SSN",
+            "EIN on file, employee 512345678 (SSN) | SSN",
             "EIN 912701234 | EIN",
             "ITIN 912701234 | ITIN",
+            "Individual Taxpayer Identification Number 912701234 | ITIN",
             "TIN 912701234 | ITIN"                      // a term for both, and the shape of an ITIN
     })
     public void aCueWordDecidesANumberBothEinAndAnotherFilterMatch(final String input, final FilterType expected) throws Exception {
         // The result does not depend on the order in the policy.
         Assertions.assertEquals(expected, one("\"ein\": {}, \"ssn\": {}, \"itin\": {}", input).getFilterType());
         Assertions.assertEquals(expected, one("\"itin\": {}, \"ssn\": {}, \"ein\": {}", input).getFilterType());
+    }
+
+    // Both filters find the number by a cue word, and the nearer one decides. Neither may leave part of it.
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "EIN Account 82 1234567 | FINANCIAL_ACCOUNT | 82 1234567",
+            "Tax ID on file, account 82 1234567 89 | FINANCIAL_ACCOUNT | 82 1234567 89",
+            "Account on file, EIN 82 1234567 | EIN | 82 1234567",
+            "Account on file, EIN 821234567 | EIN | 821234567"
+    })
+    public void theNearerCueWordDecidesBetweenEinAndFinancialAccount(final String input, final FilterType expected, final String text) throws Exception {
+        for (final String json : List.of("\"ein\": {}, \"financialAccount\": {}, \"phoneNumber\": {}", "\"phoneNumber\": {}, \"financialAccount\": {}, \"ein\": {}")) {
+            Assertions.assertEquals(expected, one(json, input).getFilterType());
+            Assertions.assertEquals(text, one(json, input).getText());
+        }
     }
 
     @Test

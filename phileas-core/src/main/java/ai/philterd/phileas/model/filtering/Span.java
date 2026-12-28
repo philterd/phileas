@@ -622,7 +622,7 @@ public final class Span {
 
     /**
      * The spans without those that are covered whole by a span, changing the text, of a type they yield to (see
-     * {@link #setYieldsTo(Set)}), or that overlap a span of another filter found after a nearer cue word (see
+     * {@link #setYieldsTo(Set)}) and that was not found after a farther cue word, or that overlap a span of another filter found after a nearer cue word (see
      * {@link #setCue(Cue)}), or that a span which outranks their type covers whole (see {@link #setOutranks(Set)}).
      * A span that changes no text does not outrank one of another filter, as in the
      * rest of the resolution. The given list is not modified.
@@ -661,11 +661,14 @@ public final class Span {
 
     }
 
-    /** Whether a span gives way to another, by its {@code yieldsTo} types or a nearer cue word. */
+    /**
+     * Whether a span gives way to another, by its {@code yieldsTo} types or a nearer cue word. The nearer cue word decides
+     * first, so that two spans do not give way to each other and leave the value in the text.
+     */
     private static boolean yields(final Span span, final OverlapIndex index) {
         return (!span.yieldsTo.isEmpty() || span.cue != null) && index.overlapping(span).stream().anyMatch(other ->
                 changesText(other)
-                        && ((span.yieldsTo.contains(other.getFilterType()) && covers(other, span))
+                        && ((span.yieldsTo.contains(other.getFilterType()) && covers(other, span) && !hasNearerCue(span, other))
                             || hasNearerCue(other, span)));
     }
 
