@@ -128,6 +128,12 @@ public class SetDictionaryFilter extends DictionaryFilter {
                 if (begin != 0 || end != ngram.length()) {
                     matched = lowerCaseTerms.contains(matchKey(ngram.substring(begin, end)));
                 }
+                // "Smith's" is the term "Smith". Tried last, so a term that ends in 's, such as "St. Mary's", matches whole.
+                if (!matched && endsWithPossessive(ngram, begin, end)
+                        && lowerCaseTerms.contains(matchKey(ngram.substring(begin, end - 2)))) {
+                    matched = true;
+                    end -= 2;
+                }
             }
 
             final int characterStart = position.getStart() + begin;
@@ -174,6 +180,13 @@ public class SetDictionaryFilter extends DictionaryFilter {
 
         return new Filtered(context, spans);
 
+    }
+
+    /** Whether {@code [begin, end)} is a word followed by {@code 's}, with a straight or curly apostrophe. */
+    private static boolean endsWithPossessive(final String text, final int begin, final int end) {
+        return end - begin > 2
+                && (text.charAt(end - 1) == 's' || text.charAt(end - 1) == 'S')
+                && (text.charAt(end - 2) == '\'' || text.charAt(end - 2) == '\u2019');
     }
 
 }
