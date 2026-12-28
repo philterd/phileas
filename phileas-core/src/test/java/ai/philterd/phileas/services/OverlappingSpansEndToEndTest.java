@@ -131,7 +131,8 @@ class OverlappingSpansEndToEndTest {
 
         final String policy = "{\"ignored\": [{\"terms\": [\"90210 USD\"]}], \"identifiers\": {\"zipCode\": {}, \"currency\": {}}}";
 
-        Assertions.assertEquals("Zip 90210 USD paid.", filter(policy, "Zip 90210 USD paid."));
+        // The ignored currency span is not replaced, and does not hide the zip code inside it.
+        Assertions.assertEquals("Zip {{{REDACTED-zip-code}}} USD paid.", filter(policy, "Zip 90210 USD paid."));
 
     }
 

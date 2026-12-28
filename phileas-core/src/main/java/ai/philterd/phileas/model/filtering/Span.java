@@ -131,6 +131,10 @@ public final class Span {
     // What the span's filter matched, when the span was trimmed to less than that; otherwise null.
     private transient String matchedText;
 
+    // Whether the span is on one of the policy's top-level ignore lists, or null if its current text has not been
+    // compared with them.
+    private transient Boolean ignoredByPolicy;
+
     private int lineNumber = 0;
     private int pageNumber = 0;
     private int paragraphNumber = 0;
@@ -229,6 +233,7 @@ public final class Span {
         copy.setClassDecision(classDecision);
         copy.setReplacer(replacer);
         copy.setMatchedText(matchedText);
+        copy.setIgnoredByPolicy(ignoredByPolicy);
         copy.pending = pending;
         copy.selection = selection;
         copy.keptOnlyWhenChanged = keptOnlyWhenChanged;
@@ -755,6 +760,8 @@ public final class Span {
         trimmed.setCharacterStart(trimmedStart);
         trimmed.setText(text);
         trimmed.setMatchedText(span.getMatchedText() != null ? span.getMatchedText() : span.getText());
+        // The text that is left is compared with the policy's ignore lists again.
+        trimmed.setIgnoredByPolicy(null);
 
         return trimmed;
 
@@ -1208,6 +1215,18 @@ public final class Span {
 
     public void setMatchedText(final String matchedText) {
         this.matchedText = matchedText;
+    }
+
+    /**
+     * @return Whether the span is on one of the policy's top-level ignore lists, or <code>null</code> if its current
+     * text has not been compared with them.
+     */
+    public Boolean getIgnoredByPolicy() {
+        return ignoredByPolicy;
+    }
+
+    public void setIgnoredByPolicy(final Boolean ignoredByPolicy) {
+        this.ignoredByPolicy = ignoredByPolicy;
     }
 
     public void setAlwaysValid(boolean alwaysValid) {

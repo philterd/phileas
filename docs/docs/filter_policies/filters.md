@@ -118,8 +118,12 @@ different value.
 
 A span that is ignored, or whose condition is not met, changes no text, so it does not hide a span from another filter
 that overlaps it. With `ignored` set to `90210 USD` on the currency filter, a zip code filter still redacts `90210` in
-`Zip 90210 USD`. It does hide a shorter span from its own filter. The policy's top-level `ignored` terms apply to spans
-from every filter, and are compared with the whole text of the span left after overlaps are resolved. A trimmed span
-is also compared with everything its filter matched, so in `DOB 1/2/20 CAD` either `CAD` or `20 CAD` ignores the
-currency span. Top-level `ignoredPatterns` are compared the same way. A term that is not the whole text of a span does
-not stop a shorter span inside that text from being redacted.
+`Zip 90210 USD`. It does hide a shorter span from its own filter.
+
+The policy's top-level `ignored` terms and `ignoredPatterns` apply to spans from every filter, and are compared with the
+whole text of each span before overlaps are resolved, so a span they ignore does not hide a span from another filter
+either. With the pattern `https://intranet\.example\.com/.*` in `ignoredPatterns` and the `url` and `ssn` filters
+enabled, `https://intranet.example.com/?ssn=123-45-6789` becomes
+`https://intranet.example.com/?ssn={{{REDACTED-ssn}}}`. To keep the inner value, ignore it too. A span trimmed where it
+overlapped another is also compared by the text it has left, so in `DOB 1/2/20 CAD` either `CAD` or `20 CAD` ignores the
+currency span.

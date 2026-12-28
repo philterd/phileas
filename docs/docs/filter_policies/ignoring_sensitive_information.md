@@ -9,6 +9,8 @@ Phileas can optionally ignore a list of terms and prevent those terms from being
 
 Ignore lists can be specified at the policy level and/or for each filter in the policy. When set for the policy, the list of ignored terms will be applied to _all_ filter types. When set for a filter, the list of ignored terms will be applied _only_ to that filter.
 
+An ignored value is left in the text, but a value another filter finds inside it, or partly overlapping it, is still redacted. To keep that value, ignore it too. See [Filters](filters.md) for how overlapping values are resolved.
+
 ### Ignore List for a Policy
 
 In the policy shown below, an ignore list is set at the level of the policy. The terms specified in the list will be ignored for _all_ filter types enabled in the policy. Only the terms property is required. The `name` and `caseSensitive` properties are optional. Runs of whitespace are compared as a single space, so `john smith` also ignores `john` and `smith` separated by a line break.

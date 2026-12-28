@@ -26,7 +26,7 @@ import java.util.List;
 /**
  * Implementation of {@link PostFilter} that removes tokens matching a given pattern.
  */
-public class IgnoredPatternsFilter extends PostFilter {
+public class IgnoredPatternsFilter extends IgnoreListFilter {
 
     private static final Logger LOGGER = LogManager.getLogger(IgnoredPatternsFilter.class);
 

@@ -24,6 +24,7 @@ import ai.philterd.phileas.policy.config.LeftoverCheck;
 import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DefaultContextService;
 import ai.philterd.phileas.services.filters.filtering.FilterOptions;
+import ai.philterd.phileas.services.filters.postfilters.IgnoreListFilter;
 import ai.philterd.phileas.services.filters.postfilters.PostFilter;
 import ai.philterd.phileas.services.strategies.AbstractFilterStrategy;
 import com.google.gson.Gson;
@@ -217,7 +218,9 @@ public final class LeftoverChecker {
             spans.addAll(filter.filter(contextService, checkPolicy, CONTEXT, 0, text).getSpans());
         }
 
-        // As the redaction does: one span per stretch of text.
+        // As the redaction does: a span on the policy's ignore lists does not hide one of another filter, and one
+        // span is kept per stretch of text.
+        IgnoreListFilter.markIgnored(text, spans, postFilters);
         spans = Span.resolveOverlappingSpans(spans, text);
 
         for (final PostFilter postFilter : postFilters) {

@@ -49,6 +49,7 @@ These change the output of existing policies.
     * Cells of a `redact` column whose `filterType` is `bankRoutingNumber`, `npi`, or `deaNumber` that are written with separators, or a DEA number in lowercase. In text, these numbers keep their tokens.
     * Cells of a `redact` column whose `filterType` is `ssn`, `itin`, or `canadaSin` that hold something else as well. Before, `N/A` and `unknown` got one token, as did `XXX-XX-6789` and `6789`, and now each has its own.
     * Values of a case-insensitive custom identifier that end a word with the Greek letter sigma. A `shiftKey` that names such an identifier also shifts dates by a different number of days.
+* A value on the policy's top-level `ignored` or `ignoredPatterns` no longer hides a value another filter found inside it or partly overlapping it. Before, with URLs matching `https://intranet\.example\.com/.*` ignored and the `url` and `ssn` filters enabled, `See https://intranet.example.com/?ssn=123-45-6789 today` was unchanged, and now it becomes `See https://intranet.example.com/?ssn={{{REDACTED-ssn}}} today`. The leftover check reports such a value too. An ignored value still hides a shorter value from its own filter. If you relied on an ignored value to keep a value inside it, ignore that value too. A policy with no top-level `ignored` or `ignoredPatterns` is not affected. (issue #693)
 
 ### New features
 

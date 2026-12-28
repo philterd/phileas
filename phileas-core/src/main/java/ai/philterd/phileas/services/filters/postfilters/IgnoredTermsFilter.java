@@ -35,7 +35,7 @@ import java.util.List;
  * Implementation of {@link PostFilter} that removes identified
  * tokens found in an ignore list.
  */
-public class IgnoredTermsFilter extends PostFilter {
+public class IgnoredTermsFilter extends IgnoreListFilter {
 
     private static final Logger LOGGER = LogManager.getLogger(IgnoredTermsFilter.class);
 

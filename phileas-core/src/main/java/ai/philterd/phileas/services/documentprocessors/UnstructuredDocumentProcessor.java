@@ -29,6 +29,7 @@ import ai.philterd.phileas.services.context.ContextService;
 import ai.philterd.phileas.services.context.DocumentContextService;
 import ai.philterd.phileas.services.disambiguation.SpanDisambiguationService;
 import ai.philterd.phileas.services.disambiguation.vector.VectorService;
+import ai.philterd.phileas.services.filters.postfilters.IgnoreListFilter;
 import ai.philterd.phileas.services.filters.postfilters.PostFilter;
 import ai.philterd.phileas.services.tokens.TokenCounter;
 import ai.philterd.phileas.services.tokens.WhitespaceTokenCounter;
@@ -137,6 +138,9 @@ public class UnstructuredDocumentProcessor implements DocumentProcessor {
         // Choose each pending span's strategy, which decides whether it changes the text. Resolving overlaps
         // depends on that, so it comes first; the replacement is made only for the spans that remain, below.
         List<Span> identifiedSpans = select(spans);
+
+        // A span on the policy's ignore lists changes no text either, so it is marked before overlaps are resolved.
+        IgnoreListFilter.markIgnored(input, identifiedSpans, postFilters);
 
         // Drop spans that yield to another first. Disambiguation gives spans covering the same text a single
         // filter type, which could otherwise be the type of the span that yields.
