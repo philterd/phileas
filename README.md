@@ -81,7 +81,22 @@ Policy policy = Policy.fromPhiSQL("""
         """);
 ```
 
-If the document cannot be parsed or compiled, `fromPhiSQL` throws a `PolicyCompilationException` carrying the compiler diagnostics. PhiSQL is purely additive: it compiles to JSON and the same JSON policy is executed, so existing JSON policies keep working unchanged.
+If the document cannot be parsed or compiled, `fromPhiSQL` throws a `PolicyCompilationException` carrying the compiler diagnostics. It throws the same exception when the compiled policy does not match the policy schema, such as when `OPTIONS` sets a name the schema does not define:
+
+```
+The PhiSQL document could not be compiled into a policy: The policy is not valid (redaction policy schema 1.5.0):
+  identifiers.ssn.bogus is not a setting the schema defines.
+```
+
+The compiler also gives warnings, such as for a `SHIFT` with no offset, which leaves dates unchanged. `fromPhiSQL` logs them, and `fromPhiSQLWithWarnings` also returns them:
+
+```java
+PolicyWithWarnings compiled = Policy.fromPhiSQLWithWarnings("REDACT DATE WITH SHIFT;");
+Policy policy = compiled.policy();
+List<String> warnings = compiled.warnings();
+```
+
+Some warnings are about a feature that only some Phileas runtimes support, and name the ones that do. PhiSQL is purely additive: it compiles to JSON and the same JSON policy is executed, so existing JSON policies keep working unchanged.
 
 ### Authoring with JSON
 

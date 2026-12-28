@@ -27,6 +27,8 @@ import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.annotations.SerializedName;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -40,29 +42,48 @@ import java.util.Map;
 
 public class Policy {
 
+    private static final Logger LOGGER = LogManager.getLogger(Policy.class);
+
     /**
-     * Creates a {@link Policy} from a PhiSQL document. The PhiSQL is compiled to a Phileas JSON
-     * policy by the {@code phisql} compiler and then deserialized into a {@link Policy}; the runtime
-     * engine is unchanged and still executes JSON. Existing JSON policies continue to load via the
-     * usual JSON deserialization — PhiSQL is purely an additional authoring format.
+     * Creates a {@link Policy} from a PhiSQL document. The PhiSQL is compiled to a JSON policy, which is read with
+     * {@link #fromJson(String)}. The compiler's warnings are logged. {@link #fromPhiSQLWithWarnings(String)} returns
+     * them.
      * @param phisql The PhiSQL document source.
      * @return The compiled {@link Policy}.
-     * @throws PolicyCompilationException if the PhiSQL cannot be parsed or compiled.
+     * @throws PolicyCompilationException if the PhiSQL cannot be parsed or compiled, or compiles to a policy that is
+     * not valid.
      */
     public static Policy fromPhiSQL(final String phisql) {
+        return fromPhiSQLWithWarnings(phisql).policy();
+    }
+
+    /**
+     * Creates a {@link Policy} from a PhiSQL document, as {@link #fromPhiSQL(String)} does, and returns the compiler's
+     * warnings with it.
+     * @param phisql The PhiSQL document source.
+     * @return The compiled {@link Policy} and the warnings.
+     * @throws PolicyCompilationException if the PhiSQL cannot be parsed or compiled, or compiles to a policy that is
+     * not valid.
+     */
+    public static PolicyWithWarnings fromPhiSQLWithWarnings(final String phisql) {
 
         final CompileResult result;
+        final Policy policy;
         try {
             result = new Compiler().compile(phisql);
-        } catch (final PhiSQL.ParseException | Compiler.CompileException ex) {
-            // Both are unchecked diagnostics from the compiler: ParseException for syntax errors,
-            // CompileException for semantic ones (unknown entity type, strategy, and so on). Wrap them
-            // in a Phileas type so callers get one exception to catch and the original message is kept.
+            policy = fromJson(result.toJsonString());
+        } catch (final PhiSQL.ParseException | Compiler.CompileException | InvalidPolicySchemaException ex) {
+            // ParseException is for syntax errors, CompileException for semantic ones (unknown entity type,
+            // strategy, and so on), and InvalidPolicySchemaException for what the compiler does not check, such as a
+            // name set in OPTIONS. Wrap them in one type to catch, and keep the original message.
             throw new PolicyCompilationException("The PhiSQL document could not be compiled into a policy: "
                     + ex.getMessage(), ex);
         }
 
-        return new Gson().fromJson(result.toJsonString(), Policy.class);
+        // A warning can name an environment variable the policy reads a key from, but never quotes a key or a term.
+        result.warnings().forEach(warning -> LOGGER.warn("PhiSQL compiler warning: {}", warning));
+
+        return new PolicyWithWarnings(policy, result.warnings());
 
     }
 

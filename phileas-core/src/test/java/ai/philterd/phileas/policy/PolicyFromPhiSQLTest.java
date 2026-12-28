@@ -15,9 +15,21 @@
  */
 package ai.philterd.phileas.policy;
 
+import ai.philterd.phisql.Compiler;
 import com.google.gson.Gson;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Property;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class PolicyFromPhiSQLTest {
 
@@ -79,6 +91,97 @@ public class PolicyFromPhiSQLTest {
                 () -> Policy.fromPhiSQL("REDACT NOT_A_REAL_ENTITY WITH REDACT;"));
 
         Assertions.assertNotNull(ex.getCause());
+
+    }
+
+    @Test
+    public void returnsAndLogsWarnings() {
+
+        final List<String> logged = logged(() -> {
+            final PolicyWithWarnings compiled = Policy.fromPhiSQLWithWarnings("REDACT DATE WITH SHIFT;");
+            Assertions.assertEquals(1, compiled.warnings().size(), compiled.warnings().toString());
+            Assertions.assertTrue(compiled.warnings().get(0).startsWith("SHIFT has no offset"), compiled.warnings().get(0));
+            Assertions.assertNotNull(compiled.policy().getIdentifiers().getDate());
+        });
+        Assertions.assertEquals(1, logged.size(), logged.toString());
+        Assertions.assertTrue(logged.get(0).contains("SHIFT has no offset"), logged.get(0));
+
+        // The original method loads the policy and logs the same.
+        Assertions.assertEquals(logged, logged(() ->
+                Assertions.assertNotNull(Policy.fromPhiSQL("REDACT DATE WITH SHIFT;").getIdentifiers().getDate())));
+
+    }
+
+    @Test
+    public void aCleanPolicyHasNoWarnings() {
+        Assertions.assertEquals(List.of(), logged(() -> Assertions.assertEquals(List.of(),
+                Policy.fromPhiSQLWithWarnings("REDACT SSN WITH MASK;").warnings())));
+    }
+
+    @Test
+    public void warningsDoNotQuoteAKey() {
+
+        final List<String> logged = logged(() -> {
+            final List<String> warnings = Policy.fromPhiSQLWithWarnings("""
+                    REDACT SSN WITH REDACT;
+                    REDACT DATE WITH SHIFT(key='invented-secret', filter='ssn', min_days=1, max_days=365);
+                    """).warnings();
+            Assertions.assertEquals(1, warnings.size(), warnings.toString());
+            Assertions.assertTrue(warnings.get(0).startsWith("SHIFT key is written into the policy"), warnings.get(0));
+            Assertions.assertFalse(warnings.get(0).contains("invented-secret"), warnings.get(0));
+        });
+        Assertions.assertEquals(1, logged.size(), logged.toString());
+        Assertions.assertFalse(logged.get(0).contains("invented-secret"), logged.get(0));
+
+    }
+
+    @Test
+    public void refusesAnUnknownStrategyArgument() {
+        final PolicyCompilationException ex = refused("REDACT SSN WITH MASK(bogus='x');");
+        Assertions.assertInstanceOf(Compiler.CompileException.class, ex.getCause());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "REDACT SSN WITH MASK OPTIONS (bogus = 1);|identifiers.ssn.bogus",
+            "CONFIGURE ANALYSIS (identification = FALSE);|config.analysis.identification"})
+    public void refusesAPolicyThatFailsTheSchema(final String phisql, final String location) {
+        final PolicyCompilationException ex = refused(phisql);
+        Assertions.assertTrue(ex.getMessage().contains("\n  " + location + " is not a setting the schema defines."),
+                ex.getMessage());
+        Assertions.assertEquals(location, Assertions.assertInstanceOf(InvalidPolicySchemaException.class, ex.getCause())
+                .getErrors().get(0).location());
+    }
+
+    private static PolicyCompilationException refused(final String phisql) {
+        return Assertions.assertThrows(PolicyCompilationException.class, () -> Policy.fromPhiSQL(phisql));
+    }
+
+    /** What Policy logs as a warning while the action runs. */
+    private static List<String> logged(final Runnable action) {
+
+        final List<String> messages = new CopyOnWriteArrayList<>();
+        final AbstractAppender appender = new AbstractAppender("policy-capture", null, null, true, Property.EMPTY_ARRAY) {
+            @Override
+            public void append(final LogEvent event) {
+                if (event.getLevel() == Level.WARN && Policy.class.getName().equals(event.getLoggerName())) {
+                    messages.add(event.getMessage().getFormattedMessage());
+                }
+            }
+        };
+
+        final LoggerContext context = (LoggerContext) LogManager.getContext(false);
+        appender.start();
+        context.getConfiguration().getRootLogger().addAppender(appender, Level.WARN, null);
+        context.updateLoggers();
+        try {
+            action.run();
+            return messages;
+        } finally {
+            context.getConfiguration().getRootLogger().removeAppender(appender.getName());
+            context.updateLoggers();
+            appender.stop();
+        }
 
     }
 

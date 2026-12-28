@@ -16,9 +16,9 @@
 package ai.philterd.phileas.policy;
 
 /**
- * Thrown when a PhiSQL document cannot be compiled into a {@link Policy} — either because it is not
- * valid PhiSQL syntax or because it is syntactically valid but semantically invalid (an unknown
- * entity type, strategy, and so on). The message carries the underlying compiler diagnostics so the
+ * Thrown when a PhiSQL document cannot be compiled into a {@link Policy}: it is not valid PhiSQL syntax, it names
+ * something PhiSQL does not have (an unknown entity type, strategy, and so on), or it compiles to a policy that is not
+ * valid, in which case the cause is an {@link InvalidPolicySchemaException}. The message carries the diagnostics so the
  * caller can surface them to whoever authored the PhiSQL.
  */
 public class PolicyCompilationException extends RuntimeException {
