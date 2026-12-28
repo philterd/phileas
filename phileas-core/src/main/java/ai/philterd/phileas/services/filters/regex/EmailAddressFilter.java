@@ -40,6 +40,12 @@ import java.util.regex.Pattern;
 
 public class EmailAddressFilter extends RegexFilter {
 
+    // An RFC 5321 address literal in place of a domain: an IPv4 address, or a tag, a colon, and content, as in
+    // [IPv6:2001:db8::1]. The content is printable ASCII other than the space, [, \, and ] (dcontent), and is not
+    // checked to be an IPv6 address. The repetitions are possessive, so a long literal is matched without recursion
+    // or backtracking. Only the strict pattern, which is case-insensitive, has it.
+    private static final String ADDRESS_LITERAL = "\\[(?:(?:(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\.){3}(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)|[a-z\\d-]++(?<!-):[\\x21-\\x5a\\x5e-\\x7e]++)]";
+
     private final boolean onlyValidTLDs;
 
     private Collection<String> tlds = null;
@@ -61,7 +67,7 @@ public class EmailAddressFilter extends RegexFilter {
         // 64 characters, so one of 65 or more letters in a row, which RFC 5321 does not allow, is not matched.
         // See issue #630.
         final Pattern emailAddressPattern = onlyStrictMatches
-                ? Pattern.compile("\\b(?:(?=[a-z\\d!#$%&'*+/=?^_`{|}~.-]{1,64}@)[a-z\\d!#$%&'*+/=?^_`{|}~-]+(?:\\.[a-z\\d!#$%&'*+/=?^_`{|}~-]+)*+|\"(?:[\\x01-\\x08\\x0b\\x0c\\x0e-\\x1f\\x21\\x23-\\x5b\\x5d-\\x7f]|\\\\[\\x01-\\x09\\x0b\\x0c\\x0e-\\x7f])*+\")@(?:[a-z\\d](?:[a-z\\d-]*[a-z\\d])?(?:\\.[a-z\\d](?:[a-z\\d-]*[a-z\\d])?)++|\\[(?:(?:25[0-5]|2[0-4][\\d]|[01]?[\\d][\\d]?)\\.){3}(?:25[0-5]|2[0-4][\\d]|[01]?[\\d][\\d]?|[a-z\\d-]*[a-z\\d]:(?:[\\x01-\\x08\\x0b\\x0c\\x0e-\\x1f\\x21-\\x5a\\x53-\\x7f]|\\\\[\\x01-\\x09\\x0b\\x0c\\x0e-\\x7f])+)\\b])", Pattern.CASE_INSENSITIVE)
+                ? Pattern.compile("\\b(?:(?=[a-z\\d!#$%&'*+/=?^_`{|}~.-]{1,64}@)[a-z\\d!#$%&'*+/=?^_`{|}~-]+(?:\\.[a-z\\d!#$%&'*+/=?^_`{|}~-]+)*+|\"(?:[\\x01-\\x08\\x0b\\x0c\\x0e-\\x1f\\x21\\x23-\\x5b\\x5d-\\x7f]|\\\\[\\x01-\\x09\\x0b\\x0c\\x0e-\\x7f])*+\")@(?:[a-z\\d](?:[a-z\\d-]*[a-z\\d])?(?:\\.[a-z\\d](?:[a-z\\d-]*[a-z\\d])?)++|" + ADDRESS_LITERAL + ")", Pattern.CASE_INSENSITIVE)
                 : Pattern.compile("\\b(?=[\\w.-]{1,64}@)[\\w.-]+?@(?:[a-zA-Z\\d-]+\\.){1,126}[a-zA-Z\\d]{2,}+\\b");
 
         final FilterPattern email1 = new FilterPattern.FilterPatternBuilder(emailAddressPattern, 0.90).build();

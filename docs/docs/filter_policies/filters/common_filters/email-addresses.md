@@ -6,10 +6,29 @@ This filter identifies email addresses such as `john.fake.address@hotmail.com` i
 
 The filter recognizes common forms of email address. It does not implement the full address grammar of RFC 5321, so some
 forms the standard allows are not identified: a quoted local part that contains a space or follows a space, such as
-`"john doe"@example.com`; an address literal other than an IPv4 address, such as `x@[IPv6:2001:db8::1]`; and a domain
-with no dot, such as `user@localhost`. With `onlyStrictMatches` set to `false`, a local part is matched only after its
+`"john doe"@example.com`; and a domain with no dot, such as `user@localhost`. With `onlyStrictMatches` set to `false`, a local part is matched only after its
 last character other than a letter, digit, underscore, dot, or hyphen, so the `jo+` of `jo+tag@example.com` is not
 redacted. Addresses with non-ASCII characters are not identified in full either.
+
+### Address Literals
+
+An address can have an address literal in brackets in place of a domain. With `onlyStrictMatches` set to
+`true`, the default, the filter identifies these:
+
+| Literal | Example |
+|---------|---------|
+| An IPv4 address | `x@[192.168.0.1]` |
+| An IPv6 address, after `IPv6:` | `x@[IPv6:2001:db8::1]` |
+| A general literal: a tag of letters, digits, and hyphens, a colon, and content | `x@[tag:content]` |
+
+The content after the colon can be any printable ASCII characters except a space, `[`, `\`, and `]`. It is not checked to
+be a valid IPv6 address. An IPv6 address without the `IPv6:` tag, such as `x@[::1]`, is not an address literal in RFC
+5321, but one that starts with a group, such as `x@[2001:db8::1]`, is identified as a general literal.
+
+With `onlyStrictMatches` set to `false`, no address literal is identified, so an address such as `x@[192.168.0.1]` is left
+in the output.
+
+An address literal has no top-level domain, so with `onlyValidTLDs` set to `true` these addresses are not identified.
 
 ### Address Length Limits
 
