@@ -526,9 +526,11 @@ This strategy replaces the value with its last four letters or digits. Spaces, h
 are not counted and are left out, so a value gives the same result however it is grouped: both
 `DE89 3704 0044 0532 0130 00` and `DE89370400440532013000` become `3000`.
 
-A value with four or fewer letters or digits, such as `$5.00`, would be left readable, so it is redacted as
-with `REDACT`, using the strategy's `redactionFormat`. The count includes a letter the filter matches as part of the
-value: a phone extension matched as `x1234` has five, so it becomes `1234`.
+A value with four or fewer digits, such as `$5.00`, could be left readable, so it is redacted as with `REDACT`, using
+the strategy's `redactionFormat`. Letters are not counted when the value has a digit, since they can be a word the
+filter matched with the value: `USD 12.50`, `ages 39-41`, and the phone extension `x1234` are redacted, and `x12345`
+becomes `2345`. This also redacts an identifier with few digits, such as `ABCDEF12`, and an email address with one to
+four digits. A value with no digits is redacted when it has four or fewer letters.
 
 ### The `ZERO_LEADING` Filter Strategy {id="zero_leading"}
 

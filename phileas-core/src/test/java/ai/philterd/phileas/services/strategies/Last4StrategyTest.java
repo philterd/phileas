@@ -76,7 +76,7 @@ class Last4StrategyTest {
             "12-34-56-78 | 5678",
             "12.34.56.78 | 5678",
             "1234567-8 | 5678",
-            "AB-12-C-3 | 12C3",
+            "AB-123-C-45 | 3C45",
             "12345678- | 5678",
             "12345 | 2345"
     })
@@ -87,7 +87,7 @@ class Last4StrategyTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1234", "12-34", "1 2 3 4", "123", "7", "--"})
+    @ValueSource(strings = {"1234", "12-34", "1 2 3 4", "123", "7", "--", "AB-12-C-3", "ABCDEF12", "abcd", "a-b"})
     void redactsAValueOfFourOrFewer(final String token) throws Exception {
         final Replacement replacement = last4(token);
         Assertions.assertEquals("{{{REDACTED-id}}}", replacement.getReplacement());
@@ -99,10 +99,25 @@ class Last4StrategyTest {
             "currency | currencyFilterStrategies | Paid $1,234.56 today | Paid 3456 today",
             "currency | currencyFilterStrategies | Paid $5.00 today | Paid {{{REDACTED-currency}}} today",
             "emailAddress | emailAddressFilterStrategies | Write to jane.doe@example.com now | Write to ecom now",
-            "emailAddress | emailAddressFilterStrategies | Write to a@b.co now | Write to {{{REDACTED-email-address}}} now"
+            "emailAddress | emailAddressFilterStrategies | Write to a@b.co now | Write to {{{REDACTED-email-address}}} now",
+            "emailAddress | emailAddressFilterStrategies | Write to jane.doe2@example.com now | Write to {{{REDACTED-email-address}}} now"
     })
     void appliesToOtherFilters(final String filter, final String strategies, final String input, final String expected) throws Exception {
         Assertions.assertEquals(expected, filter(filter, strategies, input));
+    }
+
+    // https://github.com/philterd/phileas/issues/681
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "age | Seen at age 39 today | Seen at {{{REDACTED-age}}} today",
+            "age | Seen at ages 39-41 today | Seen at {{{REDACTED-age}}} today",
+            "currency | Paid USD 12.50 today | Paid {{{REDACTED-currency}}} today",
+            "currency | Paid USD 1,234.56 today | Paid 3456 today",
+            "phoneNumberExtension | dial x1234 now | dial {{{REDACTED-phone-number-extension}}} now",
+            "phoneNumberExtension | dial x12345 now | dial 2345 now"
+    })
+    void doesNotCountLettersMatchedWithTheDigits(final String filter, final String input, final String expected) throws Exception {
+        Assertions.assertEquals(expected, filter(filter, filter + "FilterStrategies", input));
     }
 
     @ParameterizedTest
