@@ -541,4 +541,34 @@ public class UrlFilterTest extends AbstractFilterTest {
 
     }
 
+    // Turning requireHttpWwwPrefix off adds bare hosts, and does not lower the confidence of the other URLs.
+    // https://github.com/philterd/phileas-conformance/issues/7
+    @ParameterizedTest
+    @CsvSource({
+            "false, https://www.example.com/path, 0.80",
+            "false, http://example.com, 0.80",
+            "false, https://user:pass@example.com:8443/x?q=1, 0.80",
+            "false, www.example.com, 0.80",
+            "false, http://192.0.2.1/a, 0.80",
+            "false, example.com, 0.10",
+            "false, example.com/path, 0.10",
+            "true, https://www.example.com/path, 0.80",
+            "true, www.example.com, 0.80"
+    })
+    public void filterUrlConfidence(final boolean requireHttpWwwPrefix, final String url, final double confidence) throws Exception {
+
+        final FilterConfiguration filterConfiguration = new FilterConfiguration.FilterConfigurationBuilder()
+                .withStrategies(List.of(new UrlFilterStrategy()))
+                .withWindowSize(windowSize)
+                .build();
+
+        final Filtered filtered = new UrlFilter(filterConfiguration, requireHttpWwwPrefix)
+                .filter(contextService, getPolicy(), "context", PIECE, "See " + url + " today.");
+
+        Assertions.assertEquals(1, filtered.getSpans().size());
+        Assertions.assertEquals(url, filtered.getSpans().get(0).getText());
+        Assertions.assertEquals(confidence, filtered.getSpans().get(0).getConfidence(), 0.0001);
+
+    }
+
 }

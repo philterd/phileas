@@ -324,7 +324,24 @@ public class EinFilterTest extends AbstractFilterTest {
     public void filterEinDottedConfidence() throws Exception {
         Assertions.assertEquals(0.70, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The office is at 40.7127753 north.").getSpans().get(0).getConfidence(), 0.0001);
         Assertions.assertEquals(0.75, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The ein is 12.3456789 today.").getSpans().get(0).getConfidence(), 0.0001);
-        Assertions.assertEquals(0.90, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The number is 12 - 3456789 today.").getSpans().get(0).getConfidence(), 0.0001);
+        Assertions.assertEquals(0.95, filter(false).filter(contextService, getPolicy(), "context", PIECE, "The number is 12 - 3456789 today.").getSpans().get(0).getConfidence(), 0.0001);
+    }
+
+    // https://github.com/philterd/phileas-conformance/issues/7
+    @Test
+    public void filterEinConfidence() throws Exception {
+        Assertions.assertEquals(0.95, confidence("The number is 12-3456789 today."), 0.0001);
+        Assertions.assertEquals(1.0, confidence("The ein is 12-3456789 today."), 0.0001);
+        // The forms that need a cue word are lower, and one beginning with 9 stays below an ITIN.
+        Assertions.assertEquals(0.95, confidence("The ein is 12 3456789 today."), 0.0001);
+        Assertions.assertEquals(0.95, confidence("The ein is 123456789 today."), 0.0001);
+        Assertions.assertEquals(0.90, confidence("The ein is 912701234 today."), 0.0001);
+    }
+
+    private double confidence(final String input) throws Exception {
+        final List<Span> spans = filter(false).filter(contextService, getPolicy(), "context", PIECE, input).getSpans();
+        Assertions.assertEquals(1, spans.size(), input);
+        return spans.get(0).getConfidence();
     }
 
     // https://github.com/philterd/phileas/issues/674

@@ -20,6 +20,12 @@ A domain name is never matched in part: a top-level domain followed by a letter 
 
 Credentials are recognized only after a scheme. Without one, `user@example.com` is an email address, not a URL.
 
+### Confidence
+
+A URL with a scheme or `www.`, or whose host is an IP address, has a confidence of `0.8`. A bare domain name, detected only
+when `requireHttpWwwPrefix` is `false`, has a confidence of `0.1`, since text such as `end.Then` has the same form. A
+[contextual term](../../filters.md) near the URL, such as `website`, raises either by `0.05`.
+
 ### Where a URL Ends
 
 A URL ends at whitespace, at the end of the input, or at a run of trailing punctuation. Sentence

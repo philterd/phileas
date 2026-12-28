@@ -123,7 +123,8 @@ public class UrlFilter extends RegexFilter {
         if(requireHttpWwwPrefix) {
             this.analyzer = new Analyzer(contextualTerms, url2, url3, url4);
         } else {
-            this.analyzer = new Analyzer(contextualTerms, url1, url3, url4);
+            // The first pattern to match a range wins, so a URL with a prefix keeps the higher confidence.
+            this.analyzer = new Analyzer(contextualTerms, url2, url1, url3, url4);
         }
 
     }

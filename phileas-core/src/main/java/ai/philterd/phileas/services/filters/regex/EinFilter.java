@@ -111,7 +111,7 @@ public class EinFilter extends RegexFilter {
         final String joining = IdentifierSeparators.JOINING_HYPHENS;
         final Pattern einPattern = Pattern.compile("(?<![\\w" + joining + "])\\d{2}" + IdentifierSeparators.WRAP
                 + "\\d{7}(?![\\w" + joining + "])");
-        final FilterPattern ein1 = new FilterPattern.FilterPatternBuilder(einPattern, 0.90).build();
+        final FilterPattern ein1 = new FilterPattern.FilterPatternBuilder(einPattern, 0.95).build();
 
         // A dot in place of the hyphen, at a lower confidence: a decimal such as the map coordinate 40.7127753
         // has the same shape.
