@@ -34,6 +34,13 @@ bundled list, so `Please` is not reported, although it is one edit from the city
 common word is therefore missed, such as `Settle` for `Seattle`. With `sensitivity` `medium` or `low`, common words close to a name
 are reported.
 
+### Names Joined to Other Text
+
+With `fuzzy` off, a city in the bundled list is found when a colon, comma, semicolon, or slash joins it to other text with no
+space between, as in `City:Boston`. Other punctuation does not separate words, and web addresses and file paths are not
+searched. The limits are the same as for [first names](../persons_names/first-names.md#names-joined-to-other-text). They do not apply to
+`terms` a policy gives, which are found beside any punctuation.
+
 ### Filter Strategies
 
 The filter may have zero or more filter strategies. When no filter strategy is given the default strategy of `REDACT` is

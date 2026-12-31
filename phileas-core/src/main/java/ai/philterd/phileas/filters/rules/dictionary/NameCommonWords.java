@@ -40,6 +40,10 @@ final class NameCommonWords {
     private static final Set<String> TITLES = Set.of("capt", "col", "doctor", "dr", "gen", "gov", "hon", "lt",
             "miss", "mr", "mrs", "ms", "mx", "prof", "professor", "pt", "rep", "rev", "sen", "sgt");
 
+    private static final Set<String> MONTHS = Set.of("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "sept",
+            "oct", "nov", "dec", "january", "february", "march", "april", "june", "july", "august", "september", "october",
+            "november", "december");
+
     /** The shortest word in all capitals that is taken as a name across a comma, as in {@code SMITH, WILL}. */
     private static final int MIN_NAME_BEFORE_COMMA = 4;
 
@@ -58,12 +62,24 @@ final class NameCommonWords {
      * @param end The match's end.
      */
     static boolean isName(final FilterType filterType, final String text, final int start, final int end) {
-        return filterType == FilterType.SURNAME ? isSurname(text, start, end) : isName(text, start, end);
+        return isName(filterType, text, start, end, false);
+    }
+
+    /**
+     * Whether the bundled first name or surname at {@code [start, end)} is used as a name.
+     * @param filterType {@link FilterType#FIRST_NAME} or {@link FilterType#SURNAME}.
+     * @param text The text.
+     * @param start The match's start.
+     * @param end The match's end.
+     * @param joined Whether a name after a comma counts with no space between them, as in {@code Grant,John}.
+     */
+    static boolean isName(final FilterType filterType, final String text, final int start, final int end, final boolean joined) {
+        return isName(filterType == FilterType.SURNAME ? SURNAMES : FIRST_NAMES, text, start, end, joined);
     }
 
     /** Whether the bundled surname at {@code [start, end)} is used as a name, by the rules for a first name. */
     static boolean isSurname(final String text, final int start, final int end) {
-        return isName(SURNAMES, text, start, end);
+        return isName(SURNAMES, text, start, end, false);
     }
 
     /**
@@ -80,10 +96,35 @@ final class NameCommonWords {
      * @param end The match's end.
      */
     static boolean isName(final String text, final int start, final int end) {
-        return isName(FIRST_NAMES, text, start, end);
+        return isName(FIRST_NAMES, text, start, end, false);
     }
 
-    private static boolean isName(final Map<String, Boolean> words, final String text, final int start, final int end) {
+    /**
+     * Whether the text at {@code [start, end)} is a month beside a slash or comma and a number or another month, as in
+     * {@code 12/May/2026} and {@code June/July}.
+     */
+    static boolean isMonthInDate(final String text, final int start, final int end) {
+        if (!isMonth(text.substring(start, end))) {
+            return false;
+        }
+        if (start > 1 && isDateSeparator(text.charAt(start - 1))
+                && (Character.isDigit(text.charAt(start - 2)) || isMonth(wordEndingAt(text, start - 1)))) {
+            return true;
+        }
+        return end + 1 < text.length() && isDateSeparator(text.charAt(end))
+                && (Character.isDigit(text.charAt(end + 1)) || isMonth(wordStartingAt(text, end + 1)));
+    }
+
+    private static boolean isMonth(final String word) {
+        return MONTHS.contains(word.toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean isDateSeparator(final char c) {
+        return c == '/' || c == ',';
+    }
+
+    private static boolean isName(final Map<String, Boolean> words, final String text, final int start, final int end,
+                                  final boolean joined) {
 
         final String word = text.substring(start, end);
         final String key = DictionaryFilter.matchKey(word);
@@ -110,9 +151,9 @@ final class NameCommonWords {
         }
         if (capitals) {
             return isCapitals(wordBefore(text, start)) || isCapitals(wordAfter(text, end))
-                    || isNameAcrossComma(text, start, end) || followsColon(text, start);
+                    || isNameAcrossComma(text, start, end, joined) || followsColon(text, start);
         }
-        return !beginsSentence(text, start) || isBeforeName(text, end);
+        return !beginsSentence(text, start) || isBeforeName(text, end, joined);
 
     }
 
@@ -140,13 +181,13 @@ final class NameCommonWords {
      * Whether what comes after {@code end} makes the match a name: a capitalized word, an initial and a period, a hyphen
      * and a capital letter, a comma and a bundled name, or a number, as in a row of a table.
      */
-    private static boolean isBeforeName(final String text, final int end) {
+    private static boolean isBeforeName(final String text, final int end, final boolean joined) {
 
         if (end < text.length() - 1 && text.charAt(end) == '-') {
             return Character.isUpperCase(text.charAt(end + 1));
         }
         if (end < text.length() && text.charAt(end) == ',') {
-            final String word = wordAfter(text, end + 1);
+            final String word = wordAfterComma(text, end, joined);
             return isCapitalized(word) && isListedName(word);
         }
 
@@ -176,7 +217,7 @@ final class NameCommonWords {
         return before > 0 && text.charAt(before - 1) == ':';
     }
 
-    private static boolean isNameAcrossComma(final String text, final int start, final int end) {
+    private static boolean isNameAcrossComma(final String text, final int start, final int end, final boolean joined) {
         final int before = skipSpaceBack(text, start);
         if (before > 0 && text.charAt(before - 1) == ',') {
             final String word = wordEndingAt(text, before - 1);
@@ -185,7 +226,7 @@ final class NameCommonWords {
             }
         }
         if (end < text.length() && text.charAt(end) == ',') {
-            final String word = wordAfter(text, end + 1);
+            final String word = wordAfterComma(text, end, joined);
             return isCapitals(word) && word.length() >= MIN_NAME_BEFORE_COMMA;
         }
         return false;
@@ -251,9 +292,15 @@ final class NameCommonWords {
     /** The word after {@code end}, with only whitespace between them and no blank line. Empty if there is none. */
     private static String wordAfter(final String text, final int end) {
         final int begin = skipSpace(text, end);
-        if (begin == end) {
-            return "";
-        }
+        return begin == end ? "" : wordStartingAt(text, begin);
+    }
+
+    /** The word after the comma at {@code comma}. When {@code joined}, there need be no whitespace between them. */
+    private static String wordAfterComma(final String text, final int comma, final boolean joined) {
+        return joined ? wordStartingAt(text, skipSpace(text, comma + 1)) : wordAfter(text, comma + 1);
+    }
+
+    private static String wordStartingAt(final String text, final int begin) {
         int finish = begin;
         while (finish < text.length() && isWordCharacter(text, finish)) {
             finish++;

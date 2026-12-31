@@ -41,10 +41,15 @@ import java.util.Set;
  * how many terms the dictionary contains. It is used for both custom dictionaries and the
  * predefined file-based dictionaries (cities, counties, names, and so on) when fuzzy matching is
  * not enabled.</p>
+ *
+ * <p>A word that is not a term is also searched for terms that punctuation joins to other text, as in
+ * {@code Name:Smith}. See {@link JoinedTermBoundaries}.</p>
  */
 public class SetDictionaryFilter extends DictionaryFilter {
 
     private final Set<String> lowerCaseTerms;
+    private final Map<Integer, int[]> termLengths;
+    private final boolean bundled;
     private int maxNgramSize = 0;
     private boolean commonWordsNeedContext = false;
     private boolean commonWordsNeedNameContext = false;
@@ -66,7 +71,9 @@ public class SetDictionaryFilter extends DictionaryFilter {
         // duplicated per FilterService instance.
         final PredefinedDictionary dictionary = getPredefinedDictionary(filterType);
         this.lowerCaseTerms = dictionary.lowerCaseTerms();
+        this.termLengths = dictionary.termLengths();
         this.maxNgramSize = dictionary.maxNgramSize();
+        this.bundled = true;
         this.commonWordsNeedContext = filterType == FilterType.LOCATION_CITY || filterType == FilterType.LOCATION_COUNTY;
         this.commonWordsNeedNameContext = filterType == FilterType.FIRST_NAME || filterType == FilterType.SURNAME;
 
@@ -96,12 +103,17 @@ public class SetDictionaryFilter extends DictionaryFilter {
             lowerCaseTerms.add(matchKey(term));
         }
 
+        this.termLengths = termLengths(lowerCaseTerms);
+        this.bundled = false;
+
     }
 
     @Override
     public Filtered filter(final ContextService contextService, final Policy policy, final String context, final int piece, final String text) throws Exception {
 
         final List<Span> spans = new LinkedList<>();
+
+        final JoinedTermBoundaries boundaries = new JoinedTermBoundaries(text, bundled);
 
         final Map<Position, String> ngrams = getNgramsUpToLength(text, maxNgramSize);
 
@@ -136,44 +148,16 @@ public class SetDictionaryFilter extends DictionaryFilter {
                 }
             }
 
-            final int characterStart = position.getStart() + begin;
-            final int characterEnd = position.getStart() + end;
-
-            // A bundled city or county name that is also a common word, such as "Call", needs a location context.
-            if (matched && commonWordsNeedContext
-                    && isCommonLocation(normalizeWhitespace(ngram.substring(begin, end)))
-                    && !inLocationContext(text, characterStart, characterEnd)) {
-                matched = false;
-            }
-
-            // A bundled first name or surname that is also a common word, such as "Will", must be used as a name.
-            if (matched && commonWordsNeedNameContext && !NameCommonWords.isName(filterType, text, characterStart, characterEnd)) {
-                matched = false;
-            }
-
             if (matched) {
+                addSpan(spans, contextService, policy, context, text, position.getStart() + begin, position.getStart() + end);
+                continue;
+            }
 
-                // Get the original token to get the right casing.
-                final String originalToken = text.substring(characterStart, characterEnd);
-
-                // Set the meta values for the span.
-                final boolean isIgnored = isIgnored(originalToken);
-                final double confidence = 1.0;
-                final String[] window = getWindow(text, characterStart, characterEnd);
-
-                final Replacer replacer = replacer(contextService, policy, context, window, confidence, classification, null);
-                final Replacement replacement = initialReplacement(contextService, replacer, originalToken);
-
-                final Span span = pend(Span.make(characterStart, characterEnd, getFilterType(), context,
-                        confidence, originalToken, replacement.getReplacement(), replacement.getSalt(),
-                        isIgnored, replacement.isApplied(), window, priority), contextService);
-
-                span.setColor(replacement.getColor());
-                span.setStrategy(replacement.getStrategy());
-                span.setClassification(classification);
-                span.setReplacer(replacer);
-                spans.add(span);
-
+            // Tried last, so a term that contains punctuation, such as "Smith-Jones", matches whole.
+            for (final int[] joined : findJoinedTerms(ngram, position.getStart(), boundaries)) {
+                if (!bundled || !NameCommonWords.isMonthInDate(text, joined[0], joined[1])) {
+                    addSpan(spans, contextService, policy, context, text, joined[0], joined[1]);
+                }
             }
 
         }
@@ -187,6 +171,112 @@ public class SetDictionaryFilter extends DictionaryFilter {
         return end - begin > 2
                 && (text.charAt(end - 1) == 's' || text.charAt(end - 1) == 'S')
                 && (text.charAt(end - 2) == '\'' || text.charAt(end - 2) == '\u2019');
+    }
+
+    /**
+     * Finds the terms in an n-gram that punctuation joins to other text, as in {@code Name:Smith} and
+     * {@code Smith/Jones}. A term starts in the first word of the n-gram and ends in the last. The longest is taken
+     * where several start.
+     * @param ngram The n-gram.
+     * @param offset The start of the n-gram in the text.
+     * @param boundaries Where a term can start and end in the text.
+     * @return The start and end of each term in the text.
+     */
+    private List<int[]> findJoinedTerms(final String ngram, final int offset, final JoinedTermBoundaries boundaries) {
+
+        // The index in the n-gram of each character of its match key, which can be shorter than the n-gram.
+        final int[] indexes = new int[ngram.length() + 1];
+        int keyLength = 0;
+        int words = 1;
+        int firstWordEnd = -1;
+        int lastWordStart = 0;
+
+        for (int i = 0; i < ngram.length(); i++) {
+            if (Character.isWhitespace(ngram.charAt(i))) {
+                if (Character.isWhitespace(ngram.charAt(i - 1))) {
+                    continue;
+                }
+                words++;
+                firstWordEnd = firstWordEnd < 0 ? keyLength : firstWordEnd;
+                lastWordStart = keyLength + 1;
+            } else if (ngram.charAt(i) == '\u0307' && i > 0 && "iI\u0130\u0131".indexOf(ngram.charAt(i - 1)) >= 0) {
+                continue;
+            }
+            indexes[keyLength++] = i;
+        }
+        indexes[keyLength] = ngram.length();
+        firstWordEnd = firstWordEnd < 0 ? keyLength : firstWordEnd;
+
+        final int[] lengths = termLengths.get(words);
+        if (lengths == null) {
+            return List.of();
+        }
+
+        final List<int[]> terms = new LinkedList<>();
+
+        for (int start = 0; start < firstWordEnd; start++) {
+
+            if (!boundaries.canStart(offset + indexes[start])) {
+                continue;
+            }
+
+            for (final int length : lengths) {
+
+                final int end = start + length;
+                if (end > keyLength || end <= lastWordStart || !boundaries.canEnd(offset + indexes[end])) {
+                    continue;
+                }
+
+                if (lowerCaseTerms.contains(matchKey(ngram.substring(indexes[start], indexes[end])))) {
+                    terms.add(new int[]{offset + indexes[start], offset + indexes[end]});
+                    start = end - 1;
+                    break;
+                }
+
+            }
+
+        }
+
+        return terms;
+
+    }
+
+    /** Adds a span for the term at {@code [characterStart, characterEnd)}, unless it is a common word without its context. */
+    private void addSpan(final List<Span> spans, final ContextService contextService, final Policy policy, final String context,
+                         final String text, final int characterStart, final int characterEnd) throws Exception {
+
+        // Get the original token to get the right casing.
+        final String originalToken = text.substring(characterStart, characterEnd);
+
+        // A bundled city or county name that is also a common word, such as "Call", needs a location context.
+        if (commonWordsNeedContext && isCommonLocation(normalizeWhitespace(originalToken))
+                && !inLocationContext(text, characterStart, characterEnd)) {
+            return;
+        }
+
+        // A bundled first name or surname that is also a common word, such as "Will", must be used as a name.
+        if (commonWordsNeedNameContext && !NameCommonWords.isName(filterType, text, characterStart, characterEnd, true)) {
+            return;
+        }
+
+        // Set the meta values for the span.
+        final boolean isIgnored = isIgnored(originalToken);
+        final double confidence = 1.0;
+        final String[] window = getWindow(text, characterStart, characterEnd);
+
+        final Replacer replacer = replacer(contextService, policy, context, window, confidence, classification, null);
+        final Replacement replacement = initialReplacement(contextService, replacer, originalToken);
+
+        final Span span = pend(Span.make(characterStart, characterEnd, getFilterType(), context,
+                confidence, originalToken, replacement.getReplacement(), replacement.getSalt(),
+                isIgnored, replacement.isApplied(), window, priority), contextService);
+
+        span.setColor(replacement.getColor());
+        span.setStrategy(replacement.getStrategy());
+        span.setClassification(classification);
+        span.setReplacer(replacer);
+        spans.add(span);
+
     }
 
 }

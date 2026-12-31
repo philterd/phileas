@@ -25,11 +25,13 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -49,9 +51,11 @@ public abstract class DictionaryFilter extends RulesFilter {
 
     /**
      * An immutable, shareable predefined dictionary: the term-to-pattern map (used by fuzzy matching),
-     * the lowercased terms (used by exact set matching), and the maximum n-gram size.
+     * the lowercased terms (used by exact set matching), their lengths (see {@link #termLengths(Set)}), and the maximum
+     * n-gram size.
      */
-    record PredefinedDictionary(Map<String, Pattern> data, Set<String> lowerCaseTerms, int maxNgramSize) {
+    record PredefinedDictionary(Map<String, Pattern> data, Set<String> lowerCaseTerms,
+                                Map<Integer, int[]> termLengths, int maxNgramSize) {
     }
 
     /**
@@ -118,7 +122,27 @@ public abstract class DictionaryFilter extends RulesFilter {
         return new PredefinedDictionary(
                 Collections.unmodifiableMap(data),
                 Collections.unmodifiableSet(lowerCaseTerms),
+                termLengths(lowerCaseTerms),
                 maxNgramSize);
+
+    }
+
+    /**
+     * Returns the distinct lengths of the terms of each number of words, longest first.
+     * @param lowerCaseTerms The terms, as {@link #matchKey(String)} gives them.
+     * @return The lengths, by number of words.
+     */
+    static Map<Integer, int[]> termLengths(final Set<String> lowerCaseTerms) {
+
+        final Map<Integer, TreeSet<Integer>> lengths = new HashMap<>();
+        for (final String term : lowerCaseTerms) {
+            if (!term.isEmpty()) {
+                lengths.computeIfAbsent(wordCount(term), words -> new TreeSet<>(Comparator.reverseOrder())).add(term.length());
+            }
+        }
+
+        return lengths.entrySet().stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey,
+                entry -> entry.getValue().stream().mapToInt(Integer::intValue).toArray()));
 
     }
 

@@ -52,6 +52,23 @@ bundled list, so `Please` is not reported, although it is one edit from the firs
 common word is therefore missed, such as `Brain` for `Brian`. With `sensitivity` `medium` or `low`, common words close to a name
 are reported.
 
+### Names Joined to Other Text
+
+With `fuzzy` off, a name in the bundled list is found when a colon, comma, semicolon, or slash joins it to other text with no
+space between, as in `Name:John`, `John/Robert`, or a CSV row such as `John,Smith,01/02/1980`. Only the name is redacted.
+A possessive `'s` can follow the name, as in `Name:John's`.
+
+The list has many ordinary words, so these are not reported:
+
+* A name beside other punctuation, such as the hyphen in `Mary-John` or the period in `John.pdf`.
+* A name in text that looks like a web address or file path, such as `example.com/john` or `/home/john`. Each value in a CSV row
+  or JSON object is checked for this alone.
+* A month beside a slash or comma and a number or another month, such as `12/May/2026` or `June/July`.
+* A common word without the context described above, such as `will` in `will/may`.
+
+These limits do not apply to `terms` a policy gives, which are found beside any punctuation, as in a
+[custom dictionary](../custom_filters/dictionary.md#terms-joined-to-other-text).
+
 ### Filter Strategies
 
 The filter may have zero or more filter strategies. When no filter strategy is given the default strategy of `REDACT` is

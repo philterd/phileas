@@ -26,6 +26,24 @@ At least one of `terms` or `files` must be provided.
 | `windowSize`     | Sets the size of the window (in terms) surrounding a span to look for contextual terms. If set, this value overrides the value of `span.window.size` in the configuration.                                                       | The value of `span.window.size` which is by default `5`. |
 | `priority`       | The priority (integer) of this filter. Valid values are any positive integer, where a higher value indicates a higher priority. Priority is used for tie-breaking when two spans may be otherwise identical.                     | `0`                                                      |
 
+### Terms Joined to Other Text
+
+A term is found when punctuation joins it to other text with no space between, and only the term is redacted. With the term
+`Smith`, the `Smith` in `Name:Smith`, `Smith/Lee`, `Smith-Lee`, `Smith,Lee`, and `memo.Smith` is redacted. The same applies to
+the first and last words of a term of several words, as in `Name:John Smith`.
+
+* A letter, digit, or underscore beside the term prevents a match, so `Smith` is not found in `Smithson` or `Smith_2`.
+* An apostrophe and a letter after the term prevent a match, as in `Smith'd`, except for a possessive `'s`.
+* A term that contains punctuation, such as `O'Brien` or `Smith-Jones`, is matched whole. When several terms start at the same
+  place, the longest is used.
+* A term is also found in a web address, email address, or file name, such as `smith` in `example.com/smith`.
+* An ignored term or pattern is compared with the term alone, so ignoring `Smith-Lee` does not keep the `Smith` in it.
+
+With `fuzzy` on, an exact match is found in the same places, but a misspelling joined to other text is not.
+
+The bundled name and location lists are more limited. See
+[First Names](../persons_names/first-names.md#names-joined-to-other-text).
+
 ### Terms That Are Common Words
 
 Every term is reported wherever it appears, in any case, including a term that is a common English word: the term `Brown`

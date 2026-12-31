@@ -52,6 +52,13 @@ With `fuzzy` on and `sensitivity` `auto`, the default, a common English word is 
 bundled list, so `Banker` is not reported, although it is close to the surname `Baker`. A misspelling that is itself a common word is
 therefore missed. With `sensitivity` `medium` or `low`, common words close to a name are reported.
 
+### Names Joined to Other Text
+
+With `fuzzy` off, a surname in the bundled list is found when a colon, comma, semicolon, or slash joins it to other text with no
+space between, as in `Surname:Jones`. Other punctuation does not separate words, and web addresses and file paths are not
+searched. The limits are the same as for [first names](first-names.md#names-joined-to-other-text). They do not apply to
+`terms` a policy gives, which are found beside any punctuation.
+
 ### Filter Strategies
 
 The filter may have zero or more filter strategies. When no filter strategy is given the default strategy of `REDACT` is

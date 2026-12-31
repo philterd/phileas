@@ -45,6 +45,13 @@ are reported.
 
 Terms a policy gives in `terms` are always reported, including common words.
 
+### Names Joined to Other Text
+
+With `fuzzy` off, a county in the bundled list is found when a colon, comma, semicolon, or slash joins it to other text with no
+space between, as in `County:Cochise`. Other punctuation does not separate words, and web addresses and file paths are not
+searched. The limits are the same as for [first names](../persons_names/first-names.md#names-joined-to-other-text). They do not apply to
+`terms` a policy gives, which are found beside any punctuation.
+
 ### Filter Strategies
 
 The filter may have zero or more filter strategies. When no filter strategy is given the default strategy of `REDACT` is
