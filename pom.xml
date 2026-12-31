@@ -81,7 +81,7 @@
         <poi.version>6.0.0</poi.version>
         <!-- The phileas-conformance corpus the "conformance" profile runs: a tag or a commit. Moving it is its own
              pull request, with corpus_version in phileas-core/src/test/resources/conformance-baseline.json. -->
-        <conformance.ref>v0.2.0</conformance.ref>
+        <conformance.ref>v0.3.0</conformance.ref>
         <!-- A local checkout of the corpus root, which wins over conformance.ref. A relative path is relative to this
              directory: -Dconformance.dir=../phileas-conformance -->
         <conformance.dir></conformance.dir>
